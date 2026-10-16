@@ -97,7 +97,10 @@ services:
       TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
       TRIPAY_CALLBACK_VERIFY: ${TRIPAY_CALLBACK_VERIFY:-detail}
       TRIPAY_CALLBACK_IP_ALLOWLIST: ${TRIPAY_CALLBACK_IP_ALLOWLIST:-}
+      TRIPAY_CALLBACK_URL: ${TRIPAY_CALLBACK_URL:-}
       PAYMENT_CHANNELS_ALLOWLIST: ${PAYMENT_CHANNELS_ALLOWLIST:-}
+      PAYMENT_EXPIRY_MINUTES: ${PAYMENT_EXPIRY_MINUTES:-}
+      PAYMENT_EXPIRY_SHORT_MINUTES: ${PAYMENT_EXPIRY_SHORT_MINUTES:-}
       ABSENSI_BASE_URL: http://absensi:8080
       ABSENSI_API_KEY: ${ABSENSI_API_KEY:?ABSENSI_API_KEY wajib diisi}
       ABSENSI_WEBHOOK_SECRET: ${ABSENSI_WEBHOOK_SECRET:?ABSENSI_WEBHOOK_SECRET wajib diisi}
@@ -108,6 +111,9 @@ services:
       MAIL_DELIVERY: ${MAIL_DELIVERY:-log}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Eventbemhim}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
+      # Hanya untuk cek koneksi di panel kesehatan (tanpa kredensial SMTP).
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_MODE: ${SMTP_MODE:-auto}
     tmpfs:
       - /tmp:size=16m,mode=1777
     depends_on:
@@ -148,11 +154,16 @@ services:
       RABBITMQ_MONITOR_PASSWORD: ${RABBITMQ_MONITOR_PASSWORD:?RABBITMQ_MONITOR_PASSWORD wajib diisi}
       ABSENSI_BASE_URL: http://absensi:8080
       ABSENSI_API_KEY: ${ABSENSI_API_KEY:?ABSENSI_API_KEY wajib diisi}
-      # Kunci Tripay hanya untuk transaction/detail (sweeper); private key tidak diberikan.
+      # Kunci Tripay untuk sweeper (transaction/detail); provider payment menuntut
+      # kredensial lengkap (merchant, API key, private key) agar aktif.
       TRIPAY_BASE_URL: ${TRIPAY_BASE_URL:-https://tripay.co.id/api-sandbox}
       TRIPAY_MERCHANT_CODE: ${TRIPAY_MERCHANT_CODE:-}
       TRIPAY_API_KEY: ${TRIPAY_API_KEY:-}
+      TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY wajib diisi}
+      # notify membuka code_enc OTP (AES-GCM turunan AUTH_CODE_KEY) untuk email verifikasi/reset.
+      AUTH_CODE_KEY: ${AUTH_CODE_KEY:?AUTH_CODE_KEY wajib diisi}
+      MQ_RETRY_TTLS: ${MQ_RETRY_TTLS:-}
       MAIL_DELIVERY: ${MAIL_DELIVERY:-log}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Eventbemhim}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
@@ -422,28 +433,52 @@ services:
       disable: true
     logging: *logging
 
-  # Placeholder (biner seed/tripaysim belum ada di target Dockerfile):
-  # seed:
-  #   <<: *hardened
-  #   profiles: [tools]
-  #   build: { context: ./backend, target: api }
-  #   image: eventbemhim/api:local
-  #   command: ["/app/seed"]
-  #   environment:
-  #     DATABASE_URL: "postgres://eventbem_app:${EVENTBEM_APP_PASSWORD:?}@postgres:5432/eventbem?sslmode=disable"
-  #     DEMO_MODE: ${DEMO_MODE:-false}
-  #     DEMO_PASSWORD: ${DEMO_PASSWORD:-}
-  #   networks: [core]
-  # tripaysim:
-  #   <<: *hardened
-  #   profiles: [tools]
-  #   build: { context: ./backend, target: api }
-  #   image: eventbemhim/api:local
-  #   command: ["/app/tripaysim"]
-  #   environment:
-  #     TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
-  #     TRIPAY_CALLBACK_TARGET: http://api:8080/api/v1/payments/callback/tripay
-  #   networks: [core, partner]
+  # Seed data demo (idempoten): docker compose --profile tools run --rm seed
+  seed:
+    <<: *hardened
+    profiles: [tools]
+    build:
+      context: ./backend
+      target: api
+    image: eventbemhim/api:local
+    restart: "no"
+    entrypoint: ["/app/seed"]
+    environment:
+      TZ: UTC
+      DATABASE_URL: "postgres://eventbem_app:${EVENTBEM_APP_PASSWORD:?EVENTBEM_APP_PASSWORD wajib diisi}@postgres:5432/eventbem?sslmode=disable"
+      AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY wajib diisi}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    networks: [core]
+    healthcheck:
+      disable: true
+    logging: *logging
+
+  # Simulator callback Tripay bertanda tangan (demo/e2e). Argumen diteruskan:
+  #   docker compose --profile tools run --rm tripaysim -merchant-ref EBH-... -reference T... -fetch -scenario paid
+  tripaysim:
+    <<: *hardened
+    profiles: [tools]
+    build:
+      context: ./backend
+      target: api
+    image: eventbemhim/api:local
+    restart: "no"
+    entrypoint: ["/app/tripaysim", "-url", "http://api:8080/api/v1/payments/callback/tripay"]
+    environment:
+      TZ: UTC
+      TRIPAY_BASE_URL: ${TRIPAY_BASE_URL:-https://tripay.co.id/api-sandbox}
+      TRIPAY_MERCHANT_CODE: ${TRIPAY_MERCHANT_CODE:-}
+      TRIPAY_API_KEY: ${TRIPAY_API_KEY:-}
+      TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+    networks: [partner, egress]
+    healthcheck:
+      disable: true
+    logging: *logging
 
 networks:
   edge:

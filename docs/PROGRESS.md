@@ -16,6 +16,7 @@
 
 ## Sedang berjalan
 
+- 05:33 — Commit `87efe69` ter-push: absensi lengkap (B1+B2), web fondasi (C1), diagram + draf Bab I-III + slide outline (D1), perbaikan SEC-ABS-DB & SEC-ABS-IP (live terverifikasi). Gelombang 1 masih menunggu A2-payment/A2-attendance/A2-async lalu A3 integrasi.
 - 04:55 — Workflow **Gelombang 1** berjalan: task `ww1htne60`, run `wf_08924d48-7b5` (A1 platform → A2 5 domain → A3 integrasi irisan vertikal G2; B absensi API+UI; C frontend fondasi; D diagram + Bab III). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang1-eventbemhim-wf_08924d48-7b5.js`. Antrean berikut: perbaikan SEC-ABS-DB, M7 panel/admin, M8, M9, M10b, M11.
 - 04:48 — **M0 selesai & ter-push** (`2af938d`): D1+D2 PASS. G1 tercapai.
 - (selesai) 04:24 — Workflow **M0 fondasi**: task `wr06j2hz3`, run `wf_ca81ce41-331` (8 agen paralel: backend, absensi, web, infra, openapi, docs, desain, laporan → integrasi compose). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/m0-fondasi-eventbemhim-wf_ca81ce41-331.js`. Berikutnya: verifikasi, commit/push, lalu luncurkan track A (M2), B (M5), C (M1-b/M7), D (M10a).

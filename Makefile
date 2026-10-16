@@ -6,7 +6,7 @@ COMPOSE      ?= docker compose
 COMPOSE_TEST ?= docker compose -f docker-compose.yml -f docker-compose.test.yml
 GO           ?= go
 
-.PHONY: help up down logs ps build test test-go test-web ci e2e dod env-check config-check demo-reset laporan slides
+.PHONY: seed help up down logs ps build test test-go test-web ci e2e dod env-check config-check demo-reset laporan slides
 
 help: ## Tampilkan daftar target
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z_-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -40,9 +40,11 @@ ci: ## Setara CI lokal: vet + test + build web
 	cd absensi && $(GO) mod verify && $(GO) vet ./... && $(GO) test ./...
 	cd web && npm ci && npm run build && npx vitest run
 
-e2e: ## E2E compose tes (placeholder)
-	@echo "e2e: belum diimplementasikan (akan memakai: $(COMPOSE_TEST))"
-	@exit 1
+seed: ## Isi data demo (idempoten) ke stack yang sedang berjalan
+	$(COMPOSE) --profile tools run --rm seed
+
+e2e: ## Uji irisan vertikal terhadap stack berjalan (butuh seed; Tripay sandbox nyata)
+	bash scripts/e2e/vertical-slice.sh
 
 dod: ## Cek Definition of Done (tabel D1..D7)
 	bash scripts/verify-dod.sh

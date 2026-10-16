@@ -1,0 +1,63 @@
+package notify
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+	"uuid"
+
+	"github.com/daaandiii/eventbemhim/backend/internal/deps"
+	"github.com/daaandiii/eventbemhim/backend/internal/mq"
+	"github.com/daaandiii/eventbemhim/backend/internal/outbox"
+)
+
+func TestErasedEmailRoundTrip(t *testing.T) {
+	key := []byte(strings.Repeat("k", 32))
+	uid := uuid.New()
+	enc, err := SealErasedEmail(key, uid, "budi@gmail.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(enc, "budi") {
+		t.Fatal("email tidak terenkripsi")
+	}
+	got, err := OpenErasedEmail(key, uid, enc)
+	if err != nil || got != "budi@gmail.com" {
+		t.Fatalf("got %q err %v", got, err)
+	}
+	if _, err := OpenErasedEmail(key, uuid.New(), enc); err == nil {
+		t.Fatal("AAD user_id lain harus gagal")
+	}
+}
+
+func TestConsumerSpec(t *testing.T) {
+	c := Consumer(deps.Deps{})
+	if c.Queue != mq.QueueNotifications || c.Prefetch != 5 || c.Handle == nil {
+		t.Fatalf("consumer = %+v", c)
+	}
+	want := map[string]bool{"auth.*": true, outbox.PassRegistered: true, outbox.UserErased: true, outbox.PaymentExpired: true}
+	for _, b := range c.Bindings {
+		delete(want, b)
+	}
+	if len(want) > 0 {
+		t.Fatalf("binding hilang: %v", want)
+	}
+}
+
+func TestHandleValidation(t *testing.T) {
+	s := &Service{Mail: nil}
+	if err := s.Handle(context.Background(), mq.Message{Type: outbox.PassRegistered}); err == nil || mq.IsPermanent(err) {
+		t.Fatalf("tanpa DB harus galat transien, got %v", err)
+	}
+}
+
+func TestReasonLabelAndTime(t *testing.T) {
+	if ReasonLabel("name_typo") != "perbaikan ejaan nama" || ReasonLabel("??") != "pembaruan data sertifikat" {
+		t.Fatal("ReasonLabel")
+	}
+	ts := time.Date(2026, 10, 17, 2, 15, 0, 0, time.UTC)
+	if jam(ts) != "09.15" || strings.HasSuffix(tanggalJam(ts), "WIB") {
+		t.Fatalf("jam=%q tanggalJam=%q", jam(ts), tanggalJam(ts))
+	}
+}

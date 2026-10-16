@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -44,6 +45,12 @@ func TestRoutes(t *testing.T) {
 	if rec, _ := get(t, h, "/readyz"); rec.Code != http.StatusOK {
 		t.Fatalf("/readyz = %d", rec.Code)
 	}
+	if rec := httptest.NewRecorder(); true {
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+		if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), "go_goroutines") {
+			t.Fatalf("/metrics = %d", rec.Code)
+		}
+	}
 	if rec, body := get(t, h, "/api/v1/tidak-ada"); rec.Code != http.StatusNotFound || body["code"] != "NOT_FOUND" || body["request_id"] == "" ||
 		rec.Header().Get("Content-Type") != "application/problem+json" {
 		t.Fatalf("404 = %d %v", rec.Code, body)
@@ -59,8 +66,9 @@ func TestRoutes(t *testing.T) {
 }
 
 func TestSubcommands(t *testing.T) {
-	if code := run([]string{"mailtest"}); code != 0 {
-		t.Fatalf("mailtest exit %d", code)
+	t.Setenv("ADMIN_EMAILS", "")
+	if code := run([]string{"mailtest"}); code != 1 {
+		t.Fatalf("mailtest tanpa ADMIN_EMAILS harus exit 1, dapat %d", code)
 	}
 	if code := run([]string{"nggak-ada"}); code != 2 {
 		t.Fatalf("subcommand asing harus exit 2, dapat %d", code)

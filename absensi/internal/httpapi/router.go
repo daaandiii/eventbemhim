@@ -186,9 +186,19 @@ func mountUI(r chi.Router, static fs.FS) {
 			notFoundJSON(w, req)
 			return
 		}
-		w.Header().Set("Cache-Control", "no-cache")
+		w.Header().Set("Cache-Control", staticCacheControl(req.URL.Path))
 		files.ServeHTTP(w, req)
 	})
+}
+
+// staticCacheControl: vendor memakai path berversi (mis. vendor/zxing-wasm-3.1.3/)
+// dan font praktis tidak berubah, sehingga aman di-cache permanen (wasm 1,1 MB
+// tidak diunduh ulang). Berkas aplikasi lain tetap no-cache.
+func staticCacheControl(path string) string {
+	if strings.HasPrefix(path, "/absensi/vendor/") || strings.HasPrefix(path, "/absensi/fonts/") {
+		return "public, max-age=31536000, immutable"
+	}
+	return "no-cache"
 }
 
 type errorBody struct {

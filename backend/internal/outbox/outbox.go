@@ -1,0 +1,83 @@
+// Package outbox menulis event domain ke tabel outbox di dalam tx bisnis yang
+// sama (transactional outbox). Relay ke RabbitMQ ada di relay.go (milik A2-async).
+// Nama event sama dengan routing key RabbitMQ; payload hanya berisi ID.
+package outbox
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"uuid"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/daaandiii/eventbemhim/backend/internal/reqctx"
+)
+
+// Nama event (= routing key). Payload di komentar.
+const (
+	TicketRequested       = "ticket.requested"            // {registration_id}
+	TicketIssued          = "ticket.issued"               // {ticket_id}
+	TicketRevoked         = "ticket.revoked"              // {ticket_id}
+	RegistrationCancelled = "registration.cancelled"      // {registration_id}
+	PassRegistered        = "pass.registered"             // {ticket_id}
+	PaymentExpired        = "payment.expired"             // {payment_id}
+	AttendanceRecorded    = "attendance.recorded"         // {attendance_id}
+	EventClosed           = "event.closed"                // {event_id}
+	CertificateRequested  = "certificate.requested"       // {registration_id}
+	CertificateIssued     = "certificate.issued"          // {certificate_id}
+	CertificateReissued   = "certificate.reissued"        // {certificate_id}
+	UserErased            = "user.erased"                 // {user_id, email_enc}
+	AuthVerificationReqd  = "auth.verification_requested" // {auth_code_id}
+	AuthResetRequested    = "auth.reset_requested"        // {auth_code_id}
+	AuthAccountExists     = "auth.account_exists"         // {user_id}
+	AuthGoogleLinked      = "auth.google_linked"          // {user_id}
+)
+
+// Event adalah satu pesan outbox.
+type Event struct {
+	Type          string
+	AggregateType string
+	AggregateID   string
+	CorrelationID string         // kosong: diambil dari context
+	Payload       map[string]any // hanya ID, tanpa PII
+}
+
+// ErrNoType dikembalikan bila Event.Type kosong.
+var ErrNoType = errors.New("outbox: event type wajib diisi")
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+// Insert menulis event ke outbox di dalam tx dan mengembalikan id-nya (UUIDv7).
+func Insert(ctx context.Context, tx pgx.Tx, e Event) (uuid.UUID, error) {
+	if e.Type == "" {
+		return uuid.Nil(), ErrNoType
+	}
+	payload := e.Payload
+	if payload == nil {
+		payload = map[string]any{}
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return uuid.Nil(), fmt.Errorf("outbox: payload %s: %w", e.Type, err)
+	}
+	cid := e.CorrelationID
+	if cid == "" {
+		cid = reqctx.CorrelationID(ctx)
+	}
+	id := uuid.NewV7()
+	if _, err := tx.Exec(ctx, `INSERT INTO outbox
+		(id, event_type, aggregate_type, aggregate_id, correlation_id, request_id, payload)
+		VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::jsonb)`,
+		id.String(), e.Type, nullable(e.AggregateType), nullable(e.AggregateID),
+		nullable(cid), nullable(reqctx.RequestID(ctx)), string(body)); err != nil {
+		return uuid.Nil(), fmt.Errorf("outbox: insert %s: %w", e.Type, err)
+	}
+	return id, nil
+}
