@@ -11,6 +11,14 @@ COPY package.json package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci
 COPY . .
+# Konfigurasi publik SPA (bukan rahasia), dibakar ke bundle saat build oleh Vite.
+# Compose meneruskannya dari .env: PDP_CONTROLLER_NAME, PDP_CONTACT_EMAIL, CERT_OFFICIAL.
+ARG VITE_PDP_CONTROLLER_NAME=""
+ARG VITE_PDP_CONTACT_EMAIL=""
+ARG VITE_CERT_OFFICIAL="false"
+ENV VITE_PDP_CONTROLLER_NAME=${VITE_PDP_CONTROLLER_NAME} \
+    VITE_PDP_CONTACT_EMAIL=${VITE_PDP_CONTACT_EMAIL} \
+    VITE_CERT_OFFICIAL=${VITE_CERT_OFFICIAL}
 RUN npm run build
 
 # ---- runtime: nginx tanpa root, listen 8080, siap read_only (tmp di /tmp) ----

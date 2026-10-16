@@ -8,6 +8,7 @@ import {
 } from "@phosphor-icons/react";
 import { Suspense } from "react";
 import { Navigate, NavLink, Outlet, useLocation } from "react-router";
+import { useLiveInvalidation } from "@/api/sse";
 import { useAuth } from "@/auth/store";
 import { PageLoading } from "@/components/PageLoading";
 import { t } from "@/copy/id";
@@ -28,6 +29,8 @@ const items: { to: string; label: string; icon: Icon; end?: boolean }[] = [
 export default function AppLayout() {
   const { status } = useAuth();
   const location = useLocation();
+  // SSE hanya mempercepat; polling di halaman tetap jalur utama (PLAN §4g).
+  useLiveInvalidation();
   if (status === "unknown") return <PageLoading />;
   if (status === "anonymous") {
     const next = `${location.pathname}${location.search}`;

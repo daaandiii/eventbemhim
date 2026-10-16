@@ -23,19 +23,30 @@ export function groupChannels(
   channels: PaymentChannel[],
   amount: number,
 ): { key: ChannelGroupKey; items: PaymentChannel[] }[] {
-  const inRange = channels.filter(
-    (c) =>
-      (c.minimum_amount_idr == null || amount >= c.minimum_amount_idr) &&
-      (c.maximum_amount_idr == null || amount <= c.maximum_amount_idr),
-  );
+  const inRange = channels.filter((c) => {
+    const legacy = c as PaymentChannel & LegacyChannel;
+    const min = num(c.minimum_amount_idr) ?? (num(legacy.min_amount) || undefined);
+    const max = num(c.maximum_amount_idr) ?? (num(legacy.max_amount) || undefined);
+    return (min === undefined || amount >= min) && (max === undefined || amount <= max);
+  });
   return ORDER.map((key) => ({
     key,
     items: inRange.filter((c) => channelGroup(c) === key),
   })).filter((g) => g.items.length > 0);
 }
 
+/** Bentuk lama respons kanal (sebelum channel_view backend): fee_flat, min_amount, max_amount. */
+type LegacyChannel = { fee_flat?: number; min_amount?: number; max_amount?: number };
+
+function num(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 /** Estimasi biaya peserta: pakai fee_customer_idr dari server bila ada. */
 export function channelFee(channel: PaymentChannel, amount: number): number {
   if (typeof channel.fee_customer_idr === "number") return channel.fee_customer_idr;
-  return Math.ceil(channel.fee_flat_idr + (amount * channel.fee_percent) / 100);
+  const legacy = channel as PaymentChannel & LegacyChannel;
+  const flat = num(channel.fee_flat_idr) ?? num(legacy.fee_flat) ?? 0;
+  const percent = num(channel.fee_percent) ?? 0;
+  return Math.ceil(flat + (amount * percent) / 100);
 }

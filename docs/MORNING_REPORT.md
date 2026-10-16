@@ -1,19 +1,20 @@
 # MORNING REPORT — Eventbemhim
 
-> Laporan bergulir: diperbarui setiap milestone/gate oleh orkestrator. Pembaruan terakhir: 2026-10-17 04:28 WIB.
+> Laporan bergulir: diperbarui setiap milestone/gate oleh orkestrator. Pembaruan terakhir: 2026-10-17 06:02 WIB.
 
 ## Status singkat
 
 - **M0a gerbang pra-tidur: LULUS** (04:25). Semua smoke test wajib lulus; otomasi Word timeout sehingga PDF laporan dirender lewat Chrome (lihat DECISIONS.md).
 - **M0 fondasi: SELESAI** 04:48 (D1 compose sehat + satu port, D2 rute publik/internal benar). Gelombang 1 (backend domain, mitra absensi, frontend, diagram) berjalan sejak 04:55.
-- Milestone berikutnya: M2 core, M5 mitra absensi, M1/M7 frontend, M10a dokumen (paralel).
+- **Gelombang 1 SELESAI** 05:51: backend lengkap (auth+Google, event, pembayaran Tripay, RabbitMQ, kehadiran, sertifikat PDF), mitra absensi + UI pemindai, frontend publik/peserta, diagram & draf Bab I-III. Irisan vertikal API 20/20 PASS.
+- Gelombang 2 berjalan sejak 06:01: panel panitia & admin UI, celah API, seed demo lengkap, make dod, keamanan (CSP enforce, tes OWASP), e2e Playwright, dokumen final.
 
 ## Gate
 
 | Gate | Target | Status |
 |---|---|---|
 | G1 04:55 | M0 hijau + push | TERCAPAI 04:48 |
-| G2 06:30 | irisan vertikal API+CLI | menunggu |
+| G2 06:30 | irisan vertikal API+CLI | TERCAPAI 05:49 (20/20 langkah, Tripay sandbox nyata) |
 | G3 07:30 | feature freeze | menunggu |
 | G4 08:30 | dokumen final | menunggu |
 | G5 08:50 | tag demo-ready | menunggu |

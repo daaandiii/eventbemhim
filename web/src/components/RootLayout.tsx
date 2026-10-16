@@ -1,3 +1,4 @@
+import { ListIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { logout, useAuth } from "@/auth/store";
@@ -10,8 +11,64 @@ import { cn } from "@/lib/utils";
 
 function navClass({ isActive }: { isActive: boolean }): string {
   return cn(
-    "inline-flex min-h-11 items-center rounded-md px-3 text-sm font-bold transition-colors hover:bg-accent",
+    "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-bold whitespace-nowrap transition-colors hover:bg-accent sm:px-3",
     isActive ? "text-primary underline underline-offset-4" : "text-foreground",
+  );
+}
+
+/**
+ * Menu ringkas di bawah sm: Panel, Admin, dan Keluar disembunyikan dari baris header di HP,
+ * jadi disediakan lewat <details> (aksesibel bawaan, tanpa JS tambahan). Tertutup saat dipilih.
+ */
+function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean }) {
+  const ref = useRef<HTMLDetailsElement>(null);
+  const close = () => {
+    if (ref.current) ref.current.open = false;
+  };
+  const item =
+    "flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm font-bold text-foreground hover:bg-accent";
+  return (
+    <li className="relative sm:hidden">
+      <details ref={ref}>
+        <summary
+          aria-label={t("nav.more")}
+          className={cn(
+            navClass({ isActive: false }),
+            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+          )}
+        >
+          <ListIcon aria-hidden="true" weight="bold" className="size-5" />
+        </summary>
+        <ul className="absolute top-full right-0 z-50 mt-2 flex w-52 flex-col rounded-lg border border-border bg-card p-1 shadow-(--shadow-3)">
+          {hasPanel ? (
+            <li>
+              <NavLink to="/panel" onClick={close} className={item}>
+                {t("nav.panel")}
+              </NavLink>
+            </li>
+          ) : null}
+          {isAdmin ? (
+            <li>
+              <NavLink to="/admin" onClick={close} className={item}>
+                {t("nav.admin")}
+              </NavLink>
+            </li>
+          ) : null}
+          <li>
+            <button
+              type="button"
+              className={item}
+              onClick={() => {
+                close();
+                void logout();
+              }}
+            >
+              {t("nav.logout")}
+            </button>
+          </li>
+        </ul>
+      </details>
+    </li>
   );
 }
 
@@ -63,6 +120,7 @@ function SiteHeader() {
                     {t("nav.logout")}
                   </button>
                 </li>
+                <MobileMenu hasPanel={hasPanel} isAdmin={user?.is_admin === true} />
               </>
             ) : (
               <li>

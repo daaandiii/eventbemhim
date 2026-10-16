@@ -1,4 +1,5 @@
 import createClient from "openapi-fetch";
+import { detailFirstCodes, problemCodeCopy } from "@/api/errors";
 import type { paths } from "@/api/schema";
 import type { Problem } from "@/api/types";
 import { authStore, refresh } from "@/auth/store";
@@ -79,18 +80,68 @@ const statusCopy: Record<number, CopyKey> = {
   504: "err.timeout",
 };
 
-/** Pesan galat untuk pengguna: penyebab + tindakan, tanpa jargon (MICROCOPY §19). */
+/**
+ * Pesan galat untuk pengguna: penyebab + tindakan, tanpa jargon (MICROCOPY §19).
+ * Urutan: kode backend yang dikenal (api/errors.ts), detail server, lalu pesan per status.
+ */
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
+    const code = error.code;
+    const detail = error.problem.detail;
+    if (code && detailFirstCodes.has(code) && detail) return detail;
+    const mapped = code ? problemCodeCopy[code] : undefined;
+    if (mapped) return t(mapped);
     if (error.status === 429) {
       const retry = Number(error.problem.retry_after_minutes ?? 1);
       return t("err.429", { n: Number.isFinite(retry) ? retry : 1 });
     }
-    if (error.status >= 500) return t(statusCopy[error.status] ?? "err.500");
-    if (error.problem.detail) return error.problem.detail;
+    if (error.status >= 500 || error.status === 0) return t(statusCopy[error.status] ?? "err.500");
+    if (detail) return detail;
     return t(statusCopy[error.status] ?? "err.500");
   }
   return t("err.500");
+}
+
+/**
+ * Permintaan JSON ber-Bearer untuk endpoint yang bentuk responsnya diketik manual
+ * (mis. admin/ops yang belum lengkap di schema.d.ts). Melempar ApiError seperti unwrap.
+ */
+export async function requestJson<T>(
+  path: string,
+  init: { method?: string; body?: unknown; query?: Record<string, string | undefined> } = {},
+): Promise<T> {
+  const base = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+  const url = new URL(path, base);
+  for (const [key, value] of Object.entries(init.query ?? {})) {
+    if (value !== undefined && value !== "") url.searchParams.set(key, value);
+  }
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body !== undefined) headers["Content-Type"] = "application/json";
+  let res: Response;
+  try {
+    res = await authFetch(
+      new Request(url.toString(), {
+        method: init.method ?? "GET",
+        headers,
+        credentials: "include",
+        body: init.body === undefined ? undefined : JSON.stringify(init.body),
+      }),
+    );
+  } catch {
+    throw new ApiError(0, { code: "NETWORK", detail: t("err.offline") });
+  }
+  if (res.status === 204) return undefined as T;
+  let payload: unknown = null;
+  try {
+    payload = await res.json();
+  } catch {
+    payload = null;
+  }
+  if (!res.ok) {
+    const problem = (payload && typeof payload === "object" ? payload : {}) as Partial<Problem>;
+    throw new ApiError(res.status, problem);
+  }
+  return payload as T;
 }
 
 /** Kode referensi untuk galat server (err.ref), bila ada. */

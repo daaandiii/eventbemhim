@@ -337,7 +337,7 @@ paths:
       tags:
         - Scans
       summary: "Kirim pemindaian dari perangkat"
-      description: "Satu tx: cek (device_id, client_scan_id) → replay; UPDATE passes SET status='used' WHERE code_hash AND event_ref perangkat AND active AND dalam jendela; 0 baris → klasifikasi. Rate limit 3 r/s per perangkat; input manual gagal 10/menit lalu 429.\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
+      description: "Satu tx: cek (device_id, client_scan_id) → replay; UPDATE passes SET status='used' WHERE code_hash AND event_ref perangkat AND active AND dalam jendela; 0 baris → klasifikasi. Rate limit 3 r/s per perangkat; input manual gagal 10/menit lalu 429 `MANUAL_ENTRY_LOCKED`; laju berlebih 429 `RATE_LIMITED`.\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
       security:
         - deviceKey: []
       x-authz: device-key
@@ -976,7 +976,7 @@ components:
           description: "Kode alasan mesin."
         message:
           type: string
-          description: "Teks UI Bahasa Indonesia, mis. 'Sudah dipakai pukul 09.12 WIB di Gerbang A'."
+          description: "Teks UI Bahasa Indonesia, mis. 'Sudah dipakai pukul 09.12 WIB di Gerbang A.'; BELUM_DIBUKA: 'Tiket baru berlaku mulai 17/10 pukul 06.00 WIB.'; KEDALUWARSA: 'Masa berlaku tiket berakhir 17/10 pukul 18.30 WIB. Arahkan ke meja panitia.'"
         replayed:
           type: boolean
           description: "true bila (device_id, client_scan_id) sudah pernah diproses."
@@ -1395,7 +1395,7 @@ components:
             code: UNPROCESSABLE
             request_id: "01JABCDEF0123456789XYZ"
     TooManyRequests:
-      description: "Terlalu banyak permintaan; lihat header Retry-After."
+      description: "Terlalu banyak permintaan; lihat header Retry-After. Kode: `RATE_LIMITED` (laju perangkat 3 r/s, sementara, aman diulang), `MANUAL_ENTRY_LOCKED` (input kode pendek gagal 10/menit, perangkat dikunci sementara), `ENROLL_LOCKED` (percobaan pemasangan gagal per IP)."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"
@@ -1409,8 +1409,8 @@ components:
             type: "https://bemhim.dandi.biz.id/problems/toomanyrequests"
             title: "Terlalu banyak permintaan"
             status: 429
-            detail: "Keterangan rinci untuk pengguna."
-            code: TOO_MANY_REQUESTS
+            detail: "Terlalu banyak kode salah dari perangkat ini. Tunggu sebentar lalu coba lagi."
+            code: MANUAL_ENTRY_LOCKED
             request_id: "01JABCDEF0123456789XYZ"
     InternalError:
       description: "Galat tak terduga. Format problem+json."

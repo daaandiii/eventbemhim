@@ -1,12 +1,17 @@
-// Command seed mengisi data demo minimal (docs/PLAN.md §9, gate G2):
+// Command seed mengisi data demo lengkap (docs/PLAN.md §10.7):
 // organisasi BEM UNIPI dan HIMA TI, admin dari ADMIN_EMAILS, panitia demo
-// per org, peserta demo terverifikasi, pemberitahuan privasi aktif, serta
-// tiga event (A berbayar sedang berlangsung, B gratis, C berbayar sisa 2
-// kursi). Idempoten: dijalankan ulang tidak membuat duplikat; event yang
-// sudah ada dibiarkan (jadwal tidak digeser).
+// per org, peserta demo terverifikasi, pemberitahuan privasi aktif, empat
+// event (A berbayar sedang berlangsung berisi 120 registrasi, B gratis,
+// C berbayar sisa 2 kursi, D lampau dengan sertifikat terbit), ledger,
+// 1 tiket belum tersinkron, dan 1 pesan contoh DLQ (lihat demo.go).
+// Idempoten: dijalankan ulang tidak membuat duplikat; event yang sudah ada
+// dibiarkan (jadwal tidak digeser; make demo-reset untuk jadwal segar).
+// Tidak pernah menghubungi Tripay (provider pembayaran "seed", simulated).
 //
 // Env: DATABASE_URL (role app), AUDIT_HMAC_KEY, ADMIN_EMAILS, DEMO_PASSWORD
-// (wajib, min 12 karakter). Nilai rahasia tidak pernah dicetak.
+// (wajib, min 12 karakter), DEMO_EVENT_HOURS (opsional, default 8),
+// PUBLIC_BASE_URL (opsional, untuk URL verifikasi di PDF sertifikat).
+// Nilai rahasia tidak pernah dicetak.
 //
 //	docker compose --profile tools run --rm seed
 package main
@@ -18,6 +23,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	mrand "math/rand/v2"
 	"os"
 	"strings"
 	"time"
@@ -50,11 +56,12 @@ type eventSeed struct {
 	StartsIn, Duration                   time.Duration
 	Capacity                             int
 	PriceIDR                             int64
+	Closed                               bool // event lampau yang sudah ditutup (Event D)
 }
 
 var orgs = []orgSeed{
 	{"bem-unipi", "BEM UNIPI", "BEM"},
-	{"hima-ti", "HIMA Teknik Informatika", "HIMATI"},
+	{"hima-ti", "HIMA Teknologi Informasi", "HIMATI"},
 }
 
 var demoUsers = []userSeed{
@@ -66,11 +73,13 @@ var demoUsers = []userSeed{
 
 var demoEvents = []eventSeed{
 	{"seminar-nasional-bem", "Seminar Nasional Kepemimpinan Mahasiswa", "Seminar berbayar yang sedang berlangsung.",
-		"Aula Utama UNIPI", "bem-unipi", -1 * time.Hour, 9 * time.Hour, 150, 25000},
+		"Aula Utama UNIPI", "bem-unipi", -1 * time.Hour, 9 * time.Hour, 150, 25000, false},
 	{"workshop-git-hima", "Workshop Git untuk Pemula", "Workshop gratis untuk mahasiswa.",
-		"Lab Komputer 2", "hima-ti", 72 * time.Hour, 3 * time.Hour, 60, 0},
+		"Lab Komputer 2", "hima-ti", 72 * time.Hour, 3 * time.Hour, 60, 0, false},
 	{"talkshow-karier-bem", "Talkshow Karier Digital", "Talkshow berbayar dengan kursi terbatas.",
-		"Ruang Seminar Lt. 3", "bem-unipi", 120 * time.Hour, 2 * time.Hour, 2, 15000},
+		"Ruang Seminar Lt. 3", "bem-unipi", 120 * time.Hour, 2 * time.Hour, 2, 15000, false},
+	{eventDSlug, "Webinar Keamanan Siber untuk Mahasiswa", "Webinar yang sudah selesai; sertifikat peserta telah terbit.",
+		"Daring (Zoom)", "hima-ti", -14 * 24 * time.Hour, 3 * time.Hour, 80, 0, true},
 }
 
 // scanID memindai kolom id::text ke uuid (stdlib).
@@ -127,6 +136,7 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 	}
 	sum := sha256.Sum256([]byte(noticeText))
 	now := time.Now().UTC().Truncate(time.Minute)
+	hours := eventHours(get)
 
 	var adminConflicts []string
 	err = d.InTx(ctx, func(tx *db.Tx) error {
@@ -138,7 +148,7 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 		orgIDs := map[string]uuid.UUID{}
 		for _, o := range orgs {
 			id, err := scanID(tx.QueryRow(ctx, `INSERT INTO organizations (slug, name, short_code) VALUES ($1, $2, $3)
-				ON CONFLICT (slug) DO UPDATE SET name = organizations.name RETURNING id::text`,
+				ON CONFLICT (slug) DO UPDATE SET name = EXCLUDED.name RETURNING id::text`,
 				o.Slug, o.Name, o.ShortCode))
 			if err != nil {
 				return fmt.Errorf("organizations %s: %w", o.Slug, err)
@@ -191,9 +201,21 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 				}
 			}
 		}
+		events := map[string]eventRow{}
 		for _, e := range demoEvents {
 			org := orgIDs[e.OrgSlug]
 			starts := now.Add(e.StartsIn)
+			ends := starts.Add(e.Duration)
+			if e.Slug == eventASlug {
+				ends = now.Add(time.Duration(hours) * time.Hour) // sedang berlangsung: selesai now + DEMO_EVENT_HOURS
+			}
+			status, publishedAt := "published", now
+			var closedAt *time.Time
+			if e.Closed {
+				status, publishedAt = "closed", starts.Add(-20*24*time.Hour)
+				c := ends.Add(2 * time.Hour)
+				closedAt = &c
+			}
 			var creator *uuid.UUID
 			for _, u := range demoUsers {
 				if u.OrgSlug == e.OrgSlug {
@@ -203,27 +225,65 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 				}
 			}
 			id, err := scanID(tx.QueryRow(ctx, `INSERT INTO events (org_id, slug, title, summary, description, venue, status,
-					starts_at, ends_at, capacity, price_idr, cert_title, cert_signatories, published_at, created_by)
-				VALUES ($1, $2, $3, $4, $4, $5, 'published', $6, $7, $8, $9, $3,
-					'[{"name":"Ketua Pelaksana","title":"Ketua Pelaksana","role":"Ketua Pelaksana"}]'::jsonb, now(), $10)
+					starts_at, ends_at, capacity, price_idr, cert_title, cert_signatories, published_at, closed_at, created_by)
+				VALUES ($1, $2, $3, $4, $4, $5, $11, $6, $7, $8, $9, $3,
+					'[{"name":"Ketua Pelaksana","title":"Ketua Pelaksana","role":"Ketua Pelaksana"}]'::jsonb, $12, $13, $10)
 				ON CONFLICT (slug) DO NOTHING RETURNING id::text`,
-				org, e.Slug, e.Title, e.Summary, e.Venue, starts, starts.Add(e.Duration), e.Capacity, e.PriceIDR, creator))
+				org, e.Slug, e.Title, e.Summary, e.Venue, starts, ends, e.Capacity, e.PriceIDR, creator,
+				status, publishedAt, closedAt))
 			if errors.Is(err, pgx.ErrNoRows) {
-				continue // sudah ada
+				// Sudah ada: jadwal tidak digeser (make demo-reset untuk jadwal segar).
+				var row eventRow
+				var sid, soid string
+				if err := tx.QueryRow(ctx, `SELECT id::text, org_id::text, starts_at, ends_at, price_idr FROM events WHERE slug = $1`, e.Slug).
+					Scan(&sid, &soid, &row.StartsAt, &row.EndsAt, &row.Price); err != nil {
+					return fmt.Errorf("events %s (sudah ada): %w", e.Slug, err)
+				}
+				row.ID, row.OrgID = uuid.MustParse(sid), uuid.MustParse(soid)
+				events[e.Slug] = row
+				continue
 			}
 			if err != nil {
 				return fmt.Errorf("events %s: %w", e.Slug, err)
 			}
+			events[e.Slug] = eventRow{ID: id, OrgID: org, StartsAt: starts, EndsAt: ends, Price: e.PriceIDR}
 			tx.Audit(audit.Entry{ActorType: "system", ActorID: "seed", SourceSystem: "seed", Action: "event.seeded",
 				EntityType: "event", EntityID: id.String(), OrgID: &org, EventID: &id,
 				Details: map[string]any{"slug": e.Slug, "price_idr": e.PriceIDR, "capacity": e.Capacity}})
 		}
-		log.Info("seed diterapkan", slog.Int("orgs", len(orgs)), slog.Int("users", len(users)), slog.Int("events", len(demoEvents)))
+		a, b := deterministicSeed(now)
+		dc := &demoCtx{tx: tx, log: log, now: now, rng: mrand.New(mrand.NewPCG(a, b)), orgs: orgIDs, users: userIDs, events: events}
+		if err := dc.seedBulkUsers(ctx); err != nil {
+			return err
+		}
+		var actor *uuid.UUID
+		if id, ok := userIDs["panitia.bem@example.com"]; ok {
+			actor = &id
+		}
+		if err := dc.seedEventA(ctx, actor); err != nil {
+			return fmt.Errorf("event A: %w", err)
+		}
+		if err := dc.seedEventD(ctx); err != nil {
+			return fmt.Errorf("event D: %w", err)
+		}
+		if err := dc.seedUnsyncedTicket(ctx); err != nil {
+			return fmt.Errorf("tiket belum tersinkron: %w", err)
+		}
+		if err := dc.seedDLQMessage(ctx); err != nil {
+			return err
+		}
+		log.Info("seed diterapkan", slog.Int("orgs", len(orgs)), slog.Int("users", len(users)+bulkParticipants),
+			slog.Int("events", len(demoEvents)), slog.Int("event_hours", hours))
 		return nil
 	})
 	if err != nil {
 		return err
 	}
+	n, err := issueCertificates(ctx, d, log, get)
+	if err != nil {
+		return fmt.Errorf("sertifikat Event D: %w", err)
+	}
+	log.Info("sertifikat Event D", slog.Int("terbit_baru", n))
 	if len(adminConflicts) > 0 {
 		return fmt.Errorf("akun admin %s sudah ada tetapi belum terverifikasi dan bukan buatan seed; seed tidak memverifikasi/mempromosikannya. "+
 			"Hapus akun tersebut atau verifikasi lewat OTP, lalu jalankan seed lagi", strings.Join(adminConflicts, ", "))

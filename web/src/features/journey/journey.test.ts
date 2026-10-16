@@ -274,3 +274,21 @@ describe("polling dan prioritas", () => {
     expect(nextStepPriority("ticket_issued")).toBeLessThan(nextStepPriority("certificate_issued"));
   });
 });
+
+describe("kanal checkout: bentuk respons lama dan baru", () => {
+  it("biaya memakai fee_flat lama bila fee_flat_idr tidak ada (tanpa NaN)", async () => {
+    const { channelFee, groupChannels } = await import("@/features/checkout/channels");
+    const legacy = {
+      code: "BRIVA",
+      name: "BRI Virtual Account",
+      group: "Virtual Account",
+      fee_flat: 4250,
+      fee_percent: 0,
+      min_amount: 10000,
+      max_amount: 0,
+    } as unknown as Parameters<typeof channelFee>[0];
+    expect(channelFee(legacy, 25000)).toBe(4250);
+    expect(groupChannels([legacy], 25000)[0]?.items).toHaveLength(1);
+    expect(groupChannels([legacy], 5000)).toHaveLength(0);
+  });
+});

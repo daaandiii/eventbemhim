@@ -1,5 +1,5 @@
 import { type ComponentType, lazy, type ReactNode, Suspense } from "react";
-import type { RouteObject } from "react-router";
+import { type RouteObject, useRoutes } from "react-router";
 import { PageLoading } from "@/components/PageLoading";
 import { RootLayout } from "@/components/RootLayout";
 import { RouteError } from "@/components/RouteError";
@@ -23,8 +23,17 @@ const Tiket = lazy(() => import("@/pages/app/Tiket"));
 const Sertifikat = lazy(() => import("@/pages/app/Sertifikat"));
 const Aktivitas = lazy(() => import("@/pages/app/Aktivitas"));
 const Profil = lazy(() => import("@/pages/app/Profil"));
-const Panel = lazy(() => import("@/pages/Panel"));
-const Admin = lazy(() => import("@/pages/Admin"));
+// Panel panitia (w-panel): panelRoutes relatif terhadap "/panel" berisi indeks pemilih org dan
+// ":orgId/*". Modul rute dimuat lazy sehingga konfigurasi panel tidak masuk bundle awal.
+const PanelArea = lazy(() =>
+  import("@/pages/panel/routes").then(({ panelRoutes }) => ({
+    default: function PanelArea() {
+      return useRoutes(panelRoutes);
+    },
+  })),
+);
+// Admin: seluruh area (layout + halaman) satu chunk lazy.
+const AdminArea = lazy(() => import("@/pages/admin/routes"));
 
 function lazyPage(Component: ComponentType, fallback: ReactNode = <PageLoading />) {
   return (
@@ -62,8 +71,8 @@ export const routes: RouteObject[] = [
           { path: "profil", element: lazyPage(Profil) },
         ],
       },
-      { path: "panel/*", element: lazyPage(Panel) },
-      { path: "admin/*", element: lazyPage(Admin) },
+      { path: "panel/*", element: lazyPage(PanelArea) },
+      { path: "admin/*", element: lazyPage(AdminArea) },
       { path: "*", element: <NotFound /> },
     ],
   },

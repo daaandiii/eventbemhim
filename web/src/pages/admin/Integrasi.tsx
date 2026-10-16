@@ -1,0 +1,490 @@
+import {
+  ArrowClockwiseIcon,
+  CheckCircleIcon,
+  EnvelopeSimpleIcon,
+  EyeIcon,
+  type Icon,
+  MinusCircleIcon,
+  QuestionIcon,
+  WarningCircleIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
+import { useState } from "react";
+import { errorMessage } from "@/api/client";
+import { PageHeading } from "@/components/PageHeading";
+import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
+import { type Column, DataTable } from "@/components/ui/table";
+import { toast } from "@/components/ui/toast";
+import { type CopyKey, t } from "@/copy/id";
+import type { Tone } from "@/features/journey/journey";
+import { formatDateTime, formatNumber, formatRelative } from "@/lib/idfmt";
+import { usePageTitle } from "@/lib/usePageTitle";
+import {
+  type DlqMessage,
+  type FlowCheck,
+  type HealthCheck,
+  type QueueInfo,
+  useDlqPeek,
+  useFlows,
+  useHealth,
+  useQueues,
+  useRequeue,
+} from "@/pages/admin/api";
+
+const healthTone: Record<HealthCheck["status"], { tone: Tone; icon: Icon }> = {
+  ok: { tone: "success", icon: CheckCircleIcon },
+  degraded: { tone: "warning", icon: WarningCircleIcon },
+  down: { tone: "danger", icon: XCircleIcon },
+  disabled: { tone: "neutral", icon: MinusCircleIcon },
+};
+
+const healthNames: Record<string, CopyKey> = {
+  database: "admin.health.name.database",
+  rabbitmq: "admin.health.name.rabbitmq",
+  absensi: "admin.health.name.absensi",
+  smtp: "admin.health.name.smtp",
+  tripay: "admin.health.name.tripay",
+  google: "admin.health.name.google",
+};
+
+const mailModes: Record<string, CopyKey> = {
+  log: "admin.config.mail.log",
+  sink: "admin.config.mail.sink",
+  smtp: "admin.config.mail.smtp",
+};
+
+const emailStatus: Record<string, CopyKey> = {
+  sent: "admin.emails.status.sent",
+  failed: "admin.emails.status.failed",
+  throttled: "admin.emails.status.throttled",
+  queued: "admin.emails.status.queued",
+  suppressed: "admin.emails.status.suppressed",
+};
+
+/** Label status kesehatan (MICROCOPY §10 health). */
+export function healthLabel(status: string): string {
+  const key = `status.health.${status}` as CopyKey;
+  return status in healthTone ? t(key) : status;
+}
+
+/** Tone baris alur macet: -1 tidak diketahui, 0 lancar, >0 tertahan. */
+export function flowView(count: number): { tone: Tone; icon: Icon; label: string } {
+  if (count < 0) return { tone: "neutral", icon: QuestionIcon, label: t("admin.flows.unknown") };
+  if (count === 0) return { tone: "success", icon: CheckCircleIcon, label: t("admin.flows.clear") };
+  return {
+    tone: "warning",
+    icon: WarningCircleIcon,
+    label: t("admin.flows.stuck", { n: formatNumber(count) }),
+  };
+}
+
+function SectionTitle({ children, id }: { children: string; id: string }) {
+  return (
+    <h2 id={id} className="font-display text-xl font-bold md:text-[22px]">
+      {children}
+    </h2>
+  );
+}
+
+function HealthSection() {
+  const health = useHealth();
+  return (
+    <section aria-labelledby="admin-health" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SectionTitle id="admin-health">{t("admin.health")}</SectionTitle>
+        <Button
+          variant="outline"
+          size="sm"
+          loading={health.isFetching}
+          loadingText={t("btn.refreshing")}
+          onClick={() => void health.refetch()}
+        >
+          <ArrowClockwiseIcon aria-hidden="true" />
+          {t("admin.refresh")}
+        </Button>
+      </div>
+      {health.isPending ? (
+        <LoadingBlock rows={2} />
+      ) : health.isError ? (
+        <ErrorState error={health.error} onRetry={() => void health.refetch()} />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-3">
+            <StatusBadge
+              tone={health.data.status === "ok" ? "success" : "warning"}
+              icon={health.data.status === "ok" ? CheckCircleIcon : WarningCircleIcon}
+              label={
+                health.data.status === "ok"
+                  ? t("admin.health.overall.ok")
+                  : t("admin.health.overall.degraded")
+              }
+            />
+            <span className="text-sm text-muted-foreground">
+              {t("admin.lastCheck", { relatif: formatRelative(health.data.checked_at) })}
+            </span>
+          </div>
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            {health.data.checks.map((check) => {
+              const view = healthTone[check.status] ?? healthTone.degraded;
+              const nameKey = healthNames[check.name];
+              return (
+                <li
+                  key={check.name}
+                  className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="font-bold">{nameKey ? t(nameKey) : check.name}</p>
+                    <span className="text-sm tabular-nums text-muted-foreground">
+                      {t("admin.health.latency", { n: formatNumber(check.latency_ms) })}
+                    </span>
+                  </div>
+                  <StatusBadge
+                    tone={view.tone}
+                    icon={view.icon}
+                    label={healthLabel(check.status)}
+                  />
+                  {check.detail ? (
+                    <p className="text-sm text-muted-foreground">{check.detail}</p>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+          <ConfigList
+            mail={health.data.config.mail_delivery}
+            tripayVerify={health.data.config.tripay_callback_verify}
+            dbLeastPrivilege={health.data.config.db_least_privilege}
+          />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ConfigList({
+  mail,
+  tripayVerify,
+  dbLeastPrivilege,
+}: {
+  mail: string;
+  tripayVerify: string;
+  dbLeastPrivilege: boolean | null;
+}) {
+  const mailKey = mailModes[mail];
+  const yesNo = (v: boolean | null) =>
+    v === null ? t("admin.config.unknown") : v ? t("admin.config.yes") : t("admin.config.no");
+  return (
+    <div className="rounded-lg border border-border bg-card p-4">
+      <h3 className="font-bold">{t("admin.config.title")}</h3>
+      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted-foreground">{t("admin.config.mail")}</dt>
+        <dd>
+          <span className="font-mono">{mail}</span>
+          {mailKey ? <span className="text-muted-foreground"> ({t(mailKey)})</span> : null}
+        </dd>
+        <dt className="text-muted-foreground">{t("admin.config.tripayVerify")}</dt>
+        <dd className="font-mono">{tripayVerify}</dd>
+        <dt className="text-muted-foreground">{t("admin.config.dbPriv")}</dt>
+        <dd>{yesNo(dbLeastPrivilege)}</dd>
+      </dl>
+    </div>
+  );
+}
+
+function DlqMessageCard({
+  message,
+  onRetry,
+}: {
+  message: DlqMessage;
+  onRetry: (message: DlqMessage) => void;
+}) {
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="flex flex-col">
+          <span className="font-mono text-sm font-bold break-all">{message.type || "-"}</span>
+          <span className="text-sm text-muted-foreground">
+            {t("admin.dlq.attempt", { n: message.attempt })}
+            {message.timestamp ? `, ${formatDateTime(message.timestamp)}` : ""}
+          </span>
+        </div>
+        <Button variant="outline" size="sm" onClick={() => onRetry(message)}>
+          <ArrowClockwiseIcon aria-hidden="true" />
+          {t("admin.dlq.retry")}
+        </Button>
+      </div>
+      {message.last_error ? (
+        <p className="text-sm">
+          <span className="font-bold">{t("admin.dlq.error")}: </span>
+          {message.last_error}
+        </p>
+      ) : null}
+      {message.death_reason ? (
+        <p className="text-sm">
+          <span className="font-bold">{t("admin.dlq.reason")}: </span>
+          {message.death_reason}
+        </p>
+      ) : null}
+      <details>
+        <summary className="cursor-pointer text-sm font-bold text-primary">
+          {t("admin.dlq.payload")}
+        </summary>
+        <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-[13px] leading-5 whitespace-pre-wrap break-all">
+          {JSON.stringify(message.payload ?? {}, null, 2)}
+        </pre>
+      </details>
+      <p className="font-mono text-[13px] text-muted-foreground break-all">
+        {message.message_id}
+        {message.correlation_id ? ` (${t("p360.correlationId")}: ${message.correlation_id})` : ""}
+      </p>
+    </li>
+  );
+}
+
+function DlqDialog({ queue, onClose }: { queue: string | null; onClose: () => void }) {
+  const peek = useDlqPeek(queue);
+  const requeue = useRequeue(queue ?? "");
+  const [confirm, setConfirm] = useState<{ ids: string[] | null; count: number } | null>(null);
+  const messages = peek.data?.messages ?? [];
+
+  const doRequeue = () => {
+    if (!confirm) return;
+    requeue.mutate(confirm.ids, {
+      onSuccess: (res) => {
+        toast(t("admin.dlq.requeued", { n: res.requeued }));
+        if (res.warning) toast(res.warning, "warning");
+        setConfirm(null);
+      },
+      onError: (error) => {
+        toast(errorMessage(error), "danger");
+        setConfirm(null);
+      },
+    });
+  };
+
+  return (
+    <>
+      <Dialog
+        open={queue !== null && confirm === null}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        title={t("admin.dlq.title", { queue: queue ?? "" })}
+        description={t("admin.dlq.lead")}
+      >
+        {peek.isPending ? (
+          <LoadingBlock rows={2} />
+        ) : peek.isError ? (
+          <ErrorState error={peek.error} onRetry={() => void peek.refetch()} />
+        ) : messages.length === 0 ? (
+          <EmptyState body={t("admin.dlq.empty")} />
+        ) : (
+          <div className="flex flex-col gap-3">
+            <Button
+              variant="outline"
+              className="self-start"
+              onClick={() => setConfirm({ ids: null, count: messages.length })}
+            >
+              <ArrowClockwiseIcon aria-hidden="true" />
+              {t("admin.dlq.retryAll")}
+            </Button>
+            <ul className="flex flex-col gap-3">
+              {messages.map((m) => (
+                <DlqMessageCard
+                  key={m.message_id}
+                  message={m}
+                  onRetry={(msg) => setConfirm({ ids: [msg.message_id], count: 1 })}
+                />
+              ))}
+            </ul>
+          </div>
+        )}
+      </Dialog>
+      <ConfirmDialog
+        open={confirm !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirm(null);
+        }}
+        title={
+          confirm?.ids
+            ? t("admin.dlq.retry.title")
+            : t("admin.dlq.retryAll.title", { n: confirm?.count ?? 0, queue: queue ?? "" })
+        }
+        description={t("admin.dlq.retry.body")}
+        confirmLabel={confirm?.ids ? t("admin.dlq.retry") : t("admin.dlq.retryAll")}
+        onConfirm={doRequeue}
+        loading={requeue.isPending}
+      />
+    </>
+  );
+}
+
+function QueuesSection() {
+  const queues = useQueues();
+  const [peek, setPeek] = useState<string | null>(null);
+  const columns: Column<QueueInfo>[] = [
+    {
+      key: "name",
+      header: t("admin.queue.col.name"),
+      primary: true,
+      cell: (q) => (
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <span className="font-mono text-sm break-all">{q.name}</span>
+          {q.is_dlq ? (
+            <StatusBadge
+              size="sm"
+              tone={q.messages > 0 ? "danger" : "neutral"}
+              icon={q.messages > 0 ? WarningCircleIcon : MinusCircleIcon}
+              label={t("admin.dlq")}
+            />
+          ) : null}
+        </span>
+      ),
+    },
+    {
+      key: "ready",
+      header: t("admin.queue.col.ready"),
+      numeric: true,
+      cell: (q) => formatNumber(q.messages_ready),
+    },
+    {
+      key: "unacked",
+      header: t("admin.queue.col.unacked"),
+      numeric: true,
+      cell: (q) => formatNumber(q.messages_unacknowledged),
+    },
+    {
+      key: "consumers",
+      header: t("admin.queue.col.consumers"),
+      numeric: true,
+      cell: (q) => formatNumber(q.consumers),
+    },
+    {
+      key: "action",
+      header: t("admin.queue.col.action"),
+      cell: (q) =>
+        q.is_dlq && q.original_queue ? (
+          <Button
+            variant="outline"
+            size="sm"
+            aria-label={`${t("admin.dlq.peek")} ${q.name}`}
+            disabled={q.messages === 0}
+            onClick={() => setPeek(q.original_queue ?? null)}
+          >
+            <EyeIcon aria-hidden="true" />
+            {t("admin.dlq.peek")}
+          </Button>
+        ) : (
+          <span className="text-muted-foreground">-</span>
+        ),
+    },
+  ];
+  const rows = [...(queues.data?.queues ?? [])].sort(
+    (a, b) => Number(b.is_dlq && b.messages > 0) - Number(a.is_dlq && a.messages > 0),
+  );
+  return (
+    <section aria-labelledby="admin-queues" className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <SectionTitle id="admin-queues">{`${t("admin.queue")} dan ${t("admin.dlq")}`}</SectionTitle>
+        {queues.data ? (
+          <span className="text-sm text-muted-foreground">
+            {t("admin.lastCheck", { relatif: formatRelative(queues.data.checked_at) })}
+          </span>
+        ) : null}
+      </div>
+      {queues.isPending ? (
+        <LoadingBlock rows={2} />
+      ) : queues.isError ? (
+        <ErrorState error={queues.error} onRetry={() => void queues.refetch()} />
+      ) : rows.length === 0 ? (
+        <EmptyState body={t("admin.queue.empty")} />
+      ) : (
+        <DataTable
+          caption={t("admin.queue")}
+          columns={columns}
+          rows={rows}
+          rowKey={(q) => q.name}
+        />
+      )}
+      <DlqDialog queue={peek} onClose={() => setPeek(null)} />
+    </section>
+  );
+}
+
+function FlowsSection() {
+  const flows = useFlows();
+  return (
+    <section aria-labelledby="admin-flows" className="flex flex-col gap-4">
+      <div className="flex flex-col gap-1">
+        <SectionTitle id="admin-flows">{t("admin.flows.title")}</SectionTitle>
+        <p className="text-muted-foreground">{t("admin.flows.lead")}</p>
+      </div>
+      {flows.isPending ? (
+        <LoadingBlock rows={2} />
+      ) : flows.isError ? (
+        <ErrorState error={flows.error} onRetry={() => void flows.refetch()} />
+      ) : (
+        <>
+          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+            {flows.data.flows.map((flow: FlowCheck) => {
+              const view = flowView(flow.count);
+              return (
+                <li
+                  key={flow.key}
+                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span>{flow.label}</span>
+                  <StatusBadge tone={view.tone} icon={view.icon} label={view.label} />
+                </li>
+              );
+            })}
+          </ul>
+          <div className="rounded-lg border border-border bg-card p-4">
+            <h3 className="flex items-center gap-2 font-bold">
+              <EnvelopeSimpleIcon aria-hidden="true" className="size-5" />
+              {t("admin.emails.title")}
+            </h3>
+            {Object.keys(flows.data.emails_24h).length === 0 ? (
+              <p className="mt-2 text-sm text-muted-foreground">{t("admin.emails.none")}</p>
+            ) : (
+              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+                {Object.entries(flows.data.emails_24h).map(([status, n]) => {
+                  const key = emailStatus[status];
+                  return (
+                    <div key={status} className="contents">
+                      <dt className="text-muted-foreground">{key ? t(key) : status}</dt>
+                      <dd className="tabular-nums">{formatNumber(n)}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            )}
+            <p className="mt-3 text-sm text-muted-foreground">
+              {t("admin.config.mail")}:{" "}
+              <span className="font-mono">{flows.data.config.mail_delivery}</span>
+            </p>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+/** /admin/integrasi: health per sistem, antrean dan DLQ, alur macet, mode email (PLAN §8.6). */
+export default function IntegrasiPage() {
+  usePageTitle(t("admin.integration.title"));
+  return (
+    <div className="flex flex-col gap-10">
+      <div className="flex flex-col gap-2">
+        <PageHeading>{t("admin.integration.title")}</PageHeading>
+        <p className="max-w-[68ch] text-muted-foreground">{t("admin.integration.lead")}</p>
+      </div>
+      <HealthSection />
+      <QueuesSection />
+      <FlowsSection />
+    </div>
+  );
+}

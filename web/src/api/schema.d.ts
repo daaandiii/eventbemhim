@@ -610,6 +610,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status attempt pembayaran
+         * @description Membaca attempt dari DB (tanpa memanggil Tripay). Dipakai halaman bayar untuk polling ringan.
+         *
+         *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
+         */
+        get: operations["getPayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/payments/{paymentId}/check": {
         parameters: {
             query?: never;
@@ -843,7 +865,7 @@ export interface paths {
         put?: never;
         /**
          * Sinkronkan ulang tiket ke gerbang
-         * @description Menjadwalkan ulang PUT pass untuk tiket yang belum tersinkron. Diaudit.
+         * @description Tombol "Sinkronkan ulang gerbang": PUT ulang semua pass event (berversi, idempoten di mitra) di latar lewat absensisync.ResyncEvent. Diaudit `gates.resync_requested`. 409 `RESYNC_IN_PROGRESS` bila putaran sebelumnya masih berjalan, 409 `EVENT_NOT_ACTIVE` untuk draf, 503 `ABSENSI_NOT_CONFIGURED`. Kegagalan per tiket diulang sweeper.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -883,7 +905,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Ringkasan sebelum menutup event
+         * @description Isi dialog tutup event: N hadir menerima sertifikat, M tidak hadir, K nama perlu dicek, tiket belum tersinkron, jadwal tutup otomatis.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getEventCloseInfo"];
         put?: never;
         /**
          * Tutup event dan terbitkan sertifikat
@@ -1026,6 +1054,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/ledger/sponsor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catat pemasukan sponsor
+         * @description Entri manual kind=sponsor, direction=in. Diaudit.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["createLedgerSponsor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/ledger/expense": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catat pengeluaran
+         * @description Entri manual kind=expense, direction=out. Diaudit.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["createLedgerExpense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/ledger/{entryId}/reverse": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Koreksi entri (reversal)
+         * @description Ledger append-only: membuat entri pembalik dengan arah berlawanan. Catatan wajib. Entri yang sudah dibalik menghasilkan 409. Diaudit.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["reverseLedgerEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/ledger/export": {
         parameters: {
             query?: never;
@@ -1066,7 +1160,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/orgs/{orgId}/refunds/{refundId}/complete": {
+    "/api/v1/orgs/{orgId}/refunds/{refundId}/mark-completed": {
         parameters: {
             query?: never;
             header?: never;
@@ -1406,6 +1500,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/stream/ticket": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tiket SSE sekali pakai untuk panel org (60 dtk)
+         * @description Stream menerima sinyal invalidasi milik org (registrasi, pembayaran, kehadiran).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["createOrgStreamTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cek hidup API
+         * @description **Otorisasi:** Publik.
+         */
+        get: operations["ping"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stream": {
         parameters: {
             query?: never;
@@ -1599,6 +1735,8 @@ export interface components {
              */
             price_idr: number;
             is_free: boolean;
+            /** @description Event dibuat akun demo (users.is_demo pembuat); UI memberi label Data demo. */
+            is_demo?: boolean;
         };
         /** @description Hanya terisi bila request membawa access token; untuk CTA halaman event. */
         ViewerState: {
@@ -1638,6 +1776,8 @@ export interface components {
              */
             price_idr: number;
             is_free: boolean;
+            /** @description Event dibuat akun demo (users.is_demo pembuat); UI memberi label Data demo. */
+            is_demo?: boolean;
             close_grace_minutes?: number;
             /** @default Sertifikat Peserta */
             cert_title: string;
@@ -1806,6 +1946,38 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at?: string;
+            /** @description Status refund attempt ini bila ada (mis. pending, completed). */
+            refund_state?: string | null;
+            /** @description Peringatan non-fatal untuk UI (mis. status Tripay belum bisa dicek). */
+            warning?: string;
+            /**
+             * @deprecated
+             * @description Alias lama provider_ref (dipakai skrip e2e).
+             */
+            reference?: string | null;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description Alias lama amount_idr.
+             */
+            amount?: number;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description Alias lama fee_customer_idr.
+             */
+            fee_customer?: number | null;
+            /**
+             * Format: int64
+             * @deprecated
+             * @description Nilai mentah total Tripay; pakai total_idr.
+             */
+            total_amount?: number | null;
+            /**
+             * @deprecated
+             * @description Alias lama (superseded_at != null).
+             */
+            superseded?: boolean;
         };
         PaymentChannel: {
             code: string;
@@ -1834,6 +2006,8 @@ export interface components {
             icon_url?: string | null;
             /** @description 45 untuk QRIS/e-wallet, 120 lainnya. */
             expiry_minutes?: number;
+            /** @description Selalu dikirim server. true = kanal mewajibkan nomor HP pelanggan (mis. OVO); core belum mengirim nomor HP, jadi UI menonaktifkan kanal ini. */
+            requires_phone?: boolean;
         };
         PaymentChannelList: {
             items: components["schemas"]["PaymentChannel"][];
@@ -1889,15 +2063,67 @@ export interface components {
             revoked_at?: string | null;
             /** @description false = watermark spesimen (CERT_OFFICIAL). */
             official?: boolean;
-        };
-        /** @description Data minimal untuk verifikasi publik. */
-        CertificateVerification: {
             /** @enum {string} */
-            status: "valid" | "revoked";
-            recipient_name: string;
+            status?: "valid" | "revoked";
+            /**
+             * @deprecated
+             * @description Alias lama current_version.
+             */
+            version?: number;
+            /**
+             * @deprecated
+             * @description Alias lama event.id.
+             */
+            event_id?: string;
+            /**
+             * @deprecated
+             * @description Alias lama event.title.
+             */
+            event_title?: string;
+            /**
+             * Format: date-time
+             * @deprecated
+             * @description Alias lama event.starts_at.
+             */
+            event_starts_at?: string;
+            /**
+             * @deprecated
+             * @description Alias lama event.org_name.
+             */
+            org_name?: string;
+            /** @description Path unduh PDF versi terbaru (/api/v1/certificates/{id}/pdf). */
+            pdf_url?: string;
+        };
+        /** @description Verifikasi publik: hanya status, nama penerima, judul event, dan tanggal. Bidang name/event/date adalah alias lama berisi nilai yang sama. */
+        CertificateVerification: {
+            /**
+             * @description unavailable = data penerima sudah dihapus (UU PDP); nama null.
+             * @enum {string}
+             */
+            status: "valid" | "revoked" | "unavailable";
+            recipient_name: string | null;
             event_title: string;
-            /** Format: date */
+            /**
+             * Format: date
+             * @description Tanggal event (WIB), YYYY-MM-DD.
+             */
             event_date: string;
+            /**
+             * @deprecated
+             * @description Alias lama recipient_name.
+             */
+            name?: string | null;
+            /**
+             * @deprecated
+             * @description Alias lama event_title.
+             */
+            event?: string;
+            /**
+             * Format: date
+             * @deprecated
+             * @description Alias lama event_date.
+             */
+            date?: string;
         };
         Registration: {
             /** Format: uuid */
@@ -2223,48 +2449,76 @@ export interface components {
             /** Format: date-time */
             generated_at: string;
         };
-        /** @description Append-only. */
         LedgerEntry: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
             org_id: string;
             /** Format: uuid */
-            event_id?: string | null;
-            /** @enum {string} */
-            kind: "ticket_income" | "fee" | "refund" | "reversal";
-            /** @enum {string} */
-            direction: "credit" | "debit";
+            event_id: string | null;
+            event_title?: string | null;
             /**
              * Format: int64
-             * @description Selalu > 0; arah lewat direction.
+             * @description Nominal rupiah (selalu positif; arah lewat direction).
              */
-            amount_idr: number;
-            source_type: string;
+            amount: number;
+            /** @enum {string} */
+            direction: "in" | "out";
+            /** @enum {string} */
+            kind: "ticket_income" | "fee" | "sponsor" | "expense" | "refund";
+            /** @enum {string} */
+            source_type: "payment" | "refund" | "manual" | "reversal";
             source_id: string;
             /** Format: uuid */
-            reverses_entry_id?: string | null;
-            note?: string | null;
+            reverses_entry_id: string | null;
+            /**
+             * Format: uuid
+             * @description ID entri pembalik bila entri ini sudah dikoreksi.
+             */
+            reversed_by?: string | null;
+            description: string;
+            /** Format: date-time */
+            occurred_at: string;
             /** Format: date-time */
             created_at: string;
         };
+        LedgerManualRequest: {
+            /** Format: int64 */
+            amount: number;
+            description: string;
+            /** @description Opsional; kosong = tingkat org. */
+            event_id?: string;
+            /**
+             * Format: date-time
+             * @description Tidak boleh di masa depan; default sekarang.
+             */
+            occurred_at?: string | null;
+        };
+        LedgerManualResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "sponsor" | "expense";
+            /** @enum {string} */
+            direction: "in" | "out";
+            /** Format: int64 */
+            amount: number;
+        };
+        LedgerReverseRequest: {
+            note: string;
+        };
         LedgerPage: {
             items: components["schemas"]["LedgerEntry"][];
-            totals: {
-                /**
-                 * Format: int64
-                 * @description Nominal dalam rupiah (integer, tanpa desimal).
-                 */
-                credit_idr: number;
-                /**
-                 * Format: int64
-                 * @description Nominal dalam rupiah (integer, tanpa desimal).
-                 */
-                debit_idr: number;
+            summary: {
                 /** Format: int64 */
-                net_idr: number;
+                total_in: number;
+                /** Format: int64 */
+                total_out: number;
+                /** Format: int64 */
+                net: number;
             };
-            pagination: components["schemas"]["Pagination"];
+            /** @description Cursor halaman berikutnya (parameter before); null bila habis. */
+            next_before: string | null;
         };
         Refund: {
             /** Format: uuid */
@@ -2275,69 +2529,94 @@ export interface components {
             registration_id: string;
             /** Format: uuid */
             event_id: string;
-            /**
-             * Format: int64
-             * @description Nominal dalam rupiah (integer, tanpa desimal).
-             */
-            amount_idr: number;
+            event_title: string;
+            participant_name: string;
+            merchant_ref: string;
+            payment_method: string;
+            /** Format: int64 */
+            amount: number;
             /** @enum {string} */
             reason: "event_cancelled" | "late_payment_full" | "duplicate_payment" | "provider_refund";
             /** @enum {string} */
             status: "pending" | "completed";
-            method?: string | null;
-            note?: string | null;
-            /** Format: uuid */
-            decided_by?: string | null;
+            method: string | null;
+            note: string | null;
             /** Format: date-time */
-            completed_at?: string | null;
+            completed_at: string | null;
             /** Format: date-time */
             created_at: string;
         };
+        RefundCompleted: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "completed";
+            /** Format: uuid */
+            ledger_entry_id: string;
+        };
         RefundComplete: {
-            /** @description Mis. transfer bank. */
-            method: string;
+            /** @description Opsional, mis. transfer bank. */
+            method?: string;
             note: string;
         };
+        CloseInfo: {
+            /** Format: uuid */
+            event_id: string;
+            status: string;
+            /** Format: date-time */
+            closed_at: string | null;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: date-time */
+            auto_close_at: string;
+            /** @description N hadir yang akan menerima sertifikat. */
+            attended: number;
+            absent: number;
+            names_to_check: number;
+            tickets_unsynced: number;
+            certificates_issued: number;
+            messages: string[];
+        };
+        /** @description Baris audit_log (rantai MAC tidak diekspos; verifikasi lewat /admin/audit/verify). */
         AuditEntry: {
             /** Format: int64 */
             seq: number;
             /** Format: date-time */
-            occurred_at: string;
-            /** @enum {string} */
-            actor_type: "user" | "system" | "partner" | "provider";
-            actor_id?: string | null;
-            actor_label?: string | null;
-            /** @description Mis. payment.paid, attendance.recorded, auth.google.linked. */
+            ts: string;
+            /** @description user | admin | worker | system | partner. */
+            actor_type: string;
+            actor_id: string | null;
+            source_system: string;
             action: string;
-            subject_type: string;
-            subject_id: string;
-            /** Format: uuid */
-            org_id?: string | null;
-            /** Format: uuid */
-            event_id?: string | null;
-            /** @enum {string} */
-            source_system: "core" | "absensi" | "tripay" | "worker";
-            request_id?: string | null;
-            correlation_id?: string | null;
-            /** @description Tanpa PII dan tanpa nilai nama. */
-            metadata?: {
-                [key: string]: unknown;
-            };
-            /** @description HMAC rantai (hex). */
-            mac: string;
+            entity_type: string | null;
+            entity_id: string | null;
+            subject_user_id: string | null;
+            org_id: string | null;
+            event_id: string | null;
+            request_id: string | null;
+            correlation_id: string | null;
+            /** @description IP terpotong (/24 atau /48); hanya untuk admin. */
+            ip_trunc?: string | null;
+            /** @description JSON detail tindakan (tanpa PII mentah). */
+            details: unknown;
         };
         AuditVerifyResult: {
-            ok: boolean;
+            valid: boolean;
             /** Format: int64 */
-            checked_entries: number;
+            valid_until_seq: number;
             /** Format: int64 */
-            head_seq: number;
+            first_broken_seq: number | null;
+            head: {
+                /** Format: int64 */
+                seq: number;
+                /** @description Hex MAC terakhir di audit_head. */
+                last_mac: string;
+            };
+            checkpoint_ok: boolean;
             /** Format: int64 */
-            first_invalid_seq: number | null;
-            /** Format: int64 */
-            last_checkpoint_seq?: number | null;
+            checkpoint_seq: number;
             /** Format: date-time */
-            verified_at: string;
+            checked_at: string;
         };
         DashboardSummary: {
             org: components["schemas"]["OrgRef"];
@@ -2361,93 +2640,101 @@ export interface components {
             }[];
         };
         ComponentHealth: {
+            name: string;
             /** @enum {string} */
-            name: "postgres" | "rabbitmq" | "worker" | "absensi" | "tripay" | "smtp";
-            /** @enum {string} */
-            status: "ok" | "degraded" | "down";
-            latency_ms?: number | null;
-            detail?: string | null;
-            /** Format: date-time */
-            checked_at: string;
+            status: "ok" | "degraded" | "down" | "disabled";
+            detail?: string;
+            /** Format: int64 */
+            latency_ms: number;
         };
         SystemHealth: {
             /** @enum {string} */
-            status: "ok" | "degraded" | "down";
-            components: components["schemas"]["ComponentHealth"][];
-            invariants: {
-                /** @description Mis. confirmed_without_ticket, outbox_pending, dlq, webhook_failed. */
-                stage: string;
-                count: number;
-                threshold?: string;
-            }[];
+            status: "ok" | "degraded";
+            /** Format: date-time */
+            checked_at: string;
+            checks: components["schemas"]["ComponentHealth"][];
+            config: {
+                mail_delivery: string;
+                tripay_callback_verify: string;
+                db_least_privilege: boolean | null;
+            };
         };
         QueueInfo: {
             name: string;
-            /** @enum {string} */
-            type?: "quorum" | "classic";
+            type: string;
+            state: string;
+            /** Format: int64 */
+            messages: number;
+            /** Format: int64 */
             messages_ready: number;
-            messages_unacked: number;
+            /** Format: int64 */
+            messages_unacknowledged: number;
+            /** Format: int64 */
             consumers: number;
-            dlq_name?: string;
-            dlq_depth: number;
+            is_dlq: boolean;
+            /** @description Nama antrean asal untuk DLQ (tanpa prefiks eventbem.). */
+            original_queue?: string;
         };
         QueueInfoList: {
-            items: components["schemas"]["QueueInfo"][];
+            queues: components["schemas"]["QueueInfo"][];
             /** Format: date-time */
-            fetched_at: string;
+            checked_at: string;
         };
+        /** @description Pesan DLQ yang sudah dimasking: payload hanya mempertahankan *_id berupa UUID, nilai lain "***". */
         DlqMessage: {
             message_id: string;
-            routing_key: string;
-            type?: string;
-            correlation_id?: string | null;
-            attempts?: number;
-            /** @description Tanpa PII. */
-            last_error?: string | null;
-            origin_queue: string;
-            payload_masked: {
+            type: string;
+            correlation_id?: string;
+            attempt: number;
+            origin_queue?: string;
+            last_error?: string;
+            death_reason?: string;
+            /** Format: date-time */
+            timestamp?: string;
+            payload: {
                 [key: string]: unknown;
             };
-            /** Format: date-time */
-            dead_lettered_at?: string | null;
         };
         DlqPeek: {
             queue: string;
-            items: components["schemas"]["DlqMessage"][];
-            depth: number;
+            /** @description Nama antrean DLQ (eventbem.<queue>.dlq). */
+            dlq: string;
+            messages: components["schemas"]["DlqMessage"][];
         };
+        /** @description Body opsional. Tanpa message_ids: pindahkan hingga limit pesan terdepan. */
         RequeueRequest: {
-            /** @default 100 */
-            max_messages: number;
-            reason: string;
+            message_ids?: string[];
+            /** @default 10 */
+            limit: number;
         };
         RequeueResult: {
             queue: string;
             requeued: number;
-            remaining: number;
+            message_ids: string[];
+            warning?: string;
         };
+        /** @description Invarian alur (monitor PLAN §4h). */
         IntegrationFlow: {
-            /** @enum {string} */
-            id: "tripay_create" | "tripay_callback" | "ticket_to_absensi" | "absensi_webhook" | "certificate_email" | "outbox_relay";
-            title: string;
-            source: string;
-            target: string;
-            /** @enum {string} */
-            protocol: "rest" | "webhook" | "amqp" | "smtp";
-            /** @enum {string} */
-            status: "ok" | "degraded" | "down";
-            pending: number;
-            failed: number;
-            /** Format: date-time */
-            last_success_at?: string | null;
-            /** Format: date-time */
-            last_error_at?: string | null;
-            p95_ms?: number | null;
+            key: string;
+            label: string;
+            /**
+             * Format: int64
+             * @description -1 bila tidak bisa dihitung.
+             */
+            count: number;
         };
         IntegrationFlows: {
-            flows: components["schemas"]["IntegrationFlow"][];
             /** Format: date-time */
-            generated_at: string;
+            checked_at: string;
+            flows: components["schemas"]["IntegrationFlow"][];
+            /** @description Jumlah email 24 jam terakhir per status. */
+            emails_24h: {
+                [key: string]: number;
+            };
+            config: {
+                mail_delivery?: string;
+                tripay_callback_verify?: string;
+            };
         };
         /** @description Body callback resmi Tripay (decoder toleran tipe). */
         TripayCallback: {
@@ -2569,10 +2856,13 @@ export interface components {
             items: components["schemas"]["Refund"][];
             pagination: components["schemas"]["Pagination"];
         };
-        /** @description Daftar AuditEntry berhalaman (cursor). */
         AuditEntryList: {
             items: components["schemas"]["AuditEntry"][];
-            pagination: components["schemas"]["Pagination"];
+            /**
+             * Format: int64
+             * @description Cursor halaman berikutnya (parameter before_seq); null bila habis.
+             */
+            next_before_seq: number | null;
         };
         /** @description Daftar User berhalaman (cursor). */
         UserList: {
@@ -2749,6 +3039,15 @@ export interface components {
                  *       "request_id": "01JABCDEF0123456789XYZ"
                  *     }
                  */
+                "application/problem+json": components["schemas"]["Problem"];
+            };
+        };
+        /** @description Layanan atau integrasi belum dikonfigurasi/tidak tersedia. */
+        ServiceUnavailable: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
@@ -3633,6 +3932,31 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attempt. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     checkPaymentStatus: {
         parameters: {
             query?: never;
@@ -4053,6 +4377,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": {
+                        /** @description Jumlah tiket event yang dijadwalkan PUT ulang ke mitra. */
                         queued: number;
                     };
                 };
@@ -4060,6 +4385,8 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4093,6 +4420,35 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getEventCloseInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ringkasan penutupan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4310,10 +4666,8 @@ export interface operations {
         parameters: {
             query?: {
                 event_id?: string;
-                from?: string;
-                to?: string;
-                /** @description Cursor dari pagination.next_cursor. */
-                cursor?: string;
+                /** @description Cursor: occurred_at (RFC 3339) dari next_before halaman sebelumnya. */
+                before?: string;
                 /** @description Jumlah item per halaman. */
                 limit?: number;
             };
@@ -4339,6 +4693,113 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    createLedgerSponsor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerManualRequest"];
+            };
+        };
+        responses: {
+            /** @description Entri dicatat. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerManualResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    createLedgerExpense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerManualRequest"];
+            };
+        };
+        responses: {
+            /** @description Entri dicatat. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerManualResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    reverseLedgerEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID entri ledger. */
+                entryId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerReverseRequest"];
+            };
+        };
+        responses: {
+            /** @description Entri pembalik dicatat. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** Format: uuid */
+                        reverses_entry_id: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4431,7 +4892,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Refund"];
+                    "application/json": components["schemas"]["RefundCompleted"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4439,6 +4900,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4446,10 +4908,13 @@ export interface operations {
         parameters: {
             query?: {
                 action?: string;
-                subject_id?: string;
+                subject_user_id?: string;
                 event_id?: string;
-                /** @description Cursor dari pagination.next_cursor. */
-                cursor?: string;
+                entity_type?: string;
+                entity_id?: string;
+                source_system?: string;
+                /** @description Cursor: next_before_seq dari halaman sebelumnya. */
+                before_seq?: number;
                 /** @description Jumlah item per halaman. */
                 limit?: number;
             };
@@ -4768,9 +5233,13 @@ export interface operations {
             query?: {
                 action?: string;
                 org_id?: string;
-                subject_id?: string;
-                /** @description Cursor dari pagination.next_cursor. */
-                cursor?: string;
+                subject_user_id?: string;
+                event_id?: string;
+                entity_type?: string;
+                entity_id?: string;
+                source_system?: string;
+                /** @description Cursor: next_before_seq dari halaman sebelumnya. */
+                before_seq?: number;
                 /** @description Jumlah item per halaman. */
                 limit?: number;
             };
@@ -4935,6 +5404,59 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
             default: components["responses"]["InternalError"];
+        };
+    };
+    createOrgStreamTicket: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tiket. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StreamTicket"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    ping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pong. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        pong: boolean;
+                        /** Format: date-time */
+                        time: string;
+                    };
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     openEventStream: {

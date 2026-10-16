@@ -18,6 +18,11 @@ import { Field, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/copy/id";
 import { channelFee, groupChannels } from "@/features/checkout/channels";
+import {
+  paymentDisplay,
+  plainStep,
+  rememberPaymentExtras,
+} from "@/features/checkout/paymentExtras";
 import { journeyView } from "@/features/journey/journey";
 import { formatClock, formatRupiah, groupVa, minutesUntil } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -129,6 +134,11 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
     onSuccess: async (payment) => {
       setConfirmOpen(false);
       key.current = idempotencyKey();
+      // Instruksi Tripay dan nama kanal hanya ada di respons POST; simpan untuk tampilan detail.
+      rememberPaymentExtras(payment.id, {
+        instructions: payment.instructions,
+        method_name: payment.method_name ?? selected?.name,
+      });
       await queryClient.invalidateQueries({ queryKey: qk.registration(reg.id) });
       onCreated();
       const redirect =
@@ -305,12 +315,19 @@ function PaymentCard({
           params: { path: { paymentId: payment.id } },
         }),
       ),
+    onSuccess: (checked) => {
+      rememberPaymentExtras(payment.id, {
+        instructions: checked.instructions,
+        method_name: checked.method_name,
+      });
+    },
     onSettled: () => {
       startThrottle();
       void queryClient.invalidateQueries({ queryKey: qk.registration(reg.id) });
     },
   });
 
+  const display = paymentDisplay(payment);
   const jam = payment.expires_at ? formatClock(payment.expires_at) : "";
   const tripayUrl = payment.checkout_url ?? payment.pay_url;
 
@@ -327,7 +344,7 @@ function PaymentCard({
         <p className="font-display text-[32px] leading-9 font-extrabold tabular-nums md:text-4xl md:leading-10">
           {formatRupiah(payment.total_idr, { zeroAsFree: false })}
         </p>
-        <p className="text-base">{payment.method_name ?? payment.method}</p>
+        <p className="text-base">{display.methodName}</p>
       </div>
       {payment.qr_string ? (
         <div
@@ -372,15 +389,15 @@ function PaymentCard({
           </span>
         </p>
       ) : null}
-      {payment.instructions?.length ? (
+      {display.instructions.length ? (
         <div className="flex flex-col gap-3">
           <h3 className="font-display text-xl font-bold">{t("pay.detail.howTo")}</h3>
-          {payment.instructions.map((ins) => (
+          {display.instructions.map((ins) => (
             <div key={ins.title}>
-              <p className="font-bold">{ins.title}</p>
+              <p className="font-bold">{plainStep(ins.title)}</p>
               <ol className="mt-1 list-decimal pl-6 text-base">
                 {ins.steps.map((step) => (
-                  <li key={step}>{step}</li>
+                  <li key={step}>{plainStep(step)}</li>
                 ))}
               </ol>
             </div>

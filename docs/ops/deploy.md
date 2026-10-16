@@ -52,10 +52,13 @@ Isi semua kunci yang tercantum di `.env.example` (daftar nama ada juga di [PLAN.
 | `PUBLIC_BASE_URL` | `https://bemhim.dandi.biz.id` | Dipakai untuk redirect Google, callback Tripay, tautan email, flag `Secure` cookie. |
 | `GATEWAY_BIND` | `127.0.0.1` | Port 3017 hanya terbuka di loopback; publik masuk lewat nginx existing. |
 | `EDGE_SUBNET` | biarkan default `172.30.17.0/24` | Ganti hanya bila bentrok dengan jaringan Docker lain di server (`docker network inspect`). |
-| `DEMO_MODE` | `false` untuk peserta nyata | `true` hanya untuk demo; mengaktifkan seed dan `demo-reset`. |
+| `DEMO_MODE` | `false` untuk peserta nyata | Saat ini hanya penanda konfigurasi (dibaca dan divalidasi, belum mengubah perilaku aplikasi). Guard `make demo-reset` memakai variabel make `DEMO_MODE=true` di baris perintah, bukan nilai ini. |
 | `CERT_OFFICIAL` | `false` sampai sertifikat disetujui | `false` menambah watermark spesimen. |
-| `TRIPAY_CALLBACK_VERIFY` | `detail` bila memakai kredensial produksi | Core mengonfirmasi ulang status ke Tripay. |
-| `MAIL_SMTP_RECIPIENT_ALLOWLIST`, `MAIL_SMTP_MAX_SENDS` | kosongkan setelah review | Selama terisi, email hanya terkirim ke alamat di allowlist. |
+| `TRIPAY_CALLBACK_VERIFY` | `detail` | Core mengonfirmasi ulang status ke Tripay sebelum memproses callback. `off` hanya untuk demo lokal dengan `tripaysim`. |
+| `ADMIN_EMAILS` | email admin, dipisah koma | Admin efektif = akun terverifikasi dengan email di daftar ini; menghapus email dari daftar langsung mencabut hak admin setelah `docker compose up -d api`. |
+| `PDP_CONTROLLER_NAME`, `PDP_CONTACT_EMAIL` | identitas pengendali dan kontak PDP | Tampil di `/privasi`; dipakai prosedur insiden ([pdp-incident.md](pdp-incident.md)). |
+| `MAIL_DELIVERY` | `smtp` | Default `log` tidak mengirim email apa pun (OTP tidak sampai ke pengguna). |
+| `MAIL_SMTP_RECIPIENT_ALLOWLIST`, `MAIL_SMTP_MAX_SENDS` | kosongkan allowlist dan `0` setelah review | Selama allowlist terisi, email hanya terkirim ke alamat di allowlist. |
 
 Rahasia acak (`JWT_SIGNING_KEYS`, `AUDIT_HMAC_KEY`, `AUTH_CODE_KEY`, `OAUTH_COOKIE_KEY`, `ABSENSI_API_KEY`, `ABSENSI_WEBHOOK_SECRET`, password role DB dan RabbitMQ) dibangkitkan dalam format hex:
 
@@ -67,6 +70,7 @@ Validasi tanpa mencetak nilai:
 
 ```bash
 docker compose config -q && echo "compose OK"
+bash scripts/agent/env-check.sh     # setara make env-check: nama kunci + panjang nilai, tanpa nilai
 ```
 
 Jangan menjalankan `docker compose config` tanpa `-q`, karena keluarannya memuat nilai rahasia.
@@ -79,8 +83,12 @@ docker compose ps -a
 ```
 
 Yang diharapkan:
-- `db-init`, `rabbitmq-init`, dan `migrate` berstatus **Exited (0)** (one-shot, jalan sekali tiap `up`, idempoten);
+- `db-init`, `absensi-db-init`, `rabbitmq-init`, dan `migrate` berstatus **Exited (0)** (one-shot, jalan sekali tiap `up`, idempoten);
 - `gateway`, `web`, `api`, `worker`, `absensi`, `postgres`, `absensi-db`, `rabbitmq` berstatus **running (healthy)**.
+
+Data awal:
+- **Demo:** `docker compose --profile tools run --rm seed` (setara `make seed`) membuat org BEM/HIMA, akun demo bersandi `DEMO_PASSWORD`, dan tiga event contoh.
+- **Peserta nyata:** jangan menjalankan seed. Admin mendaftar biasa (email + OTP atau Google) memakai email yang ada di `ADMIN_EMAILS`, lalu membuat org dan menambahkan panitia lewat panel admin (`POST /api/v1/admin/orgs`, `POST /api/v1/admin/orgs/{orgID}/members`).
 
 Uji dari server:
 
@@ -146,6 +154,7 @@ docker compose up -d
 
 Catatan:
 - Ganti `YYYYMMDD-HHMM` dengan nama file backup yang dipilih.
-- File backup berisi data pribadi peserta (UU PDP): simpan di luar repo, izin 700/600, dan jangan diunggah ke layanan publik.
+- File backup berisi data pribadi peserta (UU PDP): simpan di luar repo, izin 700/600, dan jangan diunggah ke layanan publik. Masa simpan 14 hari tercatat di [../pdp/RETENSI.md](../pdp/RETENSI.md).
+- Setelah restore, akun yang dihapus pemiliknya sesudah waktu backup akan muncul kembali; ulangi penghapusannya sesuai [runbook.md bagian Backup dan restore](runbook.md#backup-dan-restore).
 - Role (`eventbem_owner`, `eventbem_app`) dibuat ulang oleh `db-init` setiap `docker compose up`, jadi restore ke server baru cukup setelah stack pernah dijalankan sekali.
 - RabbitMQ tidak perlu di-backup: pesan yang belum terkirim masih tersimpan di tabel outbox.

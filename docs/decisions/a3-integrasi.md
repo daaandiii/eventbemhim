@@ -42,7 +42,7 @@ compose, Dockerfile backend, Makefile.
 
 - Jalankan: `docker compose --profile tools run --rm seed` (role `eventbem_app`, audit lewat `db.InTx` + rantai HMAC,
   `source_system=seed`). Rahasia tidak pernah dicetak.
-- Org: `bem-unipi` (BEM UNIPI, kode `BEM`), `hima-ti` (HIMA Teknik Informatika, kode `HIMATI`).
+- Org: `bem-unipi` (BEM UNIPI, kode `BEM`), `hima-ti` (HIMA Teknologi Informasi, kode `HIMATI`).
 - Akun (sandi `DEMO_PASSWORD`, terverifikasi): admin dari `ADMIN_EMAILS` (role admin, `is_demo=false`),
   `panitia.bem@example.com`, `panitia.hima@example.com` (anggota org), `peserta@example.com`, `peserta2@example.com`.
 - Event (published): A `seminar-nasional-bem` Rp25.000, kapasitas 150, mulai now-1 jam, selesai now+8 jam (BEM);

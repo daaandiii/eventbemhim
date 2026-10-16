@@ -7,6 +7,7 @@ import type {
   RegistrationCreate,
   TokenResponse,
 } from "@/api/types";
+import { adminHandlers, resetAdminDb } from "@/mocks/admin";
 import {
   DEMO_PASSWORD,
   iso,
@@ -41,6 +42,7 @@ export const db: Db = freshDb();
 
 export function resetMockDb(opts: { loggedIn?: boolean } = {}): void {
   Object.assign(db, freshDb());
+  resetAdminDb();
   if (opts.loggedIn) {
     db.loggedIn = true;
     db.token = "mock-access-token";
@@ -83,6 +85,7 @@ function viewerFor(eventId: string): EventDetail["viewer"] {
 }
 
 export const handlers = [
+  ...adminHandlers,
   // Auth
   http.post(p("/api/v1/auth/login"), async ({ request }) => {
     const body = (await request.json()) as { email: string; password: string };

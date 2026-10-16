@@ -9,13 +9,15 @@
 | Gate | Jam (WIB) | Target | Status |
 |---|---|---|---|
 | G1 | 04:55 | M0 hijau + push | TERCAPAI 04:48 (2af938d) |
-| G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | menunggu |
+| G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | TERCAPAI 05:49 (vertical-slice 20/20, bd8f547) |
 | G3 | 07:30 | FEATURE FREEZE | menunggu |
 | G4 | 08:30 | M10b dokumen final dari kondisi nyata | menunggu |
 | G5 | 08:50 | M11b + tag `demo-ready` | menunggu |
 
 ## Sedang berjalan
 
+- 06:01 — Workflow **Gelombang 2** berjalan: task `ws0tj33oy`, run `wf_a7ad61b5-04e` (Tahap 1: w-panel, w-admin-core, api-gaps, seed-dod, docs-m10, pdp-ops; Tahap 2: sec-m9, e2e-playwright; integ-g3; docs-final-g4). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang2-eventbemhim-wf_a7ad61b5-04e.js`.
+- 05:57 — Commit `bd8f547`: backend lengkap + irisan vertikal G2 (20/20) + perbaikan SEC-SEED-ADMIN. **G2 tercapai 05:49.**
 - 05:33 — Commit `87efe69` ter-push: absensi lengkap (B1+B2), web fondasi (C1), diagram + draf Bab I-III + slide outline (D1), perbaikan SEC-ABS-DB & SEC-ABS-IP (live terverifikasi). Gelombang 1 masih menunggu A2-payment/A2-attendance/A2-async lalu A3 integrasi.
 - 04:55 — Workflow **Gelombang 1** berjalan: task `ww1htne60`, run `wf_08924d48-7b5` (A1 platform → A2 5 domain → A3 integrasi irisan vertikal G2; B absensi API+UI; C frontend fondasi; D diagram + Bab III). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang1-eventbemhim-wf_08924d48-7b5.js`. Antrean berikut: perbaikan SEC-ABS-DB, M7 panel/admin, M8, M9, M10b, M11.
 - 04:48 — **M0 selesai & ter-push** (`2af938d`): D1+D2 PASS. G1 tercapai.
@@ -23,16 +25,20 @@
 - Cron: watchdog `0a0502b5` (7,27,47 * * * *); gate G1 `7a80148f` 04:56, G2 `ba428edd` 06:31, G3 `4e6f27e8` 07:31, G4 `8ca127ab` 08:29, G5 `0690854c` 08:49.
 - Dead-man switch: `com.eventbemhim.resume` aktif (tiap 30 mnt, kedaluwarsa 12:00).
 
+## Koreksi tertunda (orkestrator, setelah tahap 1 Gelombang 2)
+
+- [x] (06:30) Nama org kedua: "HIMA Teknik Informatika" -> **"HIMA Teknologi Informasi"** (keputusan user §2). Ubah di backend/cmd/seed/main.go (+ upsert org `SET name = EXCLUDED.name` untuk org buatan seed agar DB ikut terkoreksi), README.md, docs/ops/runbook.md, docs/pdp/ROPA.md, docs/decisions/a3-integrasi.md, lalu jalankan seed ulang.
+
 ## Milestone
 
 - [x] M0a Gerbang pra-tidur — LULUS 04:24 (lihat DECISIONS.md)
-- [ ] M0 Fondasi
+- [x] M0 Fondasi (04:48)
 - [ ] M1 Desain
-- [ ] M2 Core
-- [ ] M3 Payment
-- [ ] M4 Async
-- [ ] M5 Mitra absensi
-- [ ] M6 Hadir → sertifikat
+- [x] M2 Core (05:27)
+- [x] M3 Payment (05:49, sandbox nyata)
+- [x] M4 Async (05:49)
+- [x] M5 Mitra absensi (05:33)
+- [x] M6 Hadir → sertifikat (05:49)
 - [ ] M7 Frontend
 - [ ] M8 Pengujian
 - [ ] M9 Hardening

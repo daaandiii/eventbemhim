@@ -48,3 +48,89 @@ func TestSeedDoesNotHijackPreRegisteredAdmin(t *testing.T) {
 		t.Fatalf("organisasi demo tidak ter-seed: n=%d err=%v", n, err)
 	}
 }
+
+// Data demo lengkap (PLAN §10.7) dan idempotensi: seed dua kali, angka tetap.
+func TestSeedDemoDataComplete(t *testing.T) {
+	pg := testutil.Start(t)
+	ctx := context.Background()
+	env := map[string]string{
+		"DATABASE_URL":   pg.AppDSN,
+		"DEMO_PASSWORD":  "sandi-demo-panjang-sekali",
+		"AUDIT_HMAC_KEY": "k1:" + strings.Repeat("cd", 32),
+		"ADMIN_EMAILS":   "admin@example.com",
+	}
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	type snapshot map[string]int64
+	take := func() snapshot {
+		s := snapshot{}
+		q := map[string]string{
+			"a_confirmed":    `SELECT count(*) FROM registrations r JOIN events e ON e.id = r.event_id WHERE e.slug = 'seminar-nasional-bem' AND r.status = 'confirmed'`,
+			"a_pending":      `SELECT count(*) FROM registrations r JOIN events e ON e.id = r.event_id WHERE e.slug = 'seminar-nasional-bem' AND r.status = 'pending_payment' AND r.hold_until > now()`,
+			"a_expired":      `SELECT count(*) FROM registrations r JOIN events e ON e.id = r.event_id WHERE e.slug = 'seminar-nasional-bem' AND r.status = 'expired'`,
+			"a_attended":     `SELECT count(*) FROM attendances a JOIN events e ON e.id = a.event_id WHERE e.slug = 'seminar-nasional-bem'`,
+			"a_tickets":      `SELECT count(*) FROM tickets t JOIN events e ON e.id = t.event_id WHERE e.slug = 'seminar-nasional-bem'`,
+			"a_used":         `SELECT count(*) FROM tickets t JOIN events e ON e.id = t.event_id WHERE e.slug = 'seminar-nasional-bem' AND t.status = 'used'`,
+			"a_paid":         `SELECT count(*) FROM payments p JOIN events e ON e.id = p.event_id WHERE e.slug = 'seminar-nasional-bem' AND p.status = 'PAID' AND p.provider = 'seed' AND p.simulated`,
+			"a_payments":     `SELECT count(*) FROM payments p JOIN events e ON e.id = p.event_id WHERE e.slug = 'seminar-nasional-bem'`,
+			"a_non_seed_pay": `SELECT count(*) FROM payments WHERE provider <> 'seed' OR NOT simulated`,
+			"a_net":          `SELECT COALESCE(sum(CASE WHEN l.direction = 'in' THEN l.amount ELSE -l.amount END), 0) FROM ledger_entries l JOIN events e ON e.id = l.event_id WHERE e.slug = 'seminar-nasional-bem'`,
+			"a_income":       `SELECT count(*) FROM ledger_entries l JOIN events e ON e.id = l.event_id WHERE e.slug = 'seminar-nasional-bem' AND l.kind = 'ticket_income'`,
+			"a_sponsor":      `SELECT count(*) FROM ledger_entries l JOIN events e ON e.id = l.event_id WHERE e.slug = 'seminar-nasional-bem' AND l.kind = 'sponsor'`,
+			"a_expense":      `SELECT count(*) FROM ledger_entries l JOIN events e ON e.id = l.event_id WHERE e.slug = 'seminar-nasional-bem' AND l.kind = 'expense' AND l.reverses_entry_id IS NULL`,
+			"a_reversal":     `SELECT count(*) FROM ledger_entries l JOIN events e ON e.id = l.event_id WHERE e.slug = 'seminar-nasional-bem' AND l.reverses_entry_id IS NOT NULL`,
+			"a_ongoing":      `SELECT count(*) FROM events WHERE slug = 'seminar-nasional-bem' AND starts_at < now() AND ends_at > now() + interval '7 hours'`,
+			"c_seats":        `SELECT e.capacity - count(r.id) FILTER (WHERE r.status IN ('pending_payment','confirmed')) FROM events e LEFT JOIN registrations r ON r.event_id = e.id WHERE e.slug = 'talkshow-karier-bem' GROUP BY e.capacity`,
+			"d_closed":       `SELECT count(*) FROM events WHERE slug = 'webinar-keamanan-siber-hima' AND status = 'closed' AND ends_at < now()`,
+			"d_regs":         `SELECT count(*) FROM registrations r JOIN events e ON e.id = r.event_id WHERE e.slug = 'webinar-keamanan-siber-hima'`,
+			"d_attended":     `SELECT count(*) FROM attendances a JOIN events e ON e.id = a.event_id WHERE e.slug = 'webinar-keamanan-siber-hima'`,
+			"d_certs":        `SELECT count(*) FROM certificates c JOIN events e ON e.id = c.event_id WHERE e.slug = 'webinar-keamanan-siber-hima' AND c.revoked_at IS NULL`,
+			"d_cert_files":   `SELECT count(*) FROM certificate_files f JOIN certificates c ON c.id = f.certificate_id WHERE f.pdf IS NOT NULL`,
+			"d_demo_cert":    `SELECT count(*) FROM certificates c JOIN users u ON u.id = c.user_id WHERE u.email = 'peserta@example.com'`,
+			"b_unsynced":     `SELECT count(*) FROM tickets t JOIN events e ON e.id = t.event_id WHERE e.slug = 'workshop-git-hima' AND t.absensi_synced_version < t.version AND t.last_sync_error IS NOT NULL`,
+			"dlq_outbox":     `SELECT count(*) FROM outbox WHERE event_type = 'ticket.revoked' AND aggregate_type = 'seed'`,
+			"audit_seed":     `SELECT count(*) FROM audit_log WHERE source_system = 'seed'`,
+			"non_example":    `SELECT count(*) FROM users WHERE email NOT LIKE '%@example.com'`,
+			"users":          `SELECT count(*) FROM users`,
+		}
+		for k, sql := range q {
+			var n int64
+			if err := pg.App.QueryRow(ctx, sql).Scan(&n); err != nil {
+				t.Fatalf("%s: %v", k, err)
+			}
+			s[k] = n
+		}
+		return s
+	}
+	if err := run(ctx, func(k string) string { return env[k] }, log); err != nil {
+		t.Fatalf("seed pertama: %v", err)
+	}
+	first := take()
+	want := map[string]int64{
+		"a_confirmed": 95, "a_pending": 10, "a_expired": 15, "a_attended": 87, "a_tickets": 95, "a_used": 87,
+		"a_paid": 95, "a_payments": 120, "a_non_seed_pay": 0, "a_net": expectedEventANet(25000), "a_income": 95,
+		"a_sponsor": 2, "a_expense": 3, "a_reversal": 1, "a_ongoing": 1, "c_seats": 2,
+		"d_closed": 1, "d_regs": 30, "d_attended": 26, "d_certs": 26, "d_cert_files": 26, "d_demo_cert": 1,
+		"b_unsynced": 1, "dlq_outbox": 1, "non_example": 0,
+	}
+	for k, v := range want {
+		if first[k] != v {
+			t.Errorf("%s = %d, mau %d", k, first[k], v)
+		}
+	}
+	if first["audit_seed"] < 300 {
+		t.Errorf("audit source_system=seed terlalu sedikit: %d", first["audit_seed"])
+	}
+	// Rantai audit tetap utuh setelah ratusan entri seed.
+	if err := run(ctx, func(k string) string { return env[k] }, log); err != nil {
+		t.Fatalf("seed kedua: %v", err)
+	}
+	second := take()
+	for k, v := range first {
+		if k == "audit_seed" {
+			continue // seed ulang boleh menambah jejak audit org/user
+		}
+		if second[k] != v {
+			t.Errorf("tidak idempoten: %s %d -> %d", k, v, second[k])
+		}
+	}
+}

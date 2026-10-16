@@ -39,7 +39,31 @@ export default function Sertifikat() {
   );
 }
 
+/** Bentuk datar lama GET /me/certificates (sebelum field `event` ditambahkan backend). */
+type FlatCertificate = {
+  event_id?: string;
+  event_title?: string;
+  event_starts_at?: string;
+  org_name?: string;
+};
+
+/** Event sertifikat: pakai `event` (kontrak) bila ada, kalau tidak bidang datar lama. */
+export function certificateEvent(cert: Certificate): {
+  slug: string;
+  title: string;
+  starts_at: string;
+} {
+  if (cert.event) return cert.event;
+  const flat = cert as Certificate & FlatCertificate;
+  return {
+    slug: flat.event_id ?? cert.id,
+    title: flat.event_title ?? "",
+    starts_at: flat.event_starts_at ?? cert.issued_at,
+  };
+}
+
 function CertificateItem({ cert }: { cert: Certificate }) {
+  const event = certificateEvent(cert);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const revoked = Boolean(cert.revoked_at);
@@ -47,10 +71,7 @@ function CertificateItem({ cert }: { cert: Certificate }) {
     setBusy(true);
     setError(null);
     try {
-      await downloadWithAuth(
-        `/api/v1/certificates/${cert.id}/pdf`,
-        `sertifikat-${cert.event.slug}.pdf`,
-      );
+      await downloadWithAuth(`/api/v1/certificates/${cert.id}/pdf`, `sertifikat-${event.slug}.pdf`);
     } catch (err) {
       setError(err);
     } finally {
@@ -60,7 +81,7 @@ function CertificateItem({ cert }: { cert: Certificate }) {
   return (
     <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:p-6">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <h2 className="font-display text-xl font-bold">{cert.event.title}</h2>
+        <h2 className="font-display text-xl font-bold">{event.title}</h2>
         <StatusBadge
           tone={revoked ? "neutral" : "success"}
           icon={CertificateIcon}
@@ -78,7 +99,7 @@ function CertificateItem({ cert }: { cert: Certificate }) {
         </div>
         <div>
           <dt className="font-bold text-muted-foreground">{t("verify.date")}</dt>
-          <dd className="text-base">{formatDateLong(cert.event.starts_at)}</dd>
+          <dd className="text-base">{formatDateLong(event.starts_at)}</dd>
         </div>
       </dl>
       {cert.official === false ? (

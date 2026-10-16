@@ -3,28 +3,21 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, errorMessage, unwrap } from "@/api/client";
+import { googleLoginError } from "@/api/errors";
 import { setSession, useAuth } from "@/auth/store";
 import { CopyButton } from "@/components/CopyButton";
 import { GoogleButton, isInAppBrowser } from "@/components/GoogleButton";
 import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput } from "@/components/ui/input";
-import { type CopyKey, t } from "@/copy/id";
+import { t } from "@/copy/id";
 import { AuthCard, isEmail, safeNext } from "@/pages/auth/AuthCard";
-
-const GOOGLE_ERRORS: Record<string, CopyKey> = {
-  unverified: "err.google.unverified",
-  email_unverified: "err.google.unverified",
-  need_password: "err.google.needPassword",
-  account_exists: "err.google.needPassword",
-  cancelled: "err.google.cancelled",
-  access_denied: "err.google.cancelled",
-};
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401 || error.code === "INVALID_CREDENTIALS") return t("err.login");
-    if (error.status === 429 || error.code === "LOGIN_LOCKED") return t("err.login.locked");
+    if (error.status === 429 || error.code === "LOGIN_LOCKED" || error.code === "LOGIN_THROTTLED")
+      return t("err.login.locked");
   }
   return errorMessage(error);
 }
@@ -51,7 +44,9 @@ export default function Login() {
     onError: (error) => {
       if (
         error instanceof ApiError &&
-        (error.code === "EMAIL_UNVERIFIED" || error.status === 403)
+        (error.code === "EMAIL_NOT_VERIFIED" ||
+          error.code === "EMAIL_UNVERIFIED" ||
+          error.status === 403)
       ) {
         navigate(`/verifikasi-email?email=${encodeURIComponent(email.trim())}&resent=1`);
       }
@@ -81,9 +76,7 @@ export default function Login() {
       {params.get("reset") ? (
         <Alert tone="success" icon={CheckCircleIcon} title={t("auth.reset.success")} />
       ) : null}
-      {googleError ? (
-        <Alert tone="danger" title={t(GOOGLE_ERRORS[googleError] ?? "err.google.failed")} />
-      ) : null}
+      {googleError ? <Alert tone="danger" title={t(googleLoginError(googleError))} /> : null}
       {inApp ? (
         <Alert tone="warning" title={t("auth.inApp.title")}>
           <p>{t("auth.inApp.body")}</p>

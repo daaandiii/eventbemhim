@@ -29,10 +29,16 @@ func TestRunValidatesEnv(t *testing.T) {
 }
 
 func TestSeedData(t *testing.T) {
-	if len(demoEvents) != 3 {
-		t.Fatalf("event demo = %d, mau 3", len(demoEvents))
+	if len(demoEvents) != 4 {
+		t.Fatalf("event demo = %d, mau 4", len(demoEvents))
 	}
-	a, b, c := demoEvents[0], demoEvents[1], demoEvents[2]
+	a, b, c, d := demoEvents[0], demoEvents[1], demoEvents[2], demoEvents[3]
+	if !d.Closed || d.StartsIn+d.Duration >= 0 || d.Slug != eventDSlug {
+		t.Errorf("Event D harus sudah lewat dan ditutup: %+v", d)
+	}
+	if a.Slug != eventASlug || b.Slug != eventBSlug || a.Closed || b.Closed || c.Closed {
+		t.Errorf("urutan/slug event A-C berubah: %s %s %s", a.Slug, b.Slug, c.Slug)
+	}
 	if a.PriceIDR != 25000 || a.Capacity != 150 || a.OrgSlug != "bem-unipi" || a.StartsIn >= 0 || a.StartsIn+a.Duration <= 0 {
 		t.Errorf("Event A tidak sesuai (berbayar Rp25.000, kapasitas 150, BEM, sedang berlangsung): %+v", a)
 	}
