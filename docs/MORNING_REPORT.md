@@ -5,14 +5,14 @@
 ## Status singkat
 
 - **M0a gerbang pra-tidur: LULUS** (04:25). Semua smoke test wajib lulus; otomasi Word timeout sehingga PDF laporan dirender lewat Chrome (lihat DECISIONS.md).
-- **M0 fondasi: berjalan** (workflow `wf_ca81ce41-331`, mulai 04:24).
+- **M0 fondasi: SELESAI** 04:48 (D1 compose sehat + satu port, D2 rute publik/internal benar). Gelombang 1 (backend domain, mitra absensi, frontend, diagram) berjalan sejak 04:55.
 - Milestone berikutnya: M2 core, M5 mitra absensi, M1/M7 frontend, M10a dokumen (paralel).
 
 ## Gate
 
 | Gate | Target | Status |
 |---|---|---|
-| G1 04:55 | M0 hijau + push | menunggu |
+| G1 04:55 | M0 hijau + push | TERCAPAI 04:48 |
 | G2 06:30 | irisan vertikal API+CLI | menunggu |
 | G3 07:30 | feature freeze | menunggu |
 | G4 08:30 | dokumen final | menunggu |

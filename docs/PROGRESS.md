@@ -8,7 +8,7 @@
 
 | Gate | Jam (WIB) | Target | Status |
 |---|---|---|---|
-| G1 | 04:55 | M0 hijau + push | menunggu |
+| G1 | 04:55 | M0 hijau + push | TERCAPAI 04:48 (2af938d) |
 | G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | menunggu |
 | G3 | 07:30 | FEATURE FREEZE | menunggu |
 | G4 | 08:30 | M10b dokumen final dari kondisi nyata | menunggu |
@@ -16,7 +16,9 @@
 
 ## Sedang berjalan
 
-- 04:24 — Workflow **M0 fondasi** berjalan: task `wr06j2hz3`, run `wf_ca81ce41-331` (8 agen paralel: backend, absensi, web, infra, openapi, docs, desain, laporan → integrasi compose). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/m0-fondasi-eventbemhim-wf_ca81ce41-331.js`. Berikutnya: verifikasi, commit/push, lalu luncurkan track A (M2), B (M5), C (M1-b/M7), D (M10a).
+- 04:55 — Workflow **Gelombang 1** berjalan: task `ww1htne60`, run `wf_08924d48-7b5` (A1 platform → A2 5 domain → A3 integrasi irisan vertikal G2; B absensi API+UI; C frontend fondasi; D diagram + Bab III). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang1-eventbemhim-wf_08924d48-7b5.js`. Antrean berikut: perbaikan SEC-ABS-DB, M7 panel/admin, M8, M9, M10b, M11.
+- 04:48 — **M0 selesai & ter-push** (`2af938d`): D1+D2 PASS. G1 tercapai.
+- (selesai) 04:24 — Workflow **M0 fondasi**: task `wr06j2hz3`, run `wf_ca81ce41-331` (8 agen paralel: backend, absensi, web, infra, openapi, docs, desain, laporan → integrasi compose). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/m0-fondasi-eventbemhim-wf_ca81ce41-331.js`. Berikutnya: verifikasi, commit/push, lalu luncurkan track A (M2), B (M5), C (M1-b/M7), D (M10a).
 - Cron: watchdog `0a0502b5` (7,27,47 * * * *); gate G1 `7a80148f` 04:56, G2 `ba428edd` 06:31, G3 `4e6f27e8` 07:31, G4 `8ca127ab` 08:29, G5 `0690854c` 08:49.
 - Dead-man switch: `com.eventbemhim.resume` aktif (tiap 30 mnt, kedaluwarsa 12:00).
 

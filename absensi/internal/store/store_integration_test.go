@@ -8,22 +8,25 @@ import (
 	"errors"
 	"io"
 	"log/slog"
-	"os"
 	"testing"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/daaandiii/eventbemhim/absensi/internal/testpg"
 )
 
-// Jalankan: ABSENSI_TEST_DATABASE_URL='postgres://...' go test -tags integration ./internal/store/
-// DB harus kosong (tes membuat dan menghapus skema lewat migrasi).
+// Jalankan: go test -tags integration ./internal/store/ (testcontainers), atau
+// ABSENSI_TEST_DATABASE_URL='postgres://...' untuk DB kosong yang sudah ada
+// (tes membuat dan menghapus skema lewat migrasi).
 func TestMigrateAndConstraints(t *testing.T) {
-	dsn := os.Getenv("ABSENSI_TEST_DATABASE_URL")
-	if dsn == "" {
-		t.Skip("ABSENSI_TEST_DATABASE_URL tidak diisi")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 120*time.Second)
 	defer cancel()
+	dsn, stop, err := testpg.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer stop()
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 
 	// Dua kali: migrasi harus idempoten.
@@ -58,7 +61,7 @@ func TestMigrateAndConstraints(t *testing.T) {
 	assertPgCode(t, err, "23514")
 
 	insertScan := `INSERT INTO scans (device_id, client_scan_id, pass_id, event_ref, result, entry_method, scanned_at)
-		VALUES ($1, gen_random_uuid(), 'tkt-1', 'evt-1', $2, 'camera', now())`
+		VALUES ($1, gen_random_uuid(), 'tkt-1', 'evt-1', $2, 'qr', now())`
 	if _, err := pool.Exec(ctx, insertScan, deviceID, "valid"); err != nil {
 		t.Fatalf("scan valid pertama: %v", err)
 	}
@@ -68,6 +71,19 @@ func TestMigrateAndConstraints(t *testing.T) {
 	// Hasil selain 'valid' boleh berulang.
 	if _, err := pool.Exec(ctx, insertScan, deviceID, "duplikat"); err != nil {
 		t.Fatalf("scan duplikat: %v", err)
+	}
+
+	// Migrasi 00002: entry_method mengikuti kontrak (qr|short_code|manual),
+	// device_id NULL hanya untuk check-in manual panel.
+	_, err = pool.Exec(ctx, `INSERT INTO scans (device_id, client_scan_id, event_ref, result, entry_method, scanned_at)
+		VALUES ($1, gen_random_uuid(), 'evt-1', 'tidak_dikenal', 'camera', now())`, deviceID)
+	assertPgCode(t, err, "23514")
+	_, err = pool.Exec(ctx, `INSERT INTO scans (device_id, client_scan_id, event_ref, result, entry_method, scanned_at)
+		VALUES (NULL, gen_random_uuid(), 'evt-1', 'tidak_dikenal', 'qr', now())`)
+	assertPgCode(t, err, "23514")
+	if _, err := pool.Exec(ctx, `INSERT INTO scans (device_id, client_scan_id, event_ref, result, entry_method, scanned_at, device_label)
+		VALUES (NULL, gen_random_uuid(), 'evt-1', 'tidak_dikenal', 'manual', now(), 'Panel panitia')`); err != nil {
+		t.Fatalf("scan manual panel: %v", err)
 	}
 
 	// Idempotensi (device_id, client_scan_id).

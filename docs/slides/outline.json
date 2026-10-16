@@ -1,0 +1,234 @@
+{
+  "_meta": {
+    "deskripsi": "Kerangka 15 slide presentasi Kelompok 3 (draf D1). Masukan untuk docs/tools/build-slides.mjs (pptxgenjs 4.0.1).",
+    "sumber": "docs/PLAN.md §10.6, docs/laporan/PEDOMAN_GAYA.md, docs/laporan/draft/bab3.md",
+    "aturan": {
+      "rasio": "16:9",
+      "font": "Calibri/Arial",
+      "aksen": "0A6370",
+      "maks_kata_per_slide": 30,
+      "hitung_kata": "judul + poin (notes tidak dihitung)",
+      "angka": "hanya {{m.*}}, {{c.*}}, atau [@id]; placeholder tim [[ISI: ...]]",
+      "gambar": "PNG yang sama dengan laporan (docs/diagrams/png); screenshot dari report-shots",
+      "notes": "nama pembicara + naskah; tanpa slide hidden"
+    },
+    "pembagian_pembicara": "USULAN; bukan klaim siapa menulis kode atau teks",
+    "durasi_total_detik": 830,
+    "cadangan_detik": 70
+  },
+  "slides": [
+    {
+      "no": 1,
+      "judul": "EventBEMHIM: integrasi pendaftaran, pembayaran, absensi, dan sertifikat",
+      "poin": [
+        "Kelompok 3 · [[ISI: nama kelompok]]",
+        "Arsitektur dan Integrasi Sistem · TI5"
+      ],
+      "gambar": "logo UNIPI (~/Downloads/unipi.png, disalin oleh build-slides)",
+      "pembicara": "Dandi",
+      "durasi_detik": 20,
+      "bab": "Cover",
+      "notes": "Dandi: Salam pembuka, perkenalan kelompok dan anggota, lalu sebutkan studi kasus event BEM/HIMA."
+    },
+    {
+      "no": 2,
+      "judul": "Latar belakang dan tujuan",
+      "poin": [
+        "Google Form, transfer manual, dan WhatsApp membentuk silo data",
+        "T1–T5: analisis, arsitektur, prototipe, audit dan UU PDP, roadmap",
+        "Contoh penyelenggara; belum diujicobakan pada kegiatan nyata"
+      ],
+      "gambar": null,
+      "pembicara": "Dandi",
+      "durasi_detik": 45,
+      "bab": "1.1, 1.2",
+      "notes": "Dandi: Jelaskan masalah silo data [@p1] [@p3], lalu tujuan T1 sampai T5. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata."
+    },
+    {
+      "no": 3,
+      "judul": "Kondisi saat ini (as-is)",
+      "poin": [
+        "Lajur peserta, panitia, bendahara, sekretaris",
+        "Pencocokan transfer dan rekap hadir manual",
+        "Setiap pihak menyimpan datanya sendiri"
+      ],
+      "gambar": "docs/diagrams/png/G2.1.png",
+      "pembicara": "Rayhan",
+      "durasi_detik": 45,
+      "bab": "2.1",
+      "notes": "Rayhan: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi menunggu konfirmasi wawancara."
+    },
+    {
+      "no": 4,
+      "judul": "Pain points dan kebutuhan",
+      "poin": [
+        "PP1 pencocokan bayar manual → FR-02",
+        "PP3 absensi WhatsApp mudah dititipkan → FR-04",
+        "PP4 sertifikat satu per satu → FR-05",
+        "PP6 data pribadi tanpa tata kelola → NFR-05"
+      ],
+      "gambar": null,
+      "pembicara": "Rayhan",
+      "durasi_detik": 45,
+      "bab": "2.2",
+      "notes": "Rayhan: Bacakan rantai pain, dampak, akar masalah, dan ID kebutuhan dari Tabel 2.4. Sebutkan bahwa FR dan NFR punya kriteria terukur di Tabel 2.5 dan 2.6."
+    },
+    {
+      "no": 5,
+      "judul": "High-level diagram",
+      "poin": [
+        "Empat domain EA dan lapisan aplikasi",
+        "Level integrasi L1–L4 per titik",
+        "Inti modular monolith, mitra absensi terpisah, Tripay eksternal"
+      ],
+      "gambar": "docs/diagrams/png/G3.1.png",
+      "pembicara": "Haykal",
+      "durasi_detik": 50,
+      "bab": "3.1",
+      "notes": "Haykal: Jelaskan blueprint dari atas ke bawah: bisnis, aplikasi, data, teknologi [@p2]. Tunjuk lencana L1 sampai L4 dan artinya [@p5]."
+    },
+    {
+      "no": 6,
+      "judul": "Component design dan context map",
+      "poin": [
+        "Bounded context dari functional decomposition",
+        "ACL menjaga batas ke Tripay dan absensi",
+        "Mitra tanpa akses DB inti (data coupling)"
+      ],
+      "gambar": "docs/diagrams/png/G3.2.png",
+      "pembicara": "Haykal",
+      "durasi_detik": 50,
+      "bab": "3.2",
+      "notes": "Haykal: Jelaskan dekomposisi lima langkah [@p3] menjadi bounded context [@p4]. Tunjukkan rantai event lunas, tiket terbit, hadir, sertifikat, serta dua ACL."
+    },
+    {
+      "no": 7,
+      "judul": "Technology stack: Tripay vs Midtrans/Xendit",
+      "poin": [
+        "Go, React, PostgreSQL, RabbitMQ, nginx, Docker Compose",
+        "Tripay: merchant sandbox sudah tersedia",
+        "Midtrans/Xendit cukup adaptor baru lewat payment.Provider"
+      ],
+      "gambar": null,
+      "pembicara": "Eka",
+      "durasi_detik": 50,
+      "bab": "3.3",
+      "notes": "Eka: Bandingkan pilihan dengan anjuran dosen (Node.js/Express, Python/FastAPI, PHP, SQLite, HTMX). Jelaskan ADR-0002 dan Branch by Abstraction [@p4]. Label: transaksi sandbox nyata + callback ditandatangani tripaysim."
+    },
+    {
+      "no": 8,
+      "judul": "Integration patterns",
+      "poin": [
+        "Pola kunci K3: event/webhook chain, 360-degree view, sertifikat otomatis",
+        "Outbox, Standard Webhooks, quorum queue + DLQ",
+        "Koreografi internal, koordinasi di batas sistem"
+      ],
+      "gambar": "docs/diagrams/png/G3.3.png",
+      "pembicara": "Eka",
+      "durasi_detik": 50,
+      "bab": "3.4",
+      "notes": "Eka: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [@p5]."
+    },
+    {
+      "no": 9,
+      "judul": "Security framework",
+      "poin": [
+        "NIST CSF 2.0: GOVERN sampai RECOVER",
+        "OWASP API1/API5, audit rantai HMAC",
+        "Satu port publik, jaringan internal",
+        "UU PDP: persetujuan, ekspor, hapus"
+      ],
+      "gambar": "docs/diagrams/png/G3.4.png",
+      "pembicara": "Sobirin",
+      "durasi_detik": 45,
+      "bab": "3.5",
+      "notes": "Sobirin: Petakan enam fungsi NIST CSF 2.0 [@nist-csf2] ke kontrol. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [@uu-pdp]."
+    },
+    {
+      "no": 10,
+      "judul": "Monitoring and observability",
+      "poin": [
+        "Log JSON dengan request_id dan correlation_id",
+        "Metrik outbox, antrean, webhook gagal, alur macet",
+        "Panel Integrasi: kesehatan sistem dan DLQ"
+      ],
+      "gambar": "screenshot panel Integrasi dari report-shots (bila tersedia)",
+      "pembicara": "Sobirin",
+      "durasi_detik": 45,
+      "bab": "3.6",
+      "notes": "Sobirin: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra."
+    },
+    {
+      "no": 11,
+      "judul": "Demo alur utama",
+      "poin": [
+        "Daftar dan bayar sandbox → tiket terbit",
+        "Pindai VALID, lalu pindai ulang SUDAH DIPAKAI",
+        "Tutup event → sertifikat → /verify"
+      ],
+      "gambar": "rekaman demo MP4 (terpisah dari PPTX) atau live run",
+      "pembicara": "Tomi",
+      "durasi_detik": 240,
+      "bab": "4.2",
+      "notes": "Tomi: Ikuti storyboard PLAN §10.6: tiga sistem, daftar dan consent, bayar dengan caption callback disimulasikan (CLI bertanda tangan HMAC), tiket terbit, pindai, sertifikat, view 360 + request_id, ledger dan audit + DLQ, URL. Batas demo empat menit."
+    },
+    {
+      "no": 12,
+      "judul": "Bukti implementasi",
+      "poin": [
+        "Uji Go lulus: {{m.go_tests_passed}}",
+        "Uji keamanan: {{m.security_tests_passed}}/{{m.security_tests_total}}",
+        "Uji E2E lulus: {{m.e2e_passed}}",
+        "Status klaim dari klaim.yaml"
+      ],
+      "gambar": "screenshot report-shots (maksimal enam, sama dengan 4.2)",
+      "pembicara": "Tomi",
+      "durasi_detik": 40,
+      "bab": "4.2",
+      "notes": "Tomi: Semua angka diambil dari metrics.json pada FREEZE_SHA. Sebutkan label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi."
+    },
+    {
+      "no": 13,
+      "judul": "Roadmap adopsi",
+      "poin": [
+        "Fase P3 dipetakan ke TOGAF Fase F",
+        "Strangler Fig: mulai dari pendaftaran dan pembayaran",
+        "Parallel Run dengan Google Form pada event pilot"
+      ],
+      "gambar": "docs/diagrams/png/G4.1.png",
+      "pembicara": "Ihza",
+      "durasi_detik": 45,
+      "bab": "4.1",
+      "notes": "Ihza: Jelaskan lima fase P3 [@p3], posisi TOGAF Fase F [@togaf10], dan langkah Strangler Fig serta Parallel Run [@p4]. Tanpa label milestone internal."
+    },
+    {
+      "no": 14,
+      "judul": "Risk assessment",
+      "poin": [
+        "NIST SP 800-30: penilaian kualitatif",
+        "Callback palsu → verifikasi HMAC",
+        "Broker mati → outbox menunda, pesan tidak hilang",
+        "Kebocoran data pribadi → minimisasi dan masking"
+      ],
+      "gambar": null,
+      "pembicara": "Ihza",
+      "durasi_detik": 35,
+      "bab": "4.3",
+      "notes": "Ihza: Selaraskan dengan tabel risiko 4.3 [@nist-800-30r1]; sebut label Terimplementasi atau Rencana untuk tiap mitigasi. [[ISI: sesuaikan contoh risiko dengan isi final 4.3]]"
+    },
+    {
+      "no": 15,
+      "judul": "Kesimpulan dan rekomendasi",
+      "poin": [
+        "K1–K5 menjawab T1–T5",
+        "Rekomendasi: Google Console, Tripay produksi, uji coba kegiatan nyata",
+        "Repo: [[ISI: URL repo]] · Video: [[ISI: URL video]]"
+      ],
+      "gambar": null,
+      "pembicara": "Dandi",
+      "durasi_detik": 25,
+      "bab": "Bab V, Lampiran",
+      "notes": "Dandi: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup dengan URL repositori dan video, lalu buka sesi tanya jawab."
+    }
+  ]
+}

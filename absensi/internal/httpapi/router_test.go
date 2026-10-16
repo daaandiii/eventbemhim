@@ -59,23 +59,30 @@ func TestReadyz(t *testing.T) {
 	}
 }
 
-func TestStatus(t *testing.T) {
+// GET /status kini memakai core-api-key (kontrak PartnerStatus); tanpa
+// kunci dibalas 401 problem+json.
+func TestStatusRequiresAPIKey(t *testing.T) {
 	rec := do(t, newTestRouter(nil), http.MethodGet, "/absensi/api/v1/status")
-	if rec.Code != http.StatusOK {
-		t.Fatalf("status = %d, want 200", rec.Code)
+	if rec.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d, want 401", rec.Code)
 	}
-	if ct := rec.Header().Get("Content-Type"); !strings.HasPrefix(ct, "application/json") {
+	if ct := rec.Header().Get("Content-Type"); ct != "application/problem+json" {
 		t.Fatalf("content-type = %q", ct)
 	}
-	var body map[string]string
+	var body map[string]any
 	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
 		t.Fatalf("json: %v", err)
 	}
-	if len(body) != 2 || body["status"] != "ok" || body["service"] != "absensi" {
+	for _, k := range []string{"type", "title", "status", "code", "request_id"} {
+		if _, ok := body[k]; !ok {
+			t.Fatalf("problem tanpa field %q: %v", k, body)
+		}
+	}
+	if body["code"] != "UNAUTHORIZED" || body["request_id"] == "" {
 		t.Fatalf("body = %v", body)
 	}
-	if got := strings.TrimSpace(rec.Body.String()); got != `{"status":"ok","service":"absensi"}` {
-		t.Fatalf("body literal = %s", got)
+	if rec.Header().Get("X-Request-Id") == "" {
+		t.Fatal("X-Request-Id tidak diset")
 	}
 	if rec.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("Cache-Control = %q", rec.Header().Get("Cache-Control"))
@@ -89,7 +96,8 @@ func TestAPINotFoundIsJSON(t *testing.T) {
 		if rec.Code != http.StatusNotFound {
 			t.Fatalf("%s: status = %d, want 404", path, rec.Code)
 		}
-		if path != "/absensi/api/v2/status" && !strings.HasPrefix(rec.Header().Get("Content-Type"), "application/json") {
+		ct := rec.Header().Get("Content-Type")
+		if path != "/absensi/api/v2/status" && !strings.HasPrefix(ct, "application/json") && ct != "application/problem+json" {
 			t.Fatalf("%s: content-type = %q", path, rec.Header().Get("Content-Type"))
 		}
 	}

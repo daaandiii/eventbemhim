@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Skema minimal mxfile draw.io untuk pemeriksaan struktur (PLAN.md §10.8).
+  Bukan skema resmi draw.io: hanya memastikan berkas tidak terkompresi
+  (diagram berisi mxGraphModel, bukan teks base64), setiap mxCell punya id,
+  dan geometri berisi angka. Pemakaian: xmllint dengan opsi noout dan
+  schema berkas ini terhadap docs/diagrams/*.drawio (perintah lengkap ada
+  di docs/diagrams/README.md).
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" elementFormDefault="qualified">
+
+  <xs:element name="mxfile">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="diagram" maxOccurs="unbounded">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="mxGraphModel"/>
+            </xs:sequence>
+            <xs:attribute name="id" type="xs:string" use="required"/>
+            <xs:attribute name="name" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="compressed" type="xs:string" fixed="false"/>
+      <xs:anyAttribute processContents="lax"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="mxGraphModel">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="root">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="mxCell" minOccurs="2" maxOccurs="unbounded"/>
+            </xs:sequence>
+          </xs:complexType>
+        </xs:element>
+      </xs:sequence>
+      <xs:anyAttribute processContents="lax"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="mxCell">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element ref="mxGeometry" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="id" type="xs:string" use="required"/>
+      <xs:attribute name="parent" type="xs:string"/>
+      <xs:attribute name="value" type="xs:string"/>
+      <xs:attribute name="style" type="xs:string"/>
+      <xs:attribute name="vertex" type="xs:string"/>
+      <xs:attribute name="edge" type="xs:string"/>
+      <xs:attribute name="source" type="xs:string"/>
+      <xs:attribute name="target" type="xs:string"/>
+      <xs:attribute name="connectable" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="mxGeometry">
+    <xs:complexType>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element ref="mxPoint"/>
+        <xs:element name="Array">
+          <xs:complexType>
+            <xs:sequence>
+              <xs:element ref="mxPoint" maxOccurs="unbounded"/>
+            </xs:sequence>
+            <xs:attribute name="as" type="xs:string"/>
+          </xs:complexType>
+        </xs:element>
+      </xs:choice>
+      <xs:attribute name="x" type="xs:double"/>
+      <xs:attribute name="y" type="xs:double"/>
+      <xs:attribute name="width" type="xs:double"/>
+      <xs:attribute name="height" type="xs:double"/>
+      <xs:attribute name="relative" type="xs:string"/>
+      <xs:attribute name="as" type="xs:string" use="required"/>
+    </xs:complexType>
+  </xs:element>
+
+  <xs:element name="mxPoint">
+    <xs:complexType>
+      <xs:attribute name="x" type="xs:double"/>
+      <xs:attribute name="y" type="xs:double"/>
+      <xs:attribute name="as" type="xs:string"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>

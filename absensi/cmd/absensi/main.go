@@ -19,7 +19,9 @@ import (
 
 	"github.com/daaandiii/eventbemhim/absensi/internal/httpapi"
 	"github.com/daaandiii/eventbemhim/absensi/internal/platform"
+	"github.com/daaandiii/eventbemhim/absensi/internal/service"
 	"github.com/daaandiii/eventbemhim/absensi/internal/store"
+	"github.com/daaandiii/eventbemhim/absensi/internal/webhook"
 	"github.com/daaandiii/eventbemhim/absensi/web"
 )
 
@@ -58,6 +60,14 @@ Perintah:
 }
 
 func serve(getenv func(string) string, stdout, stderr io.Writer) int {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	return serveContext(ctx, getenv, stdout, stderr)
+}
+
+// serveContext menjalankan migrasi, bootstrap klien core, dispatcher webhook,
+// dan server HTTP sampai ctx selesai.
+func serveContext(ctx context.Context, getenv func(string) string, stdout, stderr io.Writer) int {
 	cfg, err := platform.LoadConfig(getenv)
 	if err != nil {
 		fmt.Fprintf(stderr, "konfigurasi tidak valid:\n%v\n", err)
@@ -66,10 +76,7 @@ func serve(getenv func(string) string, stdout, stderr io.Writer) int {
 	logger := platform.NewLogger(stdout, cfg.LogLevel)
 	slog.SetDefault(logger)
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	if err := store.Migrate(ctx, cfg.DatabaseURL.Reveal(), logger); err != nil {
+	if err := store.Migrate(ctx, cfg.MigrateDSN(), logger); err != nil {
 		logger.Error("migrasi gagal", slog.String("error", err.Error()))
 		return 1
 	}
@@ -80,13 +87,42 @@ func serve(getenv func(string) string, stdout, stderr io.Writer) int {
 	}
 	defer pool.Close()
 
-	h := httpapi.NewRouter(httpapi.Deps{Logger: logger, DB: pool, Static: web.Static()})
+	svc := service.New(pool, logger)
+	if cfg.CoreClientConfigured() {
+		if err := svc.BootstrapCoreClient(ctx, service.CoreClientConfig{
+			APIKey:         cfg.APIKey.Reveal(),
+			WebhookURL:     cfg.CoreWebhookURL,
+			WebhookSecret:  cfg.WebhookSecret.Reveal(),
+			PreviousSecret: cfg.WebhookSecretPrevious.Reveal(),
+		}); err != nil {
+			logger.Error("bootstrap klien core gagal", slog.String("error", err.Error()))
+			return 1
+		}
+	} else {
+		logger.Warn("klien core belum dikonfigurasi: endpoint ber-API key akan menolak semua permintaan")
+	}
+
+	dispatcher := webhook.NewDispatcher(pool, logger, webhook.DefaultSchedule().Scaled(cfg.WebhookRetryDivisor))
+	svc.OnScan = dispatcher.Wake
+	dispatcherCtx, stopDispatcher := context.WithCancel(ctx)
+	dispatcherDone := make(chan struct{})
+	go func() {
+		defer close(dispatcherDone)
+		dispatcher.Run(dispatcherCtx)
+	}()
+	defer func() {
+		stopDispatcher()
+		<-dispatcherDone
+	}()
+
+	h := httpapi.NewRouter(httpapi.Deps{Logger: logger, DB: pool, Static: web.Static(), Svc: svc, TrustedProxies: cfg.TrustedProxies})
 	srv := platform.NewHTTPServer(cfg.HTTPAddr, h, logger)
 	logger.Info("absensi siap",
 		slog.String("addr", cfg.HTTPAddr),
 		slog.Bool("core_webhook_configured", cfg.CoreWebhookURL != ""),
 		slog.Bool("webhook_secret_configured", cfg.WebhookSecret.IsSet()),
-		slog.Bool("api_key_configured", cfg.APIKey.IsSet()))
+		slog.Bool("api_key_configured", cfg.APIKey.IsSet()),
+		slog.Int("webhook_retry_divisor", cfg.WebhookRetryDivisor))
 	if err := platform.RunServer(ctx, srv, logger); err != nil {
 		logger.Error("server berhenti dengan galat", slog.String("error", err.Error()))
 		return 1

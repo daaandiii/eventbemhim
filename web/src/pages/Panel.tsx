@@ -1,11 +1,12 @@
 import { PlaceholderPage } from "@/components/PlaceholderPage";
+import { t } from "@/copy/id";
 
-/** Dimuat lazy (React.lazy) agar tidak menambah JS awal rute publik. */
+/** Placeholder /panel/* (dimuat lazy). Isi dibangun agen panel. */
 export default function Panel() {
   return (
     <PlaceholderPage
-      title="Panel panitia"
-      description="Kelola event, peserta, gerbang, serta dana dan sponsor organisasi Anda dari sini."
+      title={t("panel.placeholder.title")}
+      description={t("panel.placeholder.body")}
     />
   );
 }

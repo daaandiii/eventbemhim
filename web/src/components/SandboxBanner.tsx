@@ -1,29 +1,34 @@
-export const SANDBOX_BANNER_TEXT = "Prototipe tugas kuliah, pembayaran mode sandbox";
+import { FlaskIcon } from "@phosphor-icons/react";
+import { t } from "@/copy/id";
 
-/** Banner wajib: status selalu ikon + label (PLAN §7). */
-export function SandboxBanner() {
+export const SANDBOX_BANNER_TEXT = t("banner.sandbox");
+
+/**
+ * Banner sandbox global (MASTER §9.10): paling atas, tidak bisa ditutup, ikon + label,
+ * teks warning-strong di atas warning-subtle (9,21:1). Varian checkout memakai teks lain.
+ */
+export function SandboxBanner({ variant = "global" }: { variant?: "global" | "checkout" }) {
+  const text = variant === "checkout" ? t("banner.sandboxCheckout") : SANDBOX_BANNER_TEXT;
+  if (variant === "checkout") {
+    return (
+      <div
+        role="note"
+        aria-label={t("banner.sandboxLabel")}
+        className="flex items-start gap-2 rounded-lg bg-warning-subtle px-4 py-3 text-sm text-warning-strong"
+      >
+        <FlaskIcon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-warning" />
+        <span>{text}</span>
+      </div>
+    );
+  }
   return (
     <div
       role="note"
-      className="flex items-center justify-center gap-2 border-b border-border bg-warning-surface px-4 py-2 text-center text-sm font-semibold text-warning"
+      aria-label={t("banner.sandboxLabel")}
+      className="flex min-h-10 items-center justify-center gap-2 bg-warning-subtle px-4 py-2 text-center text-sm text-warning-strong"
     >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        width="18"
-        height="18"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className="shrink-0"
-      >
-        <circle cx="12" cy="12" r="10" />
-        <path d="M12 16v-4" />
-        <path d="M12 8h.01" />
-      </svg>
-      <span>{SANDBOX_BANNER_TEXT}</span>
+      <FlaskIcon aria-hidden="true" className="size-5 shrink-0 text-warning" />
+      <span>{text}</span>
     </div>
   );
 }

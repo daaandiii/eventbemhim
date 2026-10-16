@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" agent="eventbemhim gen_diagrams.py" compressed="false" version="24.0.0">
+  <diagram id="G3-3" name="G3.3 Sequence alur utama lintas sistem">
+    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1008" pageHeight="1134" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="G3-3-2" value="&lt;b&gt;Peserta (SPA)&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E4ECF7;strokeColor=#1F4E8C;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="5" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-3" value="&lt;b&gt;Tripay&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FBEBDC;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="143" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-4" value="&lt;b&gt;api (inti)&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="281" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-5" value="&lt;b&gt;RabbitMQ&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#F2F2F2;strokeColor=#4A4A4A;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="419" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-6" value="&lt;b&gt;worker (inti)&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="557" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-7" value="&lt;b&gt;Absensi (mitra)&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#EEE8F6;strokeColor=#5B3F8C;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="695" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-8" value="&lt;b&gt;Panitia gerbang&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#EEE8F6;strokeColor=#5B3F8C;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="833" y="0" width="128" height="66" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-37" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="69" y="66" as="sourcePoint"/>
+            <mxPoint x="69" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-38" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="207" y="66" as="sourcePoint"/>
+            <mxPoint x="207" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-39" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="66" as="sourcePoint"/>
+            <mxPoint x="345" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-40" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="483" y="66" as="sourcePoint"/>
+            <mxPoint x="483" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-41" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="66" as="sourcePoint"/>
+            <mxPoint x="621" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-42" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="759" y="66" as="sourcePoint"/>
+            <mxPoint x="759" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-43" value="" style="edgeStyle=none;html=1;endArrow=none;dashed=1;dashPattern=6 6;strokeColor=#808080;strokeWidth=2;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="897" y="66" as="sourcePoint"/>
+            <mxPoint x="897" y="1018" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-9" value="1 daftar + consent" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="99" y="90" width="216" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-10" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="69" y="122" as="sourcePoint"/>
+            <mxPoint x="345" y="122" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-11" value="2 buat transaksi" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="179" y="148" width="194" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-12" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="180" as="sourcePoint"/>
+            <mxPoint x="207" y="180" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-13" value="3 instruksi bayar" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="104.5" y="206" width="205" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-14" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=8 4;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="238" as="sourcePoint"/>
+            <mxPoint x="69" y="238" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-15" value="4 bayar (sandbox)" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="35.5" y="264" width="205" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-16" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="69" y="296" as="sourcePoint"/>
+            <mxPoint x="207" y="296" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-17" value="5 callback PAID + HMAC" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="146" y="322" width="260" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-18" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="207" y="354" as="sourcePoint"/>
+            <mxPoint x="345" y="354" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-19" value="verifikasi HMAC; satu transaksi DB: lunas + outbox" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=0;arcSize=8;fillColor=#FFF8DC;strokeColor=#B08A00;strokeWidth=2;align=left;verticalAlign=middle;spacing=6;spacingLeft=8;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="357" y="386" width="380" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-20" value="6 relay outbox: ticket.requested" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="366" y="456" width="372" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-21" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="488" as="sourcePoint"/>
+            <mxPoint x="483" y="488" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-22" value="7 konsumsi: terbitkan tiket" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="394" y="514" width="316" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-23" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="483" y="546" as="sourcePoint"/>
+            <mxPoint x="621" y="546" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-24" value="8 PUT /passes (API key)" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="554.5" y="572" width="271" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-25" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="621" y="604" as="sourcePoint"/>
+            <mxPoint x="759" y="604" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-26" value="9 SSE: tiket + QR" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="104.5" y="630" width="205" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-27" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=8 4;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="662" as="sourcePoint"/>
+            <mxPoint x="69" y="662" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-28" value="10 pindai QR: VALID" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="714.5" y="688" width="227" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-29" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="897" y="720" as="sourcePoint"/>
+            <mxPoint x="759" y="720" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-30" value="11 webhook pindai (Standard Webhooks)" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="338.5" y="746" width="427" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-31" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="759" y="778" as="sourcePoint"/>
+            <mxPoint x="345" y="778" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-32" value="cek webhook-id (idempoten); catat hadir + outbox" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=0;arcSize=8;fillColor=#FFF8DC;strokeColor=#B08A00;strokeWidth=2;align=left;verticalAlign=middle;spacing=6;spacingLeft=8;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="357" y="810" width="380" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-33" value="12 event.closed: sertifikat PDF" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="371.5" y="880" width="361" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-34" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="483" y="912" as="sourcePoint"/>
+            <mxPoint x="621" y="912" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-35" value="13 unduh sertifikat + /verify" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=bottom;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="38" y="938" width="338" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-3-36" value="" style="edgeStyle=none;rounded=0;html=1;strokeColor=#1A1A1A;strokeWidth=2;endArrow=open;endFill=0;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=8 4;fontSize=21;" edge="1" parent="1">
+          <mxGeometry relative="1" as="geometry">
+            <mxPoint x="345" y="970" as="sourcePoint"/>
+            <mxPoint x="69" y="970" as="targetPoint"/>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-3-44" value="Panah penuh: panggilan sinkron. Panah terbuka: pesan asinkron (callback, AMQP, webhook). Garis putus: balasan atau dorongan ke peserta." style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=left;verticalAlign=top;spacing=2;strokeColor=none;fillColor=none;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="0" y="1030" width="968" height="64" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

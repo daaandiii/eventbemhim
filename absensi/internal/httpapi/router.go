@@ -5,7 +5,7 @@
 //   - GET /healthz              liveness (internal, tanpa DB)
 //   - GET /readyz               readiness (ping DB)
 //   - GET /absensi/             UI petugas gerbang (go:embed)
-//   - GET /absensi/api/v1/...   API mitra
+//   - GET /absensi/api/v1/...   API mitra (lihat routes() dan api/openapi.yaml)
 package httpapi
 
 import (
@@ -14,14 +14,17 @@ import (
 	"io/fs"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
+
+	"github.com/daaandiii/eventbemhim/absensi/internal/service"
 )
 
-// ServiceName dikembalikan oleh GET /absensi/api/v1/status.
+// ServiceName adalah nama layanan untuk log dan status.
 const ServiceName = "absensi"
 
 // maxBodyBytes membatasi ukuran body request API.
@@ -37,6 +40,49 @@ type Deps struct {
 	Logger *slog.Logger
 	DB     Pinger // boleh nil (mis. di tes); /readyz lalu membalas 503
 	Static fs.FS  // aset UI, berakar di web/static
+	// Svc adalah logika bisnis; nil berarti API membalas 503 (tes tanpa DB).
+	Svc *service.Service
+	// Limits adalah pembatas laju; nil berarti DefaultLimits().
+	Limits *Limits
+	// Now dipakai pembatas laju; nil berarti time.Now.
+	Now func() time.Time
+	// TrustedProxies adalah CIDR proxy (gateway) yang boleh menyetel X-Real-IP.
+	TrustedProxies []netip.Prefix
+}
+
+// Kebijakan otorisasi per rute (sama dengan x-authz di api/openapi.yaml).
+const (
+	AuthzPublic    = "public"
+	AuthzCoreAPI   = "core-api-key"
+	AuthzDeviceKey = "device-key"
+)
+
+// Route adalah satu operasi API mitra beserta kebijakan otorisasinya.
+type Route struct {
+	Method  string
+	Pattern string // relatif terhadap /absensi/api/v1
+	Authz   string
+	handler func(a *api) http.HandlerFunc
+}
+
+// routes adalah daftar lengkap operasi API (13 operasi, selaras kontrak).
+// Setiap rute WAJIB punya Authz; lihat TestEveryRouteHasPolicy.
+func routes() []Route {
+	return []Route{
+		{http.MethodPut, "/passes/{ticket_ref}", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.upsertPass }},
+		{http.MethodGet, "/passes/{ticket_ref}", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.getPass }},
+		{http.MethodGet, "/passes", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listPasses }},
+		{http.MethodPost, "/passes/{ticket_ref}/checkin", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.checkinPass }},
+		{http.MethodPost, "/devices", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.createDevice }},
+		{http.MethodGet, "/devices", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listDevices }},
+		{http.MethodDelete, "/devices/{device_id}", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.revokeDevice }},
+		{http.MethodPost, "/devices/enroll", AuthzPublic, func(a *api) http.HandlerFunc { return a.enrollDevice }},
+		{http.MethodPost, "/scans", AuthzDeviceKey, func(a *api) http.HandlerFunc { return a.createScan }},
+		{http.MethodGet, "/scans/recent", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listRecentScans }},
+		{http.MethodGet, "/webhook-deliveries", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listDeliveries }},
+		{http.MethodPost, "/webhook-deliveries/{delivery_id}/retry", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.retryDelivery }},
+		{http.MethodGet, "/status", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.partnerStatus }},
+	}
 }
 
 // NewRouter membangun handler HTTP lengkap.
@@ -44,8 +90,17 @@ func NewRouter(d Deps) http.Handler {
 	if d.Logger == nil {
 		d.Logger = slog.New(slog.DiscardHandler)
 	}
+	if d.Limits == nil {
+		d.Limits = DefaultLimits()
+	}
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	a := &api{svc: d.Svc, logger: d.Logger, limits: d.Limits, now: d.Now, trusted: d.TrustedProxies}
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
+	r.Use(requestIDHeader)
 	r.Use(requestLogger(d.Logger))
 	r.Use(middleware.Recoverer)
 	r.Use(securityHeaders)
@@ -58,13 +113,28 @@ func NewRouter(d Deps) http.Handler {
 	})
 	r.Get("/readyz", readyz(d.DB))
 
-	r.Route("/absensi/api/v1", func(api chi.Router) {
-		api.Use(middleware.RequestSize(maxBodyBytes))
-		api.NotFound(notFoundJSON)
-		api.MethodNotAllowed(methodNotAllowedJSON)
-		api.Get("/status", func(w http.ResponseWriter, _ *http.Request) {
-			writeJSON(w, http.StatusOK, statusBody{Status: "ok", Service: ServiceName})
+	r.Route("/absensi/api/v1", func(sub chi.Router) {
+		sub.Use(middleware.RequestSize(maxBodyBytes))
+		sub.NotFound(func(w http.ResponseWriter, r *http.Request) {
+			writeProblem(w, r, http.StatusNotFound, "NOT_FOUND", "Alamat yang Anda minta tidak ditemukan.", nil)
 		})
+		sub.MethodNotAllowed(func(w http.ResponseWriter, r *http.Request) {
+			writeProblem(w, r, http.StatusMethodNotAllowed, "METHOD_NOT_ALLOWED", "Metode HTTP ini tidak didukung untuk alamat tersebut.", nil)
+		})
+		for _, rt := range routes() {
+			var h http.Handler = rt.handler(a)
+			switch rt.Authz {
+			case AuthzCoreAPI:
+				h = a.coreAPIKey(h)
+			case AuthzDeviceKey:
+				h = a.deviceKey(h)
+			case AuthzPublic:
+				h = a.requireService(h)
+			default:
+				panic("httpapi: rute tanpa kebijakan otorisasi: " + rt.Method + " " + rt.Pattern)
+			}
+			sub.Method(rt.Method, rt.Pattern, h)
+		}
 	})
 
 	mountUI(r, d.Static)
@@ -121,12 +191,6 @@ func mountUI(r chi.Router, static fs.FS) {
 	})
 }
 
-// statusBody menjaga urutan kunci JSON sesuai kontrak: {"status":"ok","service":"absensi"}.
-type statusBody struct {
-	Status  string `json:"status"`
-	Service string `json:"service"`
-}
-
 type errorBody struct {
 	Error errorDetail `json:"error"`
 }
@@ -153,6 +217,17 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 	w.Header().Set("Cache-Control", "no-store")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(v)
+}
+
+// requestIDHeader memantulkan ID permintaan ke header X-Request-Id
+// (dipakai juga di field request_id problem+json).
+func requestIDHeader(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if id := middleware.GetReqID(r.Context()); id != "" {
+			w.Header().Set("X-Request-Id", id)
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func securityHeaders(next http.Handler) http.Handler {

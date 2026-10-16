@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mxfile host="drawio" agent="eventbemhim gen_diagrams.py" compressed="false" version="24.0.0">
+  <diagram id="G3-2" name="G3.2 Context map bounded context dan ACL">
+    <mxGraphModel dx="0" dy="0" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1008" pageHeight="1236" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="G3-2-2" value="&lt;b&gt;Google OIDC&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FBEBDC;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="10" y="0" width="260" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-3" value="&lt;b&gt;Tripay sandbox&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FBEBDC;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="354" y="0" width="260" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-4" value="&lt;b&gt;Server SMTP&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FBEBDC;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="698" y="0" width="260" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-5" value="&lt;b&gt;Sistem inti EventBEMHIM:&lt;br&gt;api + worker, satu DB eventbem&lt;/b&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FCFCFC;strokeColor=#0A6370;strokeWidth=2;align=left;verticalAlign=bottom;spacing=6;dashed=1;dashPattern=8 4;spacingLeft=12;spacingBottom=8;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="0" y="104" width="968" height="788" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-6" value="&lt;b&gt;ACL&lt;/b&gt; OIDC" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FFFFFF;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="40" y="180" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-7" value="&lt;b&gt;ACL&lt;/b&gt; payment/tripay" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FFFFFF;strokeColor=#A35200;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="384" y="180" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-8" value="adapter mailer" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FFFFFF;strokeColor=#4A4A4A;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="728" y="180" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-9" value="&lt;b&gt;Identity and Access&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;auth, org&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="10" y="290" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-10" value="&lt;b&gt;Payment&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;payment&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="354" y="290" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-11" value="&lt;b&gt;Notification&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;notify, mailer&lt;/font&gt;&lt;br&gt;&lt;i&gt;konsumen event status&lt;/i&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="698" y="290" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-12" value="&lt;b&gt;Event Catalog&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;events&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="10" y="476" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-13" value="&lt;b&gt;Registration and Ticketing&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;registration, ticket&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="354" y="476" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-14" value="&lt;b&gt;Funding Ledger&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;ledger&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="698" y="476" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-15" value="&lt;b&gt;Audit&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;audit&lt;/font&gt;&lt;br&gt;&lt;i&gt;dari semua konteks&lt;/i&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="10" y="662" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-16" value="&lt;b&gt;Attendance&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;attendance&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="354" y="662" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-17" value="&lt;b&gt;Certification&lt;/b&gt;&lt;br&gt;&lt;font face=&quot;Courier New&quot;&gt;certificate&lt;/font&gt;" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#E3F1F2;strokeColor=#0A6370;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="698" y="662" width="260" height="116" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-18" value="&lt;b&gt;ACL&lt;/b&gt; absensiclient" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#FFFFFF;strokeColor=#5B3F8C;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="384" y="818" width="200" height="56" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-19" value="&lt;b&gt;Sistem mitra Absensi&lt;/b&gt;&lt;br&gt;OHS + PL, DB absensi sendiri" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;rounded=1;arcSize=8;fillColor=#EEE8F6;strokeColor=#5B3F8C;strokeWidth=2;align=center;verticalAlign=middle;spacing=6;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="314" y="944" width="340" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-20" value="OIDC + PKCE" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#A35200;strokeWidth=2;endArrow=block;endFill=1;startArrow=block;startFill=1;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-2" target="G3-2-6">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-21" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#A35200;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-6" target="G3-2-9">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-22" value="REST + callback HMAC" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#A35200;strokeWidth=2;endArrow=block;endFill=1;startArrow=block;startFill=1;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-3" target="G3-2-7">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#A35200;strokeWidth=2;endArrow=block;endFill=1;startArrow=block;startFill=1;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-7" target="G3-2-10">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-24" value="SMTP" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4A4A4A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-8" target="G3-2-4">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4A4A4A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=0;exitDx=0;exitDy=0;entryX=0.5;entryY=1;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-11" target="G3-2-8">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-26" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5B3F8C;strokeWidth=2;endArrow=block;endFill=1;startArrow=block;startFill=1;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-16" target="G3-2-18">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-27" value="PUT /passes · webhook" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#5B3F8C;strokeWidth=2;endArrow=block;endFill=1;startArrow=block;startFill=1;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-18" target="G3-2-19">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-28" value="pembayaran lunas" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0A6370;strokeWidth=3;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-10" target="G3-2-13">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-29" value="tiket terbit" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0A6370;strokeWidth=3;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=0.5;exitY=1;exitDx=0;exitDy=0;entryX=0.5;entryY=0;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-13" target="G3-2-16">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-30" value="hadir" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0A6370;strokeWidth=3;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-16" target="G3-2-17">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#0A6370;strokeWidth=3;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;exitX=1;exitY=0.8;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-10" target="G3-2-14">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points">
+              <mxPoint x="656" y="382.8"/>
+              <mxPoint x="656" y="534"/>
+            </Array>
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-32" value="jurnal" style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=center;verticalAlign=top;spacing=2;strokeColor=none;fillColor=none;fillColor=#FFFFFF;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="615" y="424" width="82" height="30" as="geometry"/>
+        </mxCell>
+        <mxCell id="G3-2-33" value="kuota" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#4A4A4A;strokeWidth=2;endArrow=block;endFill=1;startArrow=none;startFill=0;fontColor=#1A1A1A;fontFamily=Helvetica;labelBackgroundColor=#FFFFFF;dashed=1;dashPattern=8 4;exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;fontSize=21;" edge="1" parent="1" source="G3-2-12" target="G3-2-13">
+          <mxGeometry relative="1" as="geometry">
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="G3-2-34" value="Panah tebal hijau tua: event domain lewat outbox → RabbitMQ (koreografi). Panah putus-putus: kueri sinkron di dalam proses. ACL: Anti-Corruption Layer. OHS + PL: Open Host Service dengan Published Language (Standard Webhooks)." style="fontFamily=Helvetica;fontColor=#1A1A1A;html=1;whiteSpace=wrap;text;align=left;verticalAlign=top;spacing=2;strokeColor=none;fillColor=none;fontSize=21;" vertex="1" parent="1">
+          <mxGeometry x="0" y="1076" width="968" height="120" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

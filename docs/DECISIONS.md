@@ -22,6 +22,11 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 | Word otomasi (FALLBACK) | FALLBACK | 2× AppleEvent timeout (-1712), kemungkinan Word tertahan dialog; render PDF dialihkan (lihat di bawah) |
 | Overhead hook | dilewati | tidak bisa diukur akurat dari dalam perintah; tidak terlihat lambat |
 
+## Temuan keamanan yang dilacak
+
+- **SEC-ABS-DB (MEDIUM, review otomatis 04:5x):** service `absensi` memakai kredensial superuser `absensi-db`. Rencana perbaikan (setelah B1 selesai, paling lambat M9): one-shot `absensi-db-init` membuat role `absensi_owner` (NOSUPERUSER, pemilik DB) dan `absensi_app` (LOGIN; SELECT/INSERT/UPDATE); biner absensi memakai `ABSENSI_MIGRATE_DATABASE_URL` (owner) untuk migrasi dan `ABSENSI_DATABASE_URL` (app, `ABSENSI_DB_APP_PASSWORD`) untuk runtime; kredensial superuser hanya di `absensi-db` dan one-shot init. Status: **FIXED 05:33** (deploy/absensi-db-init.sh, ABSENSI_MIGRATE_DATABASE_URL, ABSENSI_DB_OWNER_PASSWORD; diverifikasi live: init Exited(0), absensi healthy dengan role app).
+- **SEC-ABS-IP (MEDIUM, review otomatis 05:1x):** `absensi/internal/httpapi` memakai `X-Real-IP` dari klien mana pun sebagai kunci rate limit (enroll gagal). Tidak bisa dieksploitasi dari internet (gateway menimpa header, port absensi tidak dipublish), tetapi service internal di jaringan `partner` bisa memalsukannya. Perbaikan (bersama SEC-ABS-DB, setelah B1 selesai): percayai `X-Real-IP` hanya bila `RemoteAddr` ∈ `EDGE_SUBNET` (sama seperti backend), dan tambah batas global percobaan enroll gagal (mis. 30/mnt) selain per-IP. Status: **FIXED 05:33** (clientIP(r, trusted) + EnrollGlobal 30/mnt; tes clientip_test.go).
+
 ## Keputusan teknis
 
 - **Biaya Tripay ditanggung pelanggan** pada konfigurasi merchant sandbox T38300: respons create `amount` = harga + `fee_customer` (contoh 10.000 + 4.250 = 14.250; `fee_merchant` = 0). UI wajib menampilkan "Total bayar" = `amount` respons; ledger mencatat `ticket_income` = harga tiket, biaya pelanggan tidak menjadi pemasukan panitia. Cek nominal callback: `total_amount − fee_customer == harga tiket`.

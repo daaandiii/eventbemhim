@@ -7,9 +7,9 @@ ENV CGO_ENABLED=0 \
     GOTOOLCHAIN=local \
     GOFLAGS=-mod=readonly
 WORKDIR /src
-COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod \
-    go mod download
+# Tanpa "go mod download" terpisah: go.mod juga memuat dependensi khusus tes
+# integrasi (testcontainers) yang tidak perlu diunduh untuk biner. go build
+# hanya mengunduh modul yang dipakai ./cmd/absensi (cache mount tetap dipakai).
 COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \

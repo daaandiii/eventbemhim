@@ -1,43 +1,72 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+/* Varian kustom shadcn (salinan shadcn@4.22.0 dist/tailwind.css, paket shadcn tidak dipasang). */
+@import "./styles/shadcn.css";
+/* Font self-host (Fontsource, subset latin). Atkinson Mono hanya diimpor di chunk tiket/VA. */
+@import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
+@import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
+@import "@fontsource/bricolage-grotesque/latin-700.css";
+@import "@fontsource/bricolage-grotesque/latin-800.css";
 
 /*
- * Token desain dari docs/PLAN.md §7. Tanpa dark mode (hanya chrome scanner yang gelap).
- * Font: M0 memakai fallback sistem; Fontsource (Bricolage Grotesque, Atkinson Hyperlegible Next)
- * dipasang di M1.
+ * Token desain docs/design/MASTER.md §2 dan §14 (PLAN §7). Nilai hex, bukan oklch bawaan shadcn.
+ * Tanpa dark mode: blok .dark dan varian dark sengaja tidak ada.
  */
 :root {
   color-scheme: light;
-
+  --radius: 0.625rem;
   --background: #f4f6f6;
   --foreground: #0e1b1d;
   --card: #fcfdfd;
   --card-foreground: #0e1b1d;
+  --popover: #fcfdfd;
+  --popover-foreground: #0e1b1d;
   --primary: #0a6370;
-  --primary-foreground: #ffffff;
-  --ring: #058a9e;
+  --primary-foreground: #fcfdfd;
+  --primary-hover: #08525d;
+  --primary-strong: #07464f;
+  --secondary: #e9eeee;
+  --secondary-foreground: #0e1b1d;
   --muted: #e9eeee;
   --muted-foreground: #4b5b5e;
+  --accent: #e3f0f1;
+  --accent-foreground: #07464f;
+  --destructive: #b42318;
+  --destructive-foreground: #fcfdfd;
+  --destructive-hover: #921c13;
+  --destructive-subtle: #fdecea;
+  --success: #3a7a0c;
+  --success-subtle: #edf5e4;
+  --warning: #8a5300;
+  --warning-subtle: #fdf0d5;
+  --warning-strong: #5c3800;
+  --info: #0a6370;
+  --info-subtle: #e6f2f3;
   --border: #dce3e4;
   --input: #7a8b8f;
-  --destructive: #b42318;
-  --destructive-foreground: #ffffff;
-  --success: #3a7a0c;
-  --success-surface: #edf5e4;
-  --warning: #8a5300;
-  --warning-surface: #fdf0d5;
-  --radius: 0.625rem;
-
+  --ring: #058a9e;
+  --qr-dark: #0e1b1d;
+  --qr-light: #ffffff;
   --chart-1: #6fb9c3;
   --chart-2: #3c9daa;
   --chart-3: #13808f;
   --chart-4: #0a6370;
   --chart-5: #07464f;
-
-  --scanner-chrome: #0b1416;
-  --scanner-valid: #2f6b0a;
-  --scanner-used: #ffc21a;
-  --scanner-used-foreground: #141100;
-  --scanner-rejected: #a8201a;
+  --sidebar: #fcfdfd;
+  --sidebar-foreground: #0e1b1d;
+  --sidebar-primary: #0a6370;
+  --sidebar-primary-foreground: #fcfdfd;
+  --sidebar-accent: #e3f0f1;
+  --sidebar-accent-foreground: #07464f;
+  --sidebar-border: #dce3e4;
+  --sidebar-ring: #058a9e;
+  /* Palet scanner (MASTER §11), dipakai oleh UI absensi; disimpan agar token tetap satu sumber. */
+  --sc-chrome: #0b1416;
+  --sc-valid: #2f6b0a;
+  --sc-used: #ffc21a;
+  --sc-used-foreground: #141100;
+  --sc-rejected: #a8201a;
+  --sc-pending: #3e5468;
 }
 
 @theme inline {
@@ -45,46 +74,77 @@
   --color-foreground: var(--foreground);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
-  --color-ring: var(--ring);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-strong: var(--primary-strong);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
-  --color-border: var(--border);
-  --color-input: var(--input);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-subtle: var(--destructive-subtle);
   --color-success: var(--success);
-  --color-success-surface: var(--success-surface);
+  --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
-  --color-warning-surface: var(--warning-surface);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-warning-strong: var(--warning-strong);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-qr-dark: var(--qr-dark);
+  --color-qr-light: var(--qr-light);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --color-scanner-chrome: var(--scanner-chrome);
-  --color-scanner-valid: var(--scanner-valid);
-  --color-scanner-used: var(--scanner-used);
-  --color-scanner-used-foreground: var(--scanner-used-foreground);
-  --color-scanner-rejected: var(--scanner-rejected);
-
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-display:
-    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+    "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    sans-serif;
+  --font-heading: var(--font-display);
+  --font-code:
+    "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --shadow-1: 0 1px 2px rgb(14 27 29 / 0.06);
+  --shadow-2: 0 8px 24px -8px rgb(14 27 29 / 0.18), 0 2px 4px rgb(14 27 29 / 0.06);
+  --shadow-3: 0 24px 48px -12px rgb(14 27 29 / 0.28);
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
 
 @layer base {
+  * {
+    @apply border-border;
+  }
+
   html {
     background-color: var(--background);
     color: var(--foreground);
+    scroll-padding-top: 96px;
+    scroll-padding-bottom: 88px;
+    @apply font-sans;
   }
 
   body {
@@ -92,14 +152,27 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    @apply bg-background text-foreground;
   }
 
   :focus-visible {
-    outline: 3px solid var(--ring);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
 
+  /* h1 menerima fokus programatik saat ganti rute; tidak perlu cincin karena bukan kontrol. */
   h1:focus {
     outline: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
   }
 }

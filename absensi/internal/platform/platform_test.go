@@ -36,11 +36,15 @@ func TestLoadConfigDefaults(t *testing.T) {
 
 func TestLoadConfigErrors(t *testing.T) {
 	cases := map[string]map[string]string{
-		"DSN kosong":         {},
-		"DSN bukan postgres": {"ABSENSI_DATABASE_URL": "mysql://x@y/z"},
-		"HTTP_ADDR rusak":    {"ABSENSI_DATABASE_URL": testDSN, "HTTP_ADDR": "8080"},
-		"webhook bukan http": {"ABSENSI_DATABASE_URL": testDSN, "CORE_WEBHOOK_URL": "ftp://api/x"},
-		"LOG_LEVEL rusak":    {"ABSENSI_DATABASE_URL": testDSN, "LOG_LEVEL": "ramai"},
+		"DSN kosong":          {},
+		"DSN bukan postgres":  {"ABSENSI_DATABASE_URL": "mysql://x@y/z"},
+		"HTTP_ADDR rusak":     {"ABSENSI_DATABASE_URL": testDSN, "HTTP_ADDR": "8080"},
+		"webhook bukan http":  {"ABSENSI_DATABASE_URL": testDSN, "CORE_WEBHOOK_URL": "ftp://api/x"},
+		"LOG_LEVEL rusak":     {"ABSENSI_DATABASE_URL": testDSN, "LOG_LEVEL": "ramai"},
+		"klien core sebagian": {"ABSENSI_DATABASE_URL": testDSN, "ABSENSI_API_KEY": "kunci-api-0123456789abcdef"}, // gitleaks:allow nilai dummy tes
+		"API key pendek": {"ABSENSI_DATABASE_URL": testDSN, "ABSENSI_API_KEY": "pendek",
+			"ABSENSI_WEBHOOK_SECRET": "rahasia-webhook-0123456789", "CORE_WEBHOOK_URL": "http://api:8080/api/v1/webhooks/absensi"},
+		"divisor rusak": {"ABSENSI_DATABASE_URL": testDSN, "ABSENSI_WEBHOOK_RETRY_DIVISOR": "0"},
 	}
 	for name, env := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -48,6 +52,26 @@ func TestLoadConfigErrors(t *testing.T) {
 				t.Fatal("seharusnya galat")
 			}
 		})
+	}
+}
+
+func TestLoadConfigCoreClient(t *testing.T) {
+	cfg, err := LoadConfig(envMap(map[string]string{
+		"ABSENSI_DATABASE_URL":            testDSN,
+		"ABSENSI_API_KEY":                 "kunci-api-0123456789abcdef",
+		"ABSENSI_WEBHOOK_SECRET":          "rahasia-webhook-0123456789",
+		"ABSENSI_WEBHOOK_SECRET_PREVIOUS": "rahasia-lama-0123456789ab", // gitleaks:allow nilai dummy tes
+		"CORE_WEBHOOK_URL":                "http://api:8080/api/v1/webhooks/absensi",
+		"ABSENSI_WEBHOOK_RETRY_DIVISOR":   "60",
+	}))
+	if err != nil {
+		t.Fatalf("err = %v", err)
+	}
+	if !cfg.CoreClientConfigured() || cfg.WebhookRetryDivisor != 60 || !cfg.WebhookSecretPrevious.IsSet() {
+		t.Fatalf("cfg = %+v", cfg)
+	}
+	if def, _ := LoadConfig(envMap(map[string]string{"ABSENSI_DATABASE_URL": testDSN})); def.CoreClientConfigured() || def.WebhookRetryDivisor != 1 {
+		t.Fatalf("bawaan = %+v", def)
 	}
 }
 

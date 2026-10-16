@@ -10,7 +10,9 @@
       "!**/dist",
       "!**/coverage",
       "!**/playwright-report",
-      "!**/test-results"
+      "!**/test-results",
+      "!**/src/api/schema.d.ts",
+      "!**/src/styles/shadcn.css"
     ]
   },
   "formatter": {
@@ -42,5 +44,17 @@
         "organizeImports": "on"
       }
     }
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["src/index.css"],
+      "linter": {
+        "rules": {
+          "complexity": {
+            "noImportantStyles": "off"
+          }
+        }
+      }
+    }
+  ]
 }
