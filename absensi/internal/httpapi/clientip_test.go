@@ -40,16 +40,18 @@ func TestClientIPWithoutTrustedProxiesIgnoresHeader(t *testing.T) {
 	}
 }
 
-func TestDefaultLimitsHasGlobalEnrollLimiter(t *testing.T) {
+func TestDefaultLimitsGlobalEnrollIsTarpitOnly(t *testing.T) {
 	l := DefaultLimits()
-	if l.EnrollGlobal == nil {
-		t.Fatal("EnrollGlobal wajib ada agar batas per-IP bukan satu-satunya penghalang")
+	if l.EnrollGlobal == nil || l.EnrollTarpit <= 0 {
+		t.Fatal("EnrollGlobal + EnrollTarpit wajib ada untuk deteksi lonjakan kegagalan global")
 	}
 	now := time.Now()
 	for i := 0; i < 30; i++ {
 		l.EnrollGlobal.Record(enrollGlobalKey, now)
 	}
+	// Ambang terlewati -> Allow false; handler hanya memakai ini untuk tarpit + log
+	// pada respons GAGAL, tidak pernah untuk menolak pemasangan sebelum token diperiksa.
 	if ok, _ := l.EnrollGlobal.Allow(enrollGlobalKey, now); ok {
-		t.Fatal("setelah 30 kegagalan global dalam semenit, percobaan berikutnya harus ditolak")
+		t.Fatal("setelah 30 kegagalan global dalam semenit, ambang harus terlewati")
 	}
 }

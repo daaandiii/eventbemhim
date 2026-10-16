@@ -28,9 +28,13 @@ type Limits struct {
 	DeviceRate *ratelimit.Bucket
 	// EnrollFailures membatasi pemasangan gagal per IP (10/menit).
 	EnrollFailures *ratelimit.Failures
-	// EnrollGlobal membatasi total pemasangan gagal dari semua IP (30/menit),
-	// sehingga batas per-IP bukan satu-satunya penghalang tebak kode.
+	// EnrollGlobal menghitung total pemasangan gagal dari semua IP (ambang 30/menit).
+	// Sengaja TIDAK memblokir: melewati ambang hanya memperlambat respons gagal
+	// (tarpit) dan mencatat peringatan, supaya penyerang tidak bisa mengunci
+	// pemasangan perangkat yang sah (temuan review: unauthenticated lockout).
 	EnrollGlobal *ratelimit.Failures
+	// EnrollTarpit adalah jeda respons gagal saat ambang global terlewati.
+	EnrollTarpit time.Duration
 }
 
 // enrollGlobalKey adalah kunci tunggal penghitung kegagalan pemasangan global.
@@ -42,6 +46,7 @@ func DefaultLimits() *Limits {
 		DeviceRate:     ratelimit.NewBucket(3, 3),
 		EnrollFailures: ratelimit.NewFailures(10, time.Minute),
 		EnrollGlobal:   ratelimit.NewFailures(30, time.Minute),
+		EnrollTarpit:   time.Second,
 	}
 }
 
@@ -251,18 +256,10 @@ func (a *api) revokeDevice(w http.ResponseWriter, r *http.Request) {
 
 func (a *api) enrollDevice(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r, a.trusted)
-	if a.limits != nil {
-		for _, lim := range []struct {
-			f   *ratelimit.Failures
-			key string
-		}{{a.limits.EnrollGlobal, enrollGlobalKey}, {a.limits.EnrollFailures, ip}} {
-			if lim.f == nil {
-				continue
-			}
-			if ok, wait := lim.f.Allow(lim.key, a.now()); !ok {
-				tooMany(w, r, wait, "Terlalu banyak percobaan pemasangan yang gagal. Tunggu sebentar lalu coba lagi.")
-				return
-			}
+	if a.limits != nil && a.limits.EnrollFailures != nil {
+		if ok, wait := a.limits.EnrollFailures.Allow(ip, a.now()); !ok {
+			tooMany(w, r, wait, "Terlalu banyak percobaan pemasangan yang gagal. Tunggu sebentar lalu coba lagi.")
+			return
 		}
 	}
 	var in service.EnrollInput
@@ -277,6 +274,15 @@ func (a *api) enrollDevice(w http.ResponseWriter, r *http.Request) {
 			}
 			if a.limits.EnrollGlobal != nil {
 				a.limits.EnrollGlobal.Record(enrollGlobalKey, a.now())
+				if ok, _ := a.limits.EnrollGlobal.Allow(enrollGlobalKey, a.now()); !ok {
+					a.logger.Warn("lonjakan kegagalan pemasangan perangkat (global)", slog.String("ip", ip))
+					if a.limits.EnrollTarpit > 0 {
+						select {
+						case <-time.After(a.limits.EnrollTarpit):
+						case <-r.Context().Done():
+						}
+					}
+				}
 			}
 		}
 		writeError(w, r, a.logger, err)
