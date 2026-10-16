@@ -11,6 +11,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { QRCodeSVG } from "qrcode.react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
+import { streamUrl } from "@/api/sse";
 import { CopyButton } from "@/components/CopyButton";
 import { KpiCard } from "@/components/KpiCard";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
@@ -165,8 +166,8 @@ export function useOrgStream(orgId: string, eventId: string | undefined): Stream
       try {
         const ticket = await requestOrgStreamTicket(orgId);
         if (cancelled) return;
-        const url = ticket.url || `/api/v1/stream?ticket=${encodeURIComponent(ticket.ticket)}`;
-        source = new EventSource(url);
+        // streamUrl hanya menerima URL stream same-origin; URL lain dari server diabaikan.
+        source = new EventSource(streamUrl(ticket));
         source.onopen = () => {
           retries.current = 0;
           setState("open");
