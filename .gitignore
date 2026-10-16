@@ -1,0 +1,41 @@
+# Rahasia
+.env
+.env.*
+!.env.example
+docs/laporan/identitas.local.json
+
+# Artefak plugin/agen (lokal, tidak di-commit)
+agentdb.rvf*
+*.rvf
+ruvector.db
+.claude-flow/
+.swarm/
+graphify-out/
+.agent/
+CLAUDE.local.md
+.claude/*.local.*
+.claude/worktrees/
+.superpowers/
+
+# Hasil build & render
+node_modules/
+dist/
+coverage/
+*.out
+*.test
+/backend/bin/
+/absensi/bin/
+web/test-results/
+web/playwright-report/
+docs/laporan/final/
+docs/slides/final/
+artifacts/
+*.mp4
+*.webm
+*.y4m
+
+# OS / editor
+.DS_Store
+*.swp
+.idea/
+.vscode/

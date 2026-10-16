@@ -1,0 +1,44 @@
+#!/bin/bash
+# Gerbang pra-push: .env tidak ter-track, gitleaks seluruh riwayat, nilai rahasia .env tidak ada di riwayat,
+# pola PII tidak ada di isi diff, dan tidak ada trailer atribusi. Tidak pernah mencetak nilai rahasia.
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+
+if git ls-files | grep -E '(^|/)\.env($|\.)' | grep -vq '\.env\.example$'; then
+  echo "pre-push: berkas .env* ter-track di git. Batalkan." >&2
+  exit 1
+fi
+
+if ! command -v gitleaks >/dev/null 2>&1; then
+  echo "pre-push: gitleaks belum terpasang." >&2
+  exit 1
+fi
+if gitleaks git --help >/dev/null 2>&1; then
+  gitleaks git --no-banner --redact "$ROOT" >/dev/null 2>&1
+else
+  gitleaks detect --no-banner --redact --source "$ROOT" >/dev/null 2>&1
+fi
+if [ $? -ne 0 ]; then
+  echo "pre-push: gitleaks menemukan kandidat rahasia (jalankan 'gitleaks git --redact' untuk detail)." >&2
+  exit 1
+fi
+
+if [ -f "$ROOT/.env" ]; then
+  if git log --all -p --format= | grep -F -q -f <(awk -F= '/^[A-Z0-9_]+=/{k=$1; v=substr($0, index($0,"=")+1); gsub(/^'"'"'|'"'"'$/, "", v); if (k ~ /(PASS|PASSWORD|SECRET|_KEY|_KEYS)$/ && length(v) >= 8) print v}' "$ROOT/.env"); then
+    echo "pre-push: nilai rahasia dari .env ditemukan di riwayat git. Batalkan." >&2
+    exit 1
+  fi
+fi
+
+if [ -f "$ROOT/.agent/pii-patterns.txt" ]; then
+  if git log --all -p --format= | grep -E -q -f "$ROOT/.agent/pii-patterns.txt"; then
+    echo "pre-push: pola PII ditemukan di isi riwayat (bukan header author). Batalkan." >&2
+    exit 1
+  fi
+fi
+
+if git log --all --format=%B | grep -Eiq '^(co-authored-by:|claude-session:)|noreply@anthropic\.com'; then
+  echo "pre-push: trailer atribusi ditemukan di pesan commit. Batalkan." >&2
+  exit 1
+fi
+exit 0

@@ -1,0 +1,8 @@
+#!/bin/bash
+# Tolak trailer atribusi otomatis: commit repo ini hanya atas nama pemilik repo.
+msg_file="$1"
+if grep -Eiq '^(co-authored-by:|claude-session:)|generated (with|by) .*claude|noreply@anthropic\.com' "$msg_file"; then
+  echo "commit-msg: trailer atribusi (Co-Authored-By/Claude-Session/Generated) tidak diizinkan di repo ini." >&2
+  exit 1
+fi
+exit 0
