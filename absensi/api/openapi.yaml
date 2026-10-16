@@ -1,0 +1,1440 @@
+# Kontrak OpenAPI 3.1 v0 Eventbemhim (absensi). Dibekukan di M0; berkas ini sumber kebenaran, perubahan hanya lewat orkestrator.
+# Validasi: npx -y @redocly/cli@2.0.8 lint <berkas>
+openapi: "3.1.0"
+info:
+  title: "Sistem Absensi QR (mitra) API"
+  version: "0.1.0"
+  summary: "Kontrak REST sistem mitra absensi (v0)."
+  description: "Path lengkap berprefix /absensi/api/v1 (tidak di-strip gateway). Gateway mengembalikan 404 untuk /passes, /devices (kecuali /devices/enroll), /webhook-deliveries, dan /status; endpoint itu hanya dipanggil core lewat jaringan privat. Waktu RFC 3339. Galat application/problem+json. Setiap operasi punya `security` dan `x-authz`."
+  contact:
+    name: "Kelompok 3 Eventbemhim"
+    url: "https://bemhim.dandi.biz.id"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: "https://bemhim.dandi.biz.id"
+    description: "Publik melalui gateway (hanya enroll dan scans)"
+  - url: "http://absensi:8080"
+    description: "Jaringan privat compose (dipanggil core)"
+tags:
+  - name: Passes
+    description: "Pass tiket yang disinkronkan dari core (upsert berversi, tombstone)."
+  - name: Devices
+    description: "Perangkat gerbang terikat satu event, pemasangan lewat token sekali pakai."
+  - name: Scans
+    description: "Pemindaian QR/kode pendek; hasil selalu HTTP 200 dengan field result."
+  - name: Deliveries
+    description: "Pengiriman webhook ke core dan status sistem."
+paths:
+  "/absensi/api/v1/passes/{ticket_ref}":
+    put:
+      operationId: upsertPass
+      tags:
+        - Passes
+      summary: "Upsert pass (berversi)"
+      description: "Upsert hanya bila version lebih besar; versi ≤ tersimpan → 200 berisi versi tersimpan (applied=false). revoked/erased = tombstone; erased mengosongkan kode. Tidak pernah mereset used_at. Tidak ada DELETE. Internal: gateway 404.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      x-report: true
+      parameters:
+        - name: ticket_ref
+          in: path
+          description: "ID tiket di core (korelasi lintas sistem)."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PassUpsert"
+      responses:
+        "200":
+          description: "Diperbarui atau versi tersimpan."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PassUpsertResult"
+        "201":
+          description: "Pass baru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PassUpsertResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+    get:
+      operationId: getPass
+      tags:
+        - Passes
+      summary: "Status satu pass"
+      description: "Untuk tombol 'Cek sinkron mitra'.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: ticket_ref
+          in: path
+          description: "ID tiket di core (korelasi lintas sistem)."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pass.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Pass"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/passes":
+    get:
+      operationId: listPasses
+      tags:
+        - Passes
+      summary: "Daftar pass per event (deteksi drift)"
+      description: "**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: event_ref
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: after
+          in: query
+          description: "Cursor (ticket_ref terakhir)."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 200
+      responses:
+        "200":
+          description: Pass.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PassList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/passes/{ticket_ref}/checkin":
+    post:
+      operationId: checkinPass
+      tags:
+        - Passes
+      summary: "Check-in manual dari panel core (SHOULD)"
+      description: "entry_method=manual. Idempoten: pass yang sudah used menghasilkan ALREADY_RECORDED/DUPLIKAT.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: ticket_ref
+          in: path
+          description: "ID tiket di core (korelasi lintas sistem)."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CheckinRequest"
+      responses:
+        "200":
+          description: Hasil.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/devices":
+    post:
+      operationId: createDevice
+      tags:
+        - Devices
+      summary: "Daftarkan perangkat gerbang untuk satu event"
+      description: "Menghasilkan enroll_token sekali pakai (TTL 15 menit) + kode 8 karakter. Internal: gateway 404.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/DeviceCreate"
+      responses:
+        "201":
+          description: "Perangkat + token pemasangan."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DeviceCreated"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+    get:
+      operationId: listDevices
+      tags:
+        - Devices
+      summary: "Daftar perangkat"
+      description: "**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: event_ref
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending_enroll
+              - active
+              - revoked
+              - expired
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Perangkat.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DeviceList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/devices/{device_id}":
+    delete:
+      operationId: revokeDevice
+      tags:
+        - Devices
+      summary: "Cabut perangkat seketika"
+      description: "Otomatis juga saat event.closed.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: device_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Dicabut.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/devices/enroll":
+    post:
+      operationId: enrollDevice
+      tags:
+        - Devices
+      summary: "Tukar token pemasangan dengan token perangkat"
+      description: "Satu-satunya path /devices yang dibuka gateway. Token sekali pakai; server menyimpan hash token perangkat.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/Enroll"
+      responses:
+        "201":
+          description: "Perangkat aktif."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EnrollResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/scans":
+    post:
+      operationId: createScan
+      tags:
+        - Scans
+      summary: "Kirim pemindaian dari perangkat"
+      description: "Satu tx: cek (device_id, client_scan_id) → replay; UPDATE passes SET status='used' WHERE code_hash AND event_ref perangkat AND active AND dalam jendela; 0 baris → klasifikasi. Rate limit 3 r/s per perangkat; input manual gagal 10/menit lalu 429.\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
+      security:
+        - deviceKey: []
+      x-authz: device-key
+      x-report: true
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ScanRequest"
+      responses:
+        "200":
+          description: "Hasil pemindaian (selalu 200)."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ScanResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/scans/recent":
+    get:
+      operationId: listRecentScans
+      tags:
+        - Scans
+      summary: "Pemindaian terbaru per event"
+      description: "**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: event_ref
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Pemindaian.
+          content:
+            "application/json":
+              schema:
+                type: object
+                required:
+                  - items
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/RecentScan"
+                additionalProperties: false
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/webhook-deliveries":
+    get:
+      operationId: listWebhookDeliveries
+      tags:
+        - Deliveries
+      summary: "Daftar pengiriman webhook"
+      description: "Internal: gateway 404.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending
+              - retrying
+              - delivered
+              - failed
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Pengiriman.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WebhookDeliveryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/webhook-deliveries/{delivery_id}/retry":
+    post:
+      operationId: retryWebhookDelivery
+      tags:
+        - Deliveries
+      summary: "Kirim ulang webhook sekarang"
+      description: "webhook-id tetap sama; webhook-timestamp diperbarui.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      parameters:
+        - name: delivery_id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Dijadwalkan.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WebhookDelivery"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/status":
+    get:
+      operationId: getPartnerStatus
+      tags:
+        - Deliveries
+      summary: "Status sistem absensi (panel Integrasi)"
+      description: "Internal: gateway 404.\n\n**Otorisasi:** API key klien core pada header `X-Api-Key`."
+      security:
+        - coreApiKey: []
+      x-authz: core-api-key
+      responses:
+        "200":
+          description: Status.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PartnerStatus"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+webhooks:
+  scanEvent:
+    post:
+      operationId: sendScanWebhook
+      tags:
+        - Deliveries
+      summary: "Webhook keluar scan.accepted / scan.rejected ke core"
+      description: "Dikirim ke CORE_WEBHOOK_URL (http://api:8080/api/v1/webhooks/absensi). Header webhook-id (tetap di setiap retry), webhook-timestamp (diperbarui tiap percobaan), webhook-signature.\n\n**Otorisasi:** Webhook sistem absensi (Standard Webhooks), HMAC-SHA256 atas `id.timestamp.body`, toleransi 5 menit."
+      security:
+        - hmacAbsensi: []
+      x-authz: hmac-absensi
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]+$"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/WebhookEvent"
+      responses:
+        "200":
+          description: "Diterima core (2xx apa pun dianggap terkirim)."
+        "204":
+          description: "Diterima core."
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    coreApiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: "API key klien core (ABSENSI_API_KEY); disimpan sebagai hash di tabel clients."
+    deviceKey:
+      type: apiKey
+      in: header
+      name: X-Device-Key
+      description: "Token perangkat 32 byte dari POST /devices/enroll."
+    hmacAbsensi:
+      type: apiKey
+      in: header
+      name: webhook-signature
+      description: "Standard Webhooks untuk webhook keluar: webhook-id, webhook-timestamp, webhook-signature = `v1,<base64 HMAC-SHA256(secret, id.timestamp.body)>`."
+  schemas:
+    Problem:
+      type: object
+      description: "RFC 9457 problem details (application/problem+json)."
+      required:
+        - type
+        - title
+        - status
+        - code
+        - request_id
+      properties:
+        type:
+          type: string
+          description: "URI jenis masalah."
+          format: uri-reference
+        title:
+          type: string
+          description: "Ringkasan singkat (Bahasa Indonesia)."
+        status:
+          type: integer
+          description: "Kode status HTTP."
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+          description: "Penjelasan untuk pengguna, sapaan Anda."
+        code:
+          type: string
+          description: "Kode mesin stabil, mis. SEAT_FULL, VERSION_CONFLICT, RATE_LIMITED."
+        request_id:
+          type: string
+          description: "Sama dengan header X-Request-Id."
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
+          description: "Galat per field (validasi)."
+      additionalProperties: true
+    Pagination:
+      type: object
+      description: "Paginasi berbasis cursor."
+      required:
+        - next_cursor
+        - limit
+      properties:
+        next_cursor:
+          type:
+            - string
+            - "null"
+          description: "Cursor opaque halaman berikutnya; null bila habis."
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        total:
+          type:
+            - integer
+            - "null"
+          description: "Total baris bila murah dihitung; boleh null."
+      additionalProperties: false
+    PassUpsert:
+      type: object
+      required:
+        - event_ref
+        - pass_code
+        - short_code
+        - valid_from
+        - valid_until
+        - status
+        - version
+      properties:
+        event_ref:
+          type: string
+          description: "ID event di core."
+          format: uuid
+        pass_code:
+          type:
+            - string
+            - "null"
+          minLength: 16
+          maxLength: 128
+          description: "Isi QR; mitra hanya menyimpan sha256. null/kosong untuk status erased."
+        short_code:
+          type:
+            - string
+            - "null"
+          pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+          description: "8 karakter Crockford; null untuk erased."
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        status:
+          type: string
+          enum:
+            - active
+            - revoked
+            - erased
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+          description: "Upsert hanya bila lebih besar dari versi tersimpan."
+      additionalProperties: false
+    Pass:
+      type: object
+      description: "Status pass tanpa kode (hanya hash di DB)."
+      required:
+        - ticket_ref
+        - event_ref
+        - status
+        - version
+        - valid_from
+        - valid_until
+        - used_at
+        - updated_at
+      properties:
+        ticket_ref:
+          type: string
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - active
+            - used
+            - revoked
+            - erased
+        version:
+          type: integer
+          format: int64
+          minimum: 1
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        used_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        used_by_device_label:
+          type:
+            - string
+            - "null"
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    PassUpsertResult:
+      type: object
+      required:
+        - pass
+        - applied
+      properties:
+        pass:
+          $ref: "#/components/schemas/Pass"
+        applied:
+          type: boolean
+          description: "false bila versi kiriman ≤ versi tersimpan (tidak ada perubahan)."
+      additionalProperties: false
+    CheckinRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 200
+        scanned_at:
+          type: string
+          format: date-time
+        actor_label:
+          type: string
+          maxLength: 80
+      additionalProperties: false
+    Device:
+      type: object
+      required:
+        - id
+        - event_ref
+        - label
+        - status
+        - valid_from
+        - valid_until
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        label:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending_enroll
+            - active
+            - revoked
+            - expired
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_seen_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DeviceCreate:
+      type: object
+      required:
+        - event_ref
+        - label
+        - valid_from
+        - valid_until
+      properties:
+        event_ref:
+          type: string
+          format: uuid
+        label:
+          type: string
+          minLength: 2
+          maxLength: 40
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DeviceCreated:
+      type: object
+      required:
+        - device
+        - enroll_token
+        - enroll_code
+        - enroll_expires_at
+      properties:
+        device:
+          $ref: "#/components/schemas/Device"
+        enroll_token:
+          type: string
+          description: "Sekali pakai, TTL 15 menit."
+        enroll_code:
+          type: string
+          pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+        enroll_expires_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Enroll:
+      type: object
+      description: "Tukar token/kode pemasangan dengan token perangkat. Isi salah satu."
+      properties:
+        enroll_token:
+          type: string
+          minLength: 16
+        enroll_code:
+          type: string
+          pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+      oneOf:
+        - required:
+            - enroll_token
+          properties:
+            enroll_token:
+              type: string
+              minLength: 16
+        - required:
+            - enroll_code
+          properties:
+            enroll_code:
+              type: string
+              pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+      additionalProperties: false
+    EnrollResult:
+      type: object
+      required:
+        - device_id
+        - device_key
+        - event_ref
+        - label
+        - valid_from
+        - valid_until
+      properties:
+        device_id:
+          type: string
+          format: uuid
+        device_key:
+          type: string
+          description: "Token perangkat 32 byte (base64url). Hanya ditampilkan sekali; simpan di sessionStorage."
+        event_ref:
+          type: string
+          format: uuid
+        label:
+          type: string
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ScanRequest:
+      type: object
+      description: "Server sendiri yang menentukan entry_method. Isi code ATAU short_code."
+      required:
+        - client_scan_id
+        - scanned_at
+      properties:
+        client_scan_id:
+          type: string
+          description: "UUID dari klien; replay mengembalikan hasil tersimpan."
+          format: uuid
+        code:
+          type: string
+          minLength: 1
+          maxLength: 256
+        short_code:
+          type: string
+          minLength: 1
+          maxLength: 16
+          description: "Dinormalisasi Crockford (O→0, I/L→1, tolak U)."
+        scanned_at:
+          type: string
+          description: "Waktu di perangkat; dipakai bila selisih ≤6 jam dan maju ≤2 menit."
+          format: date-time
+      oneOf:
+        - required:
+            - code
+          properties:
+            code:
+              type: string
+              minLength: 1
+              maxLength: 256
+        - required:
+            - short_code
+          properties:
+            short_code:
+              type: string
+              minLength: 1
+              maxLength: 16
+      additionalProperties: false
+    ScanResult:
+      type: object
+      description: "Semua hasil dibalas HTTP 200; 4xx hanya untuk request rusak atau kunci tidak sah."
+      required:
+        - result
+        - message
+        - replayed
+        - scan_id
+        - client_scan_id
+        - event_ref
+        - entry_method
+        - scanned_at
+        - received_at
+      properties:
+        result:
+          type: string
+          enum:
+            - VALID
+            - ALREADY_RECORDED
+            - DUPLIKAT
+            - SALAH_EVENT
+            - DICABUT
+            - BELUM_DIBUKA
+            - KEDALUWARSA
+            - TIDAK_DIKENAL
+            - INVALID_FORMAT
+        reason:
+          type:
+            - string
+            - "null"
+          description: "Kode alasan mesin."
+        message:
+          type: string
+          description: "Teks UI Bahasa Indonesia, mis. 'Sudah dipakai pukul 09.12 WIB di Gerbang A'."
+        replayed:
+          type: boolean
+          description: "true bila (device_id, client_scan_id) sudah pernah diproses."
+        scan_id:
+          type: string
+          format: uuid
+        client_scan_id:
+          type: string
+          format: uuid
+        ticket_ref:
+          type:
+            - string
+            - "null"
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        first_used_at:
+          type:
+            - string
+            - "null"
+          description: "Untuk DUPLIKAT/ALREADY_RECORDED."
+          format: date-time
+        first_used_device_label:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    RecentScan:
+      type: object
+      required:
+        - scan_id
+        - event_ref
+        - device_id
+        - device_label
+        - result
+        - entry_method
+        - scanned_at
+        - received_at
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        ticket_ref:
+          type:
+            - string
+            - "null"
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        device_label:
+          type: string
+        result:
+          type: string
+          enum:
+            - VALID
+            - ALREADY_RECORDED
+            - DUPLIKAT
+            - SALAH_EVENT
+            - DICABUT
+            - BELUM_DIBUKA
+            - KEDALUWARSA
+            - TIDAK_DIKENAL
+            - INVALID_FORMAT
+        reason:
+          type:
+            - string
+            - "null"
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    WebhookDelivery:
+      type: object
+      description: "Jadwal retry: 10 dtk, 30 dtk, 2 mnt, 10 mnt, 30 mnt, 1 jam, lalu per jam sampai 24 jam → failed."
+      required:
+        - id
+        - webhook_id
+        - event_type
+        - scan_id
+        - status
+        - attempts
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        webhook_id:
+          type: string
+          description: "Sama di setiap retry."
+        event_type:
+          type: string
+          enum:
+            - scan.accepted
+            - scan.rejected
+        scan_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending
+            - retrying
+            - delivered
+            - failed
+        attempts:
+          type: integer
+          minimum: 0
+        next_attempt_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_status_code:
+          type:
+            - integer
+            - "null"
+        last_error:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+        delivered_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      additionalProperties: false
+    PartnerStatus:
+      type: object
+      required:
+        - status
+        - db
+        - passes_total
+        - devices_active
+        - webhook
+        - checked_at
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+        version:
+          type: string
+        db:
+          type: string
+          enum:
+            - ok
+            - down
+        passes_total:
+          type: integer
+          minimum: 0
+        passes_active:
+          type: integer
+          minimum: 0
+        devices_active:
+          type: integer
+          minimum: 0
+        scans_last_hour:
+          type: integer
+          minimum: 0
+        webhook:
+          type: object
+          required:
+            - pending
+            - failed
+            - last_success_at
+          properties:
+            pending:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+            last_success_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+            last_failure_at:
+              type:
+                - string
+                - "null"
+              format: date-time
+          additionalProperties: false
+        checked_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ScanWebhookData:
+      type: object
+      required:
+        - ticket_ref
+        - scan_id
+        - client_scan_id
+        - event_ref
+        - scanned_at
+        - received_at
+        - device_label
+        - entry_method
+        - result
+      properties:
+        ticket_ref:
+          type:
+            - string
+            - "null"
+          format: uuid
+        scan_id:
+          type: string
+          format: uuid
+        client_scan_id:
+          type: string
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        device_label:
+          type: string
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        result:
+          type: string
+          enum:
+            - VALID
+            - ALREADY_RECORDED
+            - DUPLIKAT
+            - SALAH_EVENT
+            - DICABUT
+            - BELUM_DIBUKA
+            - KEDALUWARSA
+            - TIDAK_DIKENAL
+            - INVALID_FORMAT
+        reason:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    WebhookEvent:
+      type: object
+      description: "Payload Standard Webhooks yang dikirim ke CORE_WEBHOOK_URL."
+      required:
+        - type
+        - timestamp
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - scan.accepted
+            - scan.rejected
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          $ref: "#/components/schemas/ScanWebhookData"
+      additionalProperties: false
+    PassList:
+      type: object
+      description: "Daftar Pass berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Pass"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    DeviceList:
+      type: object
+      description: "Daftar Device berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Device"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    WebhookDeliveryList:
+      type: object
+      description: "Daftar WebhookDelivery berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/WebhookDelivery"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+  responses:
+    BadRequest:
+      description: "Permintaan tidak valid (format, parameter, atau body)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/badrequest"
+            title: "Permintaan tidak valid"
+            status: 400
+            detail: "Keterangan rinci untuk pengguna."
+            code: BAD_REQUEST
+            request_id: "01JABCDEF0123456789XYZ"
+    Unauthorized:
+      description: "Belum terautentikasi atau kredensial tidak sah."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/unauthorized"
+            title: "Belum terautentikasi atau kredensial tidak sah"
+            status: 401
+            detail: "Keterangan rinci untuk pengguna."
+            code: UNAUTHORIZED
+            request_id: "01JABCDEF0123456789XYZ"
+    NotFound:
+      description: "Objek tidak ditemukan atau bukan milik Anda/org Anda."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/notfound"
+            title: "Objek tidak ditemukan atau bukan milik Anda/org Anda"
+            status: 404
+            detail: "Keterangan rinci untuk pengguna."
+            code: NOT_FOUND
+            request_id: "01JABCDEF0123456789XYZ"
+    Conflict:
+      description: "Konflik status (mis. kuota penuh, versi usang, sudah ditutup)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/conflict"
+            title: "Konflik status"
+            status: 409
+            detail: "Keterangan rinci untuk pengguna."
+            code: CONFLICT
+            request_id: "01JABCDEF0123456789XYZ"
+    Unprocessable:
+      description: "Validasi aturan bisnis gagal."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/unprocessable"
+            title: "Validasi aturan bisnis gagal"
+            status: 422
+            detail: "Keterangan rinci untuk pengguna."
+            code: UNPROCESSABLE
+            request_id: "01JABCDEF0123456789XYZ"
+    TooManyRequests:
+      description: "Terlalu banyak permintaan; lihat header Retry-After."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/toomanyrequests"
+            title: "Terlalu banyak permintaan"
+            status: 429
+            detail: "Keterangan rinci untuk pengguna."
+            code: TOO_MANY_REQUESTS
+            request_id: "01JABCDEF0123456789XYZ"
+    InternalError:
+      description: "Galat tak terduga. Format problem+json."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/internalerror"
+            title: "Galat tak terduga. Format problem+json"
+            status: 500
+            detail: "Keterangan rinci untuk pengguna."
+            code: INTERNAL_ERROR
+            request_id: "01JABCDEF0123456789XYZ"
+  headers:
+    X-Request-Id:
+      description: "ID permintaan untuk korelasi log dan audit."
+      schema:
+        type: string
+    Retry-After:
+      description: "Detik sebelum boleh mencoba lagi."
+      schema:
+        type: integer
+        minimum: 0

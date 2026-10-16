@@ -1,0 +1,687 @@
+# MICROCOPY Eventbemhim
+
+Sumber tunggal salinan UI Bahasa Indonesia. Diturunkan ke `web/src/copy/id.ts` (kunci = jalur bertitik di kolom "Kunci") dan formatter `idfmt`. UI scanner absensi memakai §18. Variabel ditulis `{nama}`. Komponen tidak boleh menulis teks sendiri.
+
+## 1. Suara dan aturan
+
+- Sapaan "Anda" (A kapital). Kalimat aktif, pendek, satu gagasan per kalimat.
+- Sentence case untuk judul, tombol, dan label. Tanpa huruf kapital semua, kecuali judul hasil scanner yang dikapitalkan lewat CSS.
+- Tanpa em-dash (U+2014), tanpa pemisah titik tengah (U+00B7) antara dua frasa, tanpa emoji, tanpa tanda seru di pesan galat.
+- Tanpa jargon teknis di UI peserta ("error 500", "token", "webhook", "callback"). Istilah teknis boleh di panel admin.
+- Pesan galat: apa yang terjadi, lalu apa yang bisa dilakukan. Tidak menyalahkan pengguna.
+- Tombol: kata kerja + objek ("Unduh sertifikat"), bukan "OK" atau "Kirim" polos bila objek jelas.
+
+## 2. Format (idfmt)
+
+| Jenis | Format | Contoh |
+|---|---|---|
+| Rupiah | `Rp` + titik ribuan, tanpa spasi (buang U+00A0 dari Intl); 0 = "Gratis" | Rp25.000 |
+| Tanggal panjang | hari, tanggal bulan tahun | Sabtu, 24 Oktober 2026 |
+| Tanggal pendek | tanggal bulan-singkat tahun | 24 Okt 2026 |
+| Jam | HH.mm + zona | 09.12 WIB |
+| Tanggal + jam | hari-singkat, tanggal, jam | Sab, 24 Okt 2026, 09.00 WIB |
+| Rentang jam | "{mulai} sampai {selesai} WIB" | 09.00 sampai 12.00 WIB |
+| Relatif | baru saja, {n} menit lalu, {n} jam lalu, kemarin, lalu tanggal pendek | 3 menit lalu |
+| Angka | titik ribuan | 1.250 |
+| Persen | tanpa spasi | 79% |
+| Kode tiket | dikelompokkan 4-4 | 7KQ2 9MXA |
+| Nomor VA | dikelompokkan per 4 digit | 8808 1234 5678 9012 |
+
+Bulan singkat: Jan, Feb, Mar, Apr, Mei, Jun, Jul, Agu, Sep, Okt, Nov, Des. Hari singkat: Min, Sen, Sel, Rab, Kam, Jum, Sab. Semua waktu ditampilkan dalam Asia/Jakarta dengan akhiran "WIB"; input `datetime-local` ditafsirkan Asia/Jakarta dan dikirim ISO `+07:00`.
+
+## 3. Istilah baku
+
+| Pakai | Jangan pakai | Catatan |
+|---|---|---|
+| Masuk | Login, Log in, Sign in | |
+| Keluar | Logout | |
+| Buat akun | Daftar akun, Sign up, Register | |
+| Daftar event | Beli tiket, Register | aksi mendaftar event berbayar |
+| Daftar gratis | Ambil tiket | aksi mendaftar event gratis |
+| Pendaftaran | Registrasi | |
+| Peserta | Partisipan, User | |
+| Panitia | Admin event, Organizer | pengguna yang mengelola event |
+| Penyelenggara | Organisasi, Org | BEM atau HIMA pemilik event |
+| NPM | NIM | |
+| Event | Acara (boleh di prosa) | |
+| Kode QR, Kode tiket | Barcode, Short code | kode tiket = kode pendek di bawah QR |
+| Pindai, Pemindaian | Scan | |
+| Perangkat pemindai | Device | |
+| Gerbang | Gate | |
+| Hadir, Kehadiran | Check-in, Absen | |
+| Sertifikat | e-Certificate | |
+| Kode verifikasi | OTP | |
+| Kata sandi | Password, Sandi | |
+| Email | Surel, E-mail | |
+| Metode pembayaran | Kanal, Channel | |
+| Total bayar | Grand total | |
+| Batas waktu bayar | Expired time | |
+| Kedaluwarsa | Kadaluarsa, Expired | ejaan KBBI |
+| Pengembalian dana | Refund | di panel boleh "Refund" dalam kurung |
+| Data contoh | Dummy, Seed | |
+| Mode sandbox | Testing | |
+| Pemberitahuan Privasi | Privacy policy | |
+| Persetujuan | Consent | |
+
+## 4. Navigasi dan kerangka
+
+| Kunci | Teks |
+|---|---|
+| nav.skip | Lewati ke konten utama |
+| nav.events | Event |
+| nav.login | Masuk |
+| nav.register | Buat akun |
+| nav.myTickets | Tiket saya |
+| nav.panel | Panel panitia |
+| nav.admin | Admin |
+| nav.logout | Keluar |
+| nav.menu | Buka menu |
+| nav.app.registrations | Pendaftaran |
+| nav.app.tickets | Tiket |
+| nav.app.certificates | Sertifikat |
+| nav.app.activity | Aktivitas |
+| nav.app.profile | Profil |
+| nav.panel.overview | Ringkasan |
+| nav.panel.events | Event |
+| nav.panel.participants | Peserta |
+| nav.panel.gates | Gerbang & perangkat |
+| nav.panel.funds | Dana & sponsor |
+| nav.panel.audit | Audit |
+| nav.panel.refunds | Pengembalian dana |
+| nav.panel.orgPicker | Pilih penyelenggara |
+| nav.admin.users | Pengguna |
+| nav.admin.orgs | Penyelenggara |
+| nav.admin.integration | Integrasi |
+| nav.admin.auditVerify | Verifikasi audit |
+| footer.privacy | Privasi |
+| footer.about | Tentang prototipe |
+| footer.controller | Data pribadi dikelola oleh {PDP_CONTROLLER_NAME}. |
+| title.pattern | {judul halaman} \| {APP_NAME} |
+
+## 5. Label tombol umum
+
+| Kunci | Teks | Saat memproses |
+|---|---|---|
+| btn.save | Simpan perubahan | Menyimpan… |
+| btn.cancel | Batal | |
+| btn.close | Tutup | |
+| btn.back | Kembali | |
+| btn.next | Lanjut | |
+| btn.retry | Coba lagi | Mencoba lagi… |
+| btn.copy | Salin | Tersalin |
+| btn.copyCode | Salin kode | Tersalin |
+| btn.copyNumber | Salin nomor | Tersalin |
+| btn.copyLink | Salin tautan | Tautan tersalin |
+| btn.download | Unduh | Mengunduh… |
+| btn.downloadCsv | Unduh CSV | Mengunduh… |
+| btn.seeAll | Lihat semua event | |
+| btn.seeEvents | Lihat event lain | |
+| btn.refresh | Muat ulang | Memuat… |
+| btn.prev | Sebelumnya | |
+| btn.nextPage | Berikutnya | |
+| btn.showPassword | Tampilkan | |
+| btn.hidePassword | Sembunyikan | |
+| btn.clearFilter | Hapus filter | |
+| loading.generic | Memuat… | |
+| loading.processing | Memproses… | |
+| table.position | Baris {awal} sampai {akhir} dari {total} | |
+| table.scrollHint | Geser ke samping untuk melihat kolom lain | |
+
+## 6. Halaman publik
+
+| Kunci | Teks |
+|---|---|
+| home.title | Event BEM dan HIMA UNIPI |
+| home.lead | Daftar, bayar, tunjukkan kode QR di gerbang, lalu unduh sertifikat dari satu akun. |
+| home.nearest | Event terdekat |
+| home.upcoming | Event berikutnya |
+| home.how.title | Cara ikut event |
+| home.how.1 | Pilih event, lalu daftar dan setujui pemrosesan data. |
+| home.how.2 | Bayar lewat QRIS, Virtual Account, atau e-wallet. Event gratis langsung mendapat tiket. |
+| home.how.3 | Tunjukkan kode QR tiket di gerbang. |
+| home.how.4 | Unduh sertifikat setelah event ditutup. |
+| home.empty | Belum ada event yang dibuka. Cek lagi nanti. |
+| events.title | Semua event |
+| events.search | Cari event |
+| events.searchPlaceholder | Judul atau penyelenggara |
+| events.filter.all | Semua |
+| events.filter.free | Gratis |
+| events.filter.paid | Berbayar |
+| events.filter.org | Penyelenggara |
+| events.count | {n} event |
+| events.emptyFiltered | Tidak ada event yang cocok dengan pencarian Anda. Hapus filter untuk melihat semua event. |
+| event.when | Waktu |
+| event.where | Tempat |
+| event.org | Penyelenggara |
+| event.price | Harga |
+| event.free | Gratis |
+| event.quota | Kuota {n} kursi |
+| event.seatsLeft | Sisa {n} kursi |
+| event.about | Tentang event |
+| event.posterAlt | Poster {judul} |
+| event.regCloses | Pendaftaran ditutup {tanggal_jam} |
+
+## 7. Akun dan autentikasi
+
+| Kunci | Teks |
+|---|---|
+| auth.login.title | Masuk |
+| auth.login.email | Email |
+| auth.login.password | Kata sandi |
+| auth.login.submit | Masuk |
+| auth.login.forgot | Lupa kata sandi? |
+| auth.login.noAccount | Belum punya akun? Buat akun |
+| auth.login.privacy | Baca Pemberitahuan Privasi |
+| auth.google | Lanjutkan dengan Google |
+| auth.or | atau |
+| auth.inApp.title | Buka di Chrome/Safari |
+| auth.inApp.body | Masuk dengan Google tidak bisa dilakukan dari peramban di dalam aplikasi ini. Salin tautan, lalu buka di Chrome atau Safari. |
+| auth.inApp.copy | Salin tautan |
+| auth.register.title | Buat akun |
+| auth.register.name | Nama lengkap |
+| auth.register.nameHelp | Ditulis seperti yang ingin tercantum di sertifikat. |
+| auth.register.email | Email |
+| auth.register.password | Kata sandi |
+| auth.register.passwordHelp | Minimal {min} karakter. |
+| auth.register.submit | Buat akun |
+| auth.register.hasAccount | Sudah punya akun? Masuk |
+| auth.register.sent | Kami mengirim kode verifikasi ke {email}. Masukkan kode itu untuk mengaktifkan akun. |
+| auth.verify.title | Verifikasi email |
+| auth.verify.body | Masukkan 6 digit kode yang kami kirim ke {email}. |
+| auth.verify.code | Kode verifikasi |
+| auth.verify.expiry | Kode berlaku sampai {jam} WIB. |
+| auth.verify.submit | Verifikasi |
+| auth.verify.resend | Kirim ulang kode |
+| auth.verify.resendIn | Kirim ulang dalam {detik} detik |
+| auth.verify.success | Email terverifikasi. Silakan masuk. |
+| auth.forgot.title | Lupa kata sandi |
+| auth.forgot.body | Masukkan email akun Anda. Bila terdaftar, kami kirim kode untuk mengatur ulang kata sandi. |
+| auth.forgot.submit | Kirim kode |
+| auth.forgot.sent | Bila {email} terdaftar, kode sudah dikirim. Periksa juga folder spam. |
+| auth.reset.title | Atur ulang kata sandi |
+| auth.reset.code | Kode dari email |
+| auth.reset.newPassword | Kata sandi baru |
+| auth.reset.submit | Simpan kata sandi baru |
+| auth.reset.success | Kata sandi diganti. Semua sesi lama sudah diakhiri, silakan masuk lagi. |
+| auth.logoutAll | Keluar dari semua perangkat |
+
+## 8. CTA halaman event menurut keadaan
+
+| Keadaan | Kunci | CTA | Baris bantu | Aktif |
+|---|---|---|---|---|
+| Tamu, pendaftaran dibuka | cta.loginToRegister | Masuk untuk mendaftar | Belum punya akun? Buat akun gratis. | ya |
+| Masuk, belum daftar, berbayar | cta.register | Daftar event | Biaya layanan pembayaran ditampilkan sebelum Anda membayar. | ya |
+| Masuk, belum daftar, gratis | cta.registerFree | Daftar gratis | Tiket langsung terbit setelah Anda mendaftar. | ya |
+| awaiting_payment | cta.continuePayment | Lanjutkan pembayaran | Bayar sebelum {jam} WIB | ya |
+| ticket_pending | cta.ticketStatus | Lihat status tiket | Tiket sedang diterbitkan. | ya |
+| ticket_issued, checked_in | cta.viewTicket | Lihat tiket | (checked_in) Kehadiran Anda sudah tercatat. | ya |
+| certificate_issued | cta.downloadCertificate | Unduh sertifikat | | ya |
+| expired, cancelled oleh peserta | cta.registerAgain | Daftar lagi | Pendaftaran sebelumnya {kedaluwarsa/dibatalkan}. | ya |
+| absent, refunded | cta.registrationStatus | Lihat status pendaftaran | | ya |
+| Kuota penuh | cta.full | Kuota penuh | Semua kursi sudah terisi. | tidak |
+| Pendaftaran belum dibuka | cta.notOpen | Pendaftaran belum dibuka | Dibuka {tanggal_jam}. | tidak |
+| Pendaftaran ditutup | cta.closed | Pendaftaran ditutup | | tidak |
+| Event selesai | cta.ended | Event sudah selesai | | tidak |
+| Event dibatalkan | cta.eventCancelled | Event dibatalkan | | tidak |
+
+## 9. Status journey (dua baris: judul + bantuan)
+
+Langkah stepper: `step.register` Daftar, `step.pay` Bayar, `step.ticket` Tiket, `step.attend` Hadir, `step.certificate` Sertifikat. Keadaan sr-only: selesai, sedang berlangsung, belum, berhenti. Label stepper: "Tahapan pendaftaran".
+
+| journey.code | Judul | Bantuan | CTA next_action |
+|---|---|---|---|
+| awaiting_payment | Menunggu pembayaran | Selesaikan pembayaran sebelum {jam} WIB. Kursi Anda ditahan sampai batas itu. | Lanjutkan pembayaran |
+| awaiting_payment (belum pilih metode) | Pilih metode pembayaran | Pilih metode sebelum {jam} WIB agar kursi Anda tetap tersimpan. | Pilih metode pembayaran |
+| ticket_pending | Pembayaran diterima | Tiket Anda sedang diterbitkan. Biasanya selesai dalam satu menit. | (tanpa CTA) |
+| ticket_pending + delayed | Penerbitan tiket tertunda | Pembayaran Anda sudah tercatat aman, tidak perlu membayar lagi. Tiket muncul di sini begitu siap. | (tanpa CTA) |
+| ticket_issued | Tiket siap | Tunjukkan kode QR di gerbang pada {tanggal}. | Lihat tiket |
+| ticket_issued + ready_to_scan | Tiket siap dipindai | Gerbang sudah dibuka. Tunjukkan kode QR kepada panitia di pintu masuk. | Lihat tiket |
+| checked_in | Sudah hadir | Kehadiran Anda tercatat pukul {jam} WIB. Sertifikat terbit otomatis setelah event ditutup. | Periksa nama sertifikat |
+| certificate_issued | Sertifikat terbit | Sertifikat Anda siap diunduh. Siapa pun bisa memeriksa keasliannya lewat kode verifikasi. | Unduh sertifikat |
+| absent | Tidak hadir | Tidak ada catatan kehadiran untuk tiket ini, jadi sertifikat tidak diterbitkan. Hubungi panitia bila Anda sebenarnya hadir. | (tanpa CTA) |
+| expired | Pembayaran kedaluwarsa | Batas waktu bayar sudah lewat dan kursi Anda dilepas. Anda bisa mendaftar lagi selama kuota masih ada. | Daftar lagi |
+| expired + pengembalian diproses | Pembayaran masuk setelah kuota penuh | Pembayaran Anda tercatat, tetapi kursi sudah habis. Panitia akan mengembalikan dana Anda. | (tanpa CTA) |
+| cancelled, reason=participant | Pendaftaran dibatalkan | Anda membatalkan pendaftaran ini. Anda bisa mendaftar lagi selama kuota masih ada. | Daftar lagi |
+| cancelled, reason=event_cancelled | Pendaftaran dibatalkan | Penyelenggara membatalkan event ini. Bila Anda sudah membayar, dana akan dikembalikan. | Lihat event lain |
+| cancelled, reason lain | Pendaftaran dibatalkan | Pendaftaran ini tidak aktif lagi. Hubungi panitia bila ada pertanyaan. | Lihat event lain |
+| refunded | Dana dikembalikan | Pembayaran {jumlah} sudah dikembalikan dan tiket Anda tidak berlaku lagi. | Lihat event lain |
+
+Pemberitahuan tambahan:
+- `notice.duplicatePayment`: Kami menerima dua pembayaran untuk pendaftaran ini. Pembayaran kedua akan dikembalikan oleh panitia.
+- `notice.lateAccepted`: Pembayaran Anda masuk setelah batas waktu, tetapi kursi masih tersedia. Tiket Anda tetap diterbitkan.
+- `notice.updated`: Diperbarui {n} detik lalu
+- `toast.ticketReady`: Tiket Anda sudah terbit.
+- `toast.paymentReceived`: Pembayaran diterima.
+
+## 10. Status lain (panel dan admin)
+
+| Domain | Kode | Label | Tone |
+|---|---|---|---|
+| payment | CREATING | Membuat tagihan | info |
+| payment | UNPAID | Belum dibayar | warning |
+| payment | PAID | Lunas | success |
+| payment | EXPIRED | Kedaluwarsa | neutral |
+| payment | FAILED | Gagal | danger |
+| payment | CREATE_FAILED | Gagal dibuat | danger |
+| payment | REFUND | Dikembalikan | neutral |
+| payment | simulated | Simulasi | neutral |
+| payment | needs_review | Perlu ditinjau | warning |
+| event | draft | Draf | neutral |
+| event | published | Terbit | success |
+| event | closed | Ditutup | neutral |
+| event | cancelled | Dibatalkan | neutral |
+| refund | pending | Menunggu dikembalikan | warning |
+| refund | completed | Sudah dikembalikan | success |
+| refund reason | event_cancelled | Event dibatalkan | |
+| refund reason | late_payment_full | Bayar setelah kuota penuh | |
+| refund reason | duplicate_payment | Pembayaran ganda | |
+| device | active | Aktif | success |
+| device | revoked | Dicabut | neutral |
+| webhook | pending | Menunggu | info |
+| webhook | delivered | Terkirim | success |
+| webhook | retrying | Mencoba ulang | warning |
+| webhook | failed | Gagal | danger |
+| health | ok | Sehat | success |
+| health | degraded | Terganggu | warning |
+| health | down | Mati | danger |
+| certificate | issued | Terbit | success |
+| certificate | reissued | Diterbitkan ulang | info |
+
+## 11. Checkout dan pembayaran
+
+| Kunci | Teks |
+|---|---|
+| pay.choose.title | Pilih metode pembayaran |
+| pay.group.qris | QRIS |
+| pay.group.va | Virtual Account |
+| pay.group.ewallet | E-wallet |
+| pay.feeNote | Biaya layanan pembayaran ditanggung peserta dan sudah termasuk dalam total bayar. |
+| pay.ticketPrice | Harga tiket |
+| pay.fee | Biaya layanan |
+| pay.total | Total bayar |
+| pay.continue | Lanjutkan |
+| pay.confirm.title | Konfirmasi pembayaran |
+| pay.confirm.body | Total bayar {total} lewat {metode}. Kode pembayaran berlaku sampai {jam} WIB. |
+| pay.confirm.ok | Buat kode pembayaran |
+| pay.confirm.change | Ubah metode |
+| pay.detail.title | Selesaikan pembayaran |
+| pay.detail.vaNumber | Nomor Virtual Account |
+| pay.detail.validUntil | Berlaku sampai {jam} WIB |
+| pay.detail.remaining | Sisa waktu {n} menit |
+| pay.detail.howTo | Cara membayar |
+| pay.detail.openTripay | Buka halaman pembayaran Tripay |
+| pay.detail.checkStatus | Cek status |
+| pay.detail.checkIn | Cek lagi dalam {detik} detik |
+| pay.detail.auto | Status diperbarui otomatis. Anda boleh menutup halaman ini. |
+| pay.detail.checking | Kami sedang memeriksa pembayaran Anda… |
+| pay.change.btn | Ganti metode |
+| pay.change.title | Ganti metode pembayaran? |
+| pay.change.body | Kode pembayaran lama tetap aktif sampai {jam} WIB. Jangan membayar dengan kode lama dan kode baru sekaligus. |
+| pay.change.ok | Ganti metode |
+| reg.cancel.btn | Batalkan pendaftaran |
+| reg.cancel.title | Batalkan pendaftaran ini? |
+| reg.cancel.body | Kursi Anda dilepas untuk peserta lain. Anda bisa mendaftar lagi selama kuota masih ada. |
+| reg.cancel.ok | Ya, batalkan |
+| reg.cancel.keep | Tetap terdaftar |
+| reg.cancel.blocked | Pendaftaran tidak bisa dibatalkan selama ada kode pembayaran aktif. Tunggu sampai kode itu kedaluwarsa. |
+
+## 12. Tiket dan sertifikat
+
+| Kunci | Teks |
+|---|---|
+| ticket.title | Tiket saya |
+| ticket.holder | Atas nama |
+| ticket.code | Kode tiket |
+| ticket.qrAlt | Kode QR tiket {event} |
+| ticket.show | Tunjukkan kode QR ini kepada panitia di gerbang. |
+| ticket.brightness | Naikkan kecerahan layar saat dipindai. |
+| ticket.manual | Bila QR sulit terbaca, panitia bisa mengetik kode tiket. |
+| ticket.used | Sudah hadir pukul {jam} WIB |
+| ticket.empty | Tiket muncul di sini setelah pendaftaran Anda terkonfirmasi. |
+| cert.title | Sertifikat saya |
+| cert.number | Nomor sertifikat |
+| cert.download | Unduh sertifikat |
+| cert.copyVerify | Salin tautan verifikasi |
+| cert.name | Nama di sertifikat |
+| cert.nameHelp | Bisa diubah sampai event ditutup. |
+| cert.editName | Ubah nama |
+| cert.requestFix | Ajukan perbaikan nama |
+| cert.requestFixBody | Event sudah ditutup. Ajukan perbaikan dan panitia akan menanggapi paling lambat 72 jam. |
+| cert.warn.lower | Nama Anda semuanya huruf kecil. Periksa huruf kapital sebelum sertifikat terbit. |
+| cert.warn.upper | Nama Anda semuanya huruf kapital. Periksa penulisannya sebelum sertifikat terbit. |
+| cert.warn.oneWord | Nama Anda hanya satu kata. Pastikan sudah sesuai dengan yang ingin tertulis di sertifikat. |
+| cert.empty | Sertifikat muncul di sini setelah event yang Anda hadiri ditutup. |
+| verify.valid | Sertifikat valid |
+| verify.notFound | Sertifikat tidak ditemukan |
+| verify.notFoundBody | Periksa kembali kode verifikasi pada sertifikat. |
+| verify.unavailable | Sertifikat tidak tersedia |
+| verify.unavailableBody | Data sertifikat ini sudah tidak tersedia. |
+| app.next | Langkah berikutnya |
+| app.empty | Anda belum mendaftar ke event apa pun. |
+| app.emptyCta | Lihat event |
+| activity.empty | Belum ada aktivitas. Aktivitas muncul setelah Anda mendaftar ke event. |
+| activity.registered | Anda mendaftar ke {event} |
+| activity.paid | Pembayaran {jumlah} untuk {event} diterima |
+| activity.ticket | Tiket {event} terbit |
+| activity.checkedIn | Kehadiran di {event} tercatat ({label}) |
+| activity.cert | Sertifikat {event} terbit |
+| activity.expired | Pembayaran untuk {event} kedaluwarsa |
+| activity.refunded | Dana {jumlah} dikembalikan |
+| activity.googleLinked | Akun Google ditautkan |
+| activity.passwordReset | Kata sandi diganti |
+| activity.exported | Data Anda diunduh |
+
+## 13. Profil dan hak atas data
+
+| Kunci | Teks |
+|---|---|
+| profile.title | Profil |
+| profile.name | Nama lengkap |
+| profile.email | Email |
+| profile.npm | NPM (opsional) |
+| profile.npmHelp | Diminta oleh penyelenggara untuk mencatat kehadiran mahasiswa. |
+| profile.google | Akun Google |
+| profile.googleLinked | Tertaut sebagai {email} |
+| profile.googleLink | Tautkan akun Google |
+| profile.googleNeedPassword | Masuk dengan kata sandi dulu sebelum menautkan akun Google. |
+| rights.title | Hak atas data |
+| rights.export | Unduh data saya |
+| rights.exportBody | Berkas JSON berisi data akun dan riwayat pemrosesan data Anda. |
+| rights.erase | Hapus akun dan data |
+| rights.erase.title | Hapus akun dan data pribadi? |
+| rights.erase.body | Nama, email, dan NPM Anda dihapus atau dianonimkan. Tiket yang belum dipakai dibatalkan, berkas sertifikat dihapus, dan tautan verifikasinya menampilkan "tidak tersedia". Catatan keuangan dan audit tetap disimpan tanpa data pribadi. Tindakan ini tidak dapat dibatalkan. |
+| rights.erase.relogin | Demi keamanan, masuk ulang sebelum menghapus akun. |
+| rights.erase.ok | Hapus akun saya |
+| rights.erase.done | Akun Anda sudah dihapus. Konfirmasi dikirim ke email Anda. |
+| consents.title | Persetujuan |
+| consents.withdraw | Tarik persetujuan |
+| consents.withdraw.title | Tarik persetujuan {tujuan}? |
+| consents.withdraw.body | Penarikan berlaku mulai sekarang dan tidak memengaruhi pemrosesan yang sudah dilakukan sebelumnya. |
+
+## 14. Persetujuan PDP (form pendaftaran event)
+
+- `consent.title`: Persetujuan pemrosesan data pribadi
+- `consent.body`: Untuk pendaftaran ini, {PDP_CONTROLLER_NAME} memproses nama lengkap, email{, NPM}{, nomor HP}. Data dipakai untuk mengelola pendaftaran, pembayaran, tiket, kehadiran, dan sertifikat event ini. Data dibagikan seperlunya kepada Tripay (pembayaran), mitra absensi (validasi tiket, tanpa nama dan email), dan layanan email kami.
+- `consent.required` (checkbox wajib, tidak tercentang): Saya menyetujui pemrosesan data pribadi saya untuk keperluan di atas sesuai Pemberitahuan Privasi versi {versi} tanggal {tanggal}.
+- `consent.age` (checkbox wajib): Saya berusia 18 tahun atau lebih, atau sudah menikah.
+- `consent.promo` (checkbox opsional, terpisah): Kirimi saya informasi event lain dari {penyelenggara} lewat email (opsional).
+- `consent.link`: Baca Pemberitahuan Privasi
+- `consent.note`: Anda bisa menarik persetujuan kapan saja dari halaman Profil.
+- `consent.phoneHelp`: Nomor HP hanya diminta karena metode pembayaran ini mewajibkannya.
+- `consent.error.required`: Centang persetujuan pemrosesan data untuk melanjutkan.
+- `consent.error.age`: Konfirmasi usia diperlukan untuk mendaftar.
+
+## 15. Banner sandbox, Data contoh, watermark
+
+| Kunci | Teks |
+|---|---|
+| banner.sandbox | Prototipe tugas kuliah, pembayaran mode sandbox. |
+| banner.sandboxCheckout | Mode sandbox: tidak ada uang sungguhan yang ditarik. Pembayaran hanya disimulasikan. |
+| demo.chip | Data contoh |
+| demo.tooltip | Data ini dibuat untuk demonstrasi, bukan data peserta sungguhan. |
+| cert.watermark | SPESIMEN, PROTOTIPE TUGAS KULIAH AIS |
+| cert.previewWatermark | PRATINJAU |
+| cert.defaultTitle | Sertifikat Peserta |
+
+## 16. Panel panitia
+
+| Kunci | Teks |
+|---|---|
+| panel.attention | Perlu tindakan |
+| panel.attention.review | {n} pembayaran perlu ditinjau |
+| panel.attention.names | {n} nama sertifikat perlu dicek |
+| panel.attention.unsynced | {n} tiket belum tersinkron ke absensi |
+| panel.attention.nameFix | {n} permintaan perbaikan nama, tenggat {tanggal_jam} |
+| panel.attention.refunds | {n} pengembalian dana menunggu |
+| kpi.registrants | Pendaftar |
+| kpi.paid | Lunas |
+| kpi.attending | Hadir |
+| kpi.attendingNow | Hadir sekarang |
+| kpi.certificates | Sertifikat terbit |
+| kpi.income | Pemasukan tiket |
+| kpi.ofCapacity | dari {n} kursi |
+| live.on | Langsung |
+| live.off | Koneksi langsung terputus. Data diperbarui tiap 15 detik. |
+| funnel.title | Berapa pendaftar yang sampai ke tiap tahap? |
+| funnel.steps | Daftar, Lunas, Tiket terbit, Hadir, Sertifikat |
+| funnel.label | {n} ({persen}) |
+| chart.data | Lihat data |
+| scans.widget | Pemindaian terbaru, sumber: Absensi |
+| p360.open | Lihat 360 |
+| p360.status | Status |
+| p360.timeline | Riwayat |
+| p360.sync | Cek sinkron mitra |
+| p360.requestId | ID permintaan |
+| p360.correlationId | ID korelasi |
+| source.core | Core |
+| source.absensi | Absensi |
+| source.tripay | Tripay |
+| source.system | Sistem |
+| device.add | Tambah perangkat |
+| device.label | Label perangkat |
+| device.labelHelp | Contoh: Gerbang utara |
+| device.validFrom | Berlaku mulai |
+| device.validUntil | Berlaku sampai |
+| device.enroll | Pindai QR ini dengan HP pemindai, atau buka tautan dan masukkan kode {kode}. Kode berlaku 15 menit. |
+| device.revoke | Cabut perangkat |
+| device.revoke.title | Cabut {label}? |
+| device.revoke.body | Perangkat ini langsung tidak bisa memindai tiket. |
+| event.form.title | Judul event |
+| event.form.slug | Alamat halaman |
+| event.form.description | Deskripsi |
+| event.form.start | Mulai |
+| event.form.end | Selesai |
+| event.form.tzHelp | Waktu dalam WIB |
+| event.form.location | Tempat |
+| event.form.capacity | Kuota |
+| event.form.price | Harga |
+| event.form.priceHelp | Isi 0 untuk event gratis. |
+| event.form.requiresNpm | Wajibkan NPM |
+| event.form.allowMinors | Izinkan peserta di bawah 18 tahun |
+| event.form.certTitle | Judul sertifikat |
+| event.form.signatories | Penandatangan (maksimal 2) |
+| event.form.saveDraft | Simpan draf |
+| event.form.publish | Terbitkan event |
+| event.close.btn | Tutup event |
+| event.close.title | Tutup event {event}? |
+| event.close.attended | {n} peserta hadir akan menerima sertifikat |
+| event.close.absent | {n} peserta tidak hadir |
+| event.close.names | {n} nama perlu dicek |
+| event.close.unsynced | {n} tiket belum tersinkron |
+| event.close.note | Sertifikat terbit otomatis setelah event ditutup. Kehadiran yang tercatat setelahnya tetap mendapat sertifikat. |
+| event.close.preview | Pratinjau sertifikat |
+| event.cancel.btn | Batalkan event |
+| event.cancel.blocked | Event yang sudah punya peserta lunas tidak bisa dibatalkan. |
+| refund.mark | Tandai sudah dikembalikan |
+| refund.mark.title | Tandai dana sudah dikembalikan? |
+| refund.method | Metode pengembalian |
+| refund.note | Catatan |
+| refund.noteHelp | Wajib. Contoh: transfer ke rekening peserta, 17 Okt 2026. |
+| audit.verify | Verifikasi rantai audit |
+| audit.ok | Rantai audit utuh. {n} entri diperiksa. |
+| audit.broken | Rantai audit putus di entri #{id}. |
+
+## 17. Admin
+
+| Kunci | Teks |
+|---|---|
+| admin.integration.title | Integrasi |
+| admin.queue | Antrean |
+| admin.queue.ready | Pesan menunggu |
+| admin.dlq | Pesan gagal (DLQ) |
+| admin.dlq.retryAll | Kirim ulang semua |
+| admin.dlq.retry | Kirim ulang |
+| admin.webhooks | Pengiriman webhook absensi |
+| admin.health | Kesehatan layanan |
+| admin.lastCheck | Dicek {relatif} |
+
+## 18. Hasil scan (UI scanner absensi)
+
+Judul hasil ditulis sentence case di DOM dan ditampilkan kapital lewat CSS. Mitra hanya menerima ticket_ref, kode, dan event_ref, jadi hasil tidak memuat nama peserta.
+
+| result | Judul | Detail | Warna |
+|---|---|---|---|
+| VALID | Valid | Tiket diterima. Silakan masuk. | valid |
+| ALREADY_RECORDED | Sudah tercatat | Pemindaian ini sudah diterima perangkat ini barusan. Tidak perlu memindai ulang. | neutral |
+| DUPLIKAT | Sudah dipakai | Sudah dipakai pukul {jam} WIB di {label}. | used |
+| SALAH_EVENT | Ditolak | Tiket ini untuk event lain. | rejected |
+| DICABUT | Ditolak | Tiket ini sudah dicabut. Arahkan ke meja panitia. | rejected |
+| BELUM_DIBUKA | Belum berlaku | Tiket baru berlaku mulai {jam} WIB. | rejected |
+| KEDALUWARSA | Kedaluwarsa | Masa berlaku tiket berakhir pukul {jam} WIB. | rejected |
+| TIDAK_DIKENAL | Tidak dikenal | Kode tidak terdaftar. Arahkan ke meja panitia. | rejected |
+| INVALID_FORMAT | Format salah | Ini bukan kode tiket. Pindai ulang atau ketik kode tiket. | rejected |
+| (antrean offline) | Menunggu sinyal | Belum terverifikasi. Pemindaian disimpan dan dikirim otomatis saat sinyal kembali. | pending |
+
+| Kunci | Teks |
+|---|---|
+| scan.next | Pindai berikutnya |
+| scan.manual | Ketik kode manual |
+| scan.manualLabel | Kode tiket (8 karakter) |
+| scan.manualSubmit | Periksa kode |
+| scan.backToCamera | Kembali ke kamera |
+| scan.repeatToast | Kode ini baru saja dipindai. |
+| scan.queue | {n} pemindaian menunggu sinyal |
+| scan.rateLimited | Terlalu banyak kode salah. Tunggu 1 menit sebelum mengetik lagi. |
+| scan.cameraDenied | Izin kamera ditolak. Izinkan kamera di pengaturan peramban, atau ketik kode tiket di bawah. |
+| scan.cameraError | Kamera tidak bisa dibuka. Muat ulang halaman, atau ketik kode tiket di bawah. |
+| scan.device | Perangkat: {label} |
+| enroll.title | Pasang perangkat pemindai |
+| enroll.body | Masukkan kode 8 karakter dari panel panitia. |
+| enroll.code | Kode pemasangan |
+| enroll.submit | Pasang perangkat |
+| enroll.success | Perangkat terpasang untuk {event}. |
+| enroll.expired | Kode pemasangan kedaluwarsa. Minta kode baru di panel panitia. |
+| enroll.revoked | Perangkat ini sudah dicabut. Minta panitia memasang ulang. |
+
+## 19. Pesan galat dan validasi
+
+| Kunci | Teks |
+|---|---|
+| err.offline | Koneksi terputus. Periksa internet Anda, lalu coba lagi. |
+| err.timeout | Server terlalu lama merespons. Coba lagi sebentar lagi. |
+| err.401 | Sesi Anda berakhir. Silakan masuk lagi. |
+| err.403 | Anda tidak punya akses ke halaman ini. |
+| err.404.title | Halaman tidak ditemukan |
+| err.404.body | Periksa alamatnya, atau kembali ke beranda. |
+| err.409 | Data ini baru saja berubah. Muat ulang untuk melihat versi terbaru. |
+| err.409.certName | Event sudah ditutup, jadi nama sertifikat tidak bisa diubah lagi. Ajukan perbaikan nama bila ada kesalahan. |
+| err.422 | Periksa kembali isian yang ditandai. |
+| err.429 | Terlalu banyak percobaan. Coba lagi dalam {n} menit. |
+| err.500 | Terjadi kesalahan di sistem kami. Coba lagi beberapa saat lagi. |
+| err.ref | Kode referensi: {request_id} |
+| err.503 | Layanan sedang sibuk. Coba lagi beberapa saat lagi. |
+| err.payment.down | Layanan pembayaran sedang tidak bisa dihubungi. Pendaftaran Anda tetap tersimpan. Coba lagi beberapa saat lagi. |
+| err.payment.createFailed | Kode pembayaran gagal dibuat. Pilih metode lain atau coba lagi. |
+| err.login | Email atau kata sandi salah. |
+| err.login.locked | Terlalu banyak percobaan masuk. Coba lagi dalam 15 menit. |
+| err.login.unverified | Email Anda belum diverifikasi. Kami sudah mengirim kode baru. |
+| err.otp.wrong | Kode salah. Sisa {n} percobaan. |
+| err.otp.expired | Kode sudah kedaluwarsa. Minta kode baru. |
+| err.otp.tooMany | Terlalu banyak percobaan. Minta kode baru. |
+| err.otp.resendLimit | Batas kirim ulang tercapai. Coba lagi dalam {n} menit. |
+| err.google.unverified | Email akun Google Anda belum terverifikasi. Gunakan akun Google lain atau buat akun dengan email. |
+| err.google.needPassword | Email ini sudah terdaftar dengan kata sandi. Masuk dengan kata sandi dulu, lalu tautkan Google dari halaman Profil. |
+| err.google.failed | Proses masuk dengan Google gagal atau kedaluwarsa. Silakan coba lagi. |
+| err.google.cancelled | Masuk dengan Google dibatalkan. |
+| val.required | {label} wajib diisi. |
+| val.email | Masukkan alamat email yang valid, misalnya nama@email.com. |
+| val.passwordMin | Kata sandi minimal {min} karakter. |
+| val.passwordMatch | Kata sandi tidak sama. |
+| val.otp | Masukkan 6 digit angka. |
+| val.npm | NPM hanya boleh berisi angka. |
+| val.certName | Nama harus 3 sampai 80 karakter. |
+| val.endAfterStart | Waktu selesai harus setelah waktu mulai. |
+| val.capacity | Kuota minimal 1. |
+| val.priceMin | Harga event berbayar minimal {min}. |
+| val.summary | Ada {n} isian yang perlu diperbaiki. |
+
+Toast umum: `toast.saved` Perubahan disimpan. `toast.copied` Tersalin. `toast.codeSent` Kode baru sudah dikirim ke {email}. `toast.regCancelled` Pendaftaran dibatalkan. `toast.deviceRevoked` Perangkat dicabut. `toast.eventPublished` Event diterbitkan. `toast.eventClosed` Event ditutup. Sertifikat sedang diterbitkan. `toast.saveFailed` Gagal menyimpan. Coba lagi.
+
+Empty state tabel panel: `empty.participants` Belum ada peserta. Bagikan tautan event agar peserta bisa mendaftar. `empty.filtered` Tidak ada data yang cocok dengan filter. Hapus filter. `empty.devices` Belum ada perangkat pemindai. Tambah perangkat sebelum gerbang dibuka.
+
+## 20. Email (subjek + isi singkat)
+
+Semua email teks biasa + HTML sederhana, tanpa em-dash. Salam: "Halo {nama}," (tanpa nama bila data sudah dihapus). Kaki semua email (`mail.footer`):
+
+> Email ini dikirim otomatis oleh {APP_NAME}, prototipe tugas kuliah dengan pembayaran mode sandbox. Jangan membalas email ini. Pertanyaan tentang data pribadi: {PDP_CONTACT_EMAIL}.
+
+### 20.1 OTP verifikasi email (`mail.verify`)
+Subjek: Kode verifikasi email {APP_NAME}
+
+> Halo {nama},
+> Masukkan kode berikut untuk memverifikasi email Anda:
+> **{kode}**
+> Kode berlaku 10 menit, sampai {jam} WIB. Jangan berikan kode ini kepada siapa pun, termasuk panitia.
+> Bila Anda tidak membuat akun di {APP_NAME}, abaikan email ini. Akun yang tidak diverifikasi dihapus otomatis setelah 7 hari.
+
+### 20.2 OTP atur ulang kata sandi (`mail.reset`)
+Subjek: Kode atur ulang kata sandi {APP_NAME}
+
+> Halo {nama},
+> Kami menerima permintaan untuk mengatur ulang kata sandi akun {email}. Masukkan kode berikut di halaman atur ulang kata sandi:
+> **{kode}**
+> Kode berlaku 10 menit, sampai {jam} WIB. Setelah kata sandi diganti, semua sesi Anda di perangkat lain diakhiri.
+> Bila Anda tidak meminta ini, abaikan email ini. Kata sandi Anda tidak berubah.
+
+### 20.3 Akun sudah ada (`mail.accountExists`)
+Subjek: Anda sudah punya akun {APP_NAME}
+
+> Halo,
+> Ada yang mencoba membuat akun baru dengan email {email}. Email ini sudah terdaftar, jadi tidak ada akun baru yang dibuat dan akun Anda tidak berubah.
+> Masuk di {url_masuk}. Lupa kata sandi? Atur ulang di {url_lupa}. Bila biasanya Anda masuk dengan Google, pilih "Lanjutkan dengan Google".
+> Bila bukan Anda yang mencoba, abaikan email ini.
+
+### 20.4 Akun Google tertaut (`mail.googleLinked`)
+Subjek: Akun Google ditautkan ke {APP_NAME}
+
+> Halo {nama},
+> Akun Google {email_google} sekarang tertaut ke akun {APP_NAME} Anda sejak {tanggal_jam} WIB. Mulai sekarang Anda bisa masuk dengan Google.
+> Bila bukan Anda yang menautkan, segera atur ulang kata sandi di {url_lupa} dan hubungi {PDP_CONTACT_EMAIL}.
+
+### 20.5 Tiket siap (`mail.ticketReady`)
+Subjek: Tiket Anda untuk {event} sudah siap
+
+> Halo {nama},
+> Pendaftaran Anda sudah terkonfirmasi dan tiket sudah terbit.
+> Event: {event}
+> Waktu: {tanggal}, {jam_mulai} WIB
+> Tempat: {lokasi}
+> Kode tiket: {kode_tiket}
+> Buka tiket dan kode QR Anda di {url_tiket}, lalu tunjukkan di gerbang. Bila QR sulit terbaca, panitia bisa mengetik kode tiket di atas.
+
+### 20.6 Pembayaran kedaluwarsa (`mail.paymentExpired`)
+Subjek: Batas waktu pembayaran {event} sudah lewat
+
+> Halo {nama},
+> Pembayaran untuk {event} tidak kami terima sampai {tanggal_jam} WIB, jadi pendaftaran Anda kedaluwarsa dan kursi dilepas. Kode pembayaran lama tidak berlaku lagi.
+> Masih ingin ikut? Daftar lagi selama kuota masih ada: {url_event}.
+> Bila Anda sudah membayar, jangan bayar ulang. Pembayaran yang masuk terlambat tetap tercatat: tiket diterbitkan bila kursi masih ada, atau dana dikembalikan bila kuota sudah penuh.
+
+### 20.7 Sertifikat terbit (`mail.certificateIssued`)
+Subjek: Sertifikat {event} sudah terbit
+
+> Halo {nama},
+> Terima kasih sudah hadir di {event}. Sertifikat Anda sudah terbit.
+> Nomor sertifikat: {nomor_seri}
+> Unduh sertifikat di {url_sertifikat}. Siapa pun bisa memeriksa keasliannya di {url_verifikasi}.
+
+Varian terbit ulang (`mail.certificateReissued`), subjek: Sertifikat {event} diterbitkan ulang. Isi: "Sertifikat Anda diterbitkan ulang karena {alasan}. Nomor sertifikat dan kode verifikasi tetap sama. Unduh versi terbaru di {url_sertifikat}."
+
+### 20.8 Data dihapus (`mail.erased`)
+Subjek: Akun dan data pribadi Anda di {APP_NAME} sudah dihapus
+
+> Halo,
+> Sesuai permintaan Anda pada {tanggal_jam} WIB, akun {APP_NAME} untuk alamat ini sudah dihapus:
+> 1. Nama, email, dan NPM dihapus atau dianonimkan.
+> 2. Tiket yang belum dipakai dibatalkan, termasuk di sistem absensi mitra.
+> 3. Berkas sertifikat dihapus dan tautan verifikasinya kini menampilkan "tidak tersedia".
+> Catatan keuangan dan jejak audit tetap disimpan tanpa data pribadi. Ini email terakhir dari kami ke alamat ini.
+> Bila Anda tidak meminta penghapusan ini, hubungi {PDP_CONTACT_EMAIL}.
+
+## 21. Daftar periksa salinan
+
+- [ ] Tidak ada em-dash (U+2014), titik tengah (U+00B7), atau emoji di string UI, email, dan PDF.
+- [ ] Sapaan "Anda" konsisten; istilah sesuai §3.
+- [ ] Rupiah, tanggal, dan jam lewat idfmt (Rp25.000, 09.12 WIB).
+- [ ] Setiap journey.code punya judul + bantuan; status selalu ikon + label.
+- [ ] Pesan galat menyebut penyebab + tindakan.

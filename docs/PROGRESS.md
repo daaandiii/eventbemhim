@@ -16,11 +16,13 @@
 
 ## Sedang berjalan
 
-- 04:2x — M0a gerbang pra-tidur (inline). Berikutnya: workflow M0 fondasi.
+- 04:24 — Workflow **M0 fondasi** berjalan: task `wr06j2hz3`, run `wf_ca81ce41-331` (8 agen paralel: backend, absensi, web, infra, openapi, docs, desain, laporan → integrasi compose). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/m0-fondasi-eventbemhim-wf_ca81ce41-331.js`. Berikutnya: verifikasi, commit/push, lalu luncurkan track A (M2), B (M5), C (M1-b/M7), D (M10a).
+- Cron: watchdog `0a0502b5` (7,27,47 * * * *); gate G1 `7a80148f` 04:56, G2 `ba428edd` 06:31, G3 `4e6f27e8` 07:31, G4 `8ca127ab` 08:29, G5 `0690854c` 08:49.
+- Dead-man switch: `com.eventbemhim.resume` aktif (tiap 30 mnt, kedaluwarsa 12:00).
 
 ## Milestone
 
-- [x] M0a Gerbang pra-tidur (lihat DECISIONS.md tabel smoke test)
+- [x] M0a Gerbang pra-tidur — LULUS 04:24 (lihat DECISIONS.md)
 - [ ] M0 Fondasi
 - [ ] M1 Desain
 - [ ] M2 Core

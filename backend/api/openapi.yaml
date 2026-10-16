@@ -1,0 +1,6089 @@
+# Kontrak OpenAPI 3.1 v0 Eventbemhim (core). Dibekukan di M0; berkas ini sumber kebenaran, perubahan hanya lewat orkestrator.
+# Validasi: npx -y @redocly/cli@2.0.8 lint <berkas>
+openapi: "3.1.0"
+info:
+  title: "Eventbemhim Core API"
+  version: "0.1.0"
+  summary: "Kontrak REST core Event BEM/HIM (v0, dibekukan di M0)."
+  description: "Semua path ditulis lengkap (prefix /api/... tidak di-strip gateway). Uang selalu integer rupiah; waktu RFC 3339 (UTC). Galat memakai application/problem+json dengan field type, title, status, detail, code, request_id. Setiap operasi punya `security` dan ekstensi `x-authz` (public | participant | org-member | admin | hmac-tripay | hmac-absensi | core-api-key | device-key); `x-report: true` menandai operasi kunci untuk laporan."
+  contact:
+    name: "Kelompok 3 Eventbemhim"
+    url: "https://bemhim.dandi.biz.id"
+  license:
+    name: MIT
+    identifier: MIT
+servers:
+  - url: "https://bemhim.dandi.biz.id"
+    description: "Publik melalui gateway"
+  - url: "http://127.0.0.1:3017"
+    description: "Lokal (gateway compose)"
+tags:
+  - name: Auth
+    description: "Registrasi, login, OTP, refresh token, Google OIDC."
+  - name: Me
+    description: "Data milik pengguna yang masuk, termasuk hak subjek UU PDP."
+  - name: Publik
+    description: "Endpoint publik tanpa login."
+  - name: Peserta
+    description: "Aksi peserta: daftar, bayar, batal, tiket, sertifikat."
+  - name: Panitia
+    description: "Panel panitia per org (/orgs/{orgId})."
+  - name: Admin
+    description: "Administrasi sistem, antrean, audit, panel Integrasi."
+  - name: Webhook
+    description: "Masukan dari Tripay dan sistem absensi."
+  - name: Stream
+    description: "Server-Sent Events sebagai akselerator polling."
+paths:
+  "/api/v1/auth/register":
+    post:
+      operationId: registerUser
+      tags:
+        - Auth
+      summary: "Daftar akun (selalu 202)"
+      description: "Selalu 202 dengan pesan generik. Email yang sudah terdaftar menerima email \"akun sudah ada\" dan akunnya tidak diubah.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "202":
+          description: "Diterima; OTP verifikasi dikirim bila akun baru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Accepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/login":
+    post:
+      operationId: loginUser
+      tags:
+        - Auth
+      summary: "Masuk dengan email dan sandi"
+      description: "Pesan gagal generik + hash argon2 dummy. Throttle 10 gagal/15 menit per akun. Akun belum terverifikasi tidak bisa masuk.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      x-report: true
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: "Berhasil; refresh token di cookie."
+          headers:
+            Set-Cookie:
+              description: "`__Host-ebh_rt=<token>; HttpOnly; Secure; SameSite=Lax; Path=/`"
+              schema:
+                type: string
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/refresh":
+    post:
+      operationId: refreshToken
+      tags:
+        - Auth
+      summary: "Rotasi refresh token"
+      description: "Memakai cookie `__Host-ebh_rt`. Rotasi + deteksi reuse (jendela 20 dtk); reuse mencabut seluruh family.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: "__Host-ebh_rt"
+          in: cookie
+          description: "Refresh token (HttpOnly, Secure, SameSite=Lax, Path=/)."
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Access token baru."
+          headers:
+            Set-Cookie:
+              description: "`__Host-ebh_rt=<token>; HttpOnly; Secure; SameSite=Lax; Path=/`"
+              schema:
+                type: string
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TokenResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/logout":
+    post:
+      operationId: logoutUser
+      tags:
+        - Auth
+      summary: "Keluar (cabut family refresh token ini)"
+      description: "**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: "__Host-ebh_rt"
+          in: cookie
+          description: "Refresh token (HttpOnly, Secure, SameSite=Lax, Path=/)."
+          required: false
+          schema:
+            type: string
+      responses:
+        "204":
+          description: "Keluar; cookie dihapus."
+          headers:
+            Set-Cookie:
+              description: "`__Host-ebh_rt=<token>; HttpOnly; Secure; SameSite=Lax; Path=/`"
+              schema:
+                type: string
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/logout-all":
+    post:
+      operationId: logoutAllSessions
+      tags:
+        - Auth
+      summary: "Keluar dari semua perangkat"
+      description: "Mencabut semua family refresh token dan menaikkan token_version.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      responses:
+        "204":
+          description: "Semua sesi dicabut."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/verify-email":
+    post:
+      operationId: verifyEmail
+      tags:
+        - Auth
+      summary: "Verifikasi email dengan OTP 6 digit"
+      description: "TTL 10 menit, maksimal 5 percobaan. Tidak membuat sesi.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/VerifyEmailRequest"
+      responses:
+        "200":
+          description: "Email terverifikasi."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/resend-verification":
+    post:
+      operationId: resendVerification
+      tags:
+        - Auth
+      summary: "Kirim ulang OTP verifikasi"
+      description: "Selalu 202. Dibatasi 3/jam/alamat.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EmailOnly"
+      responses:
+        "202":
+          description: Diterima.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Accepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/forgot-password":
+    post:
+      operationId: forgotPassword
+      tags:
+        - Auth
+      summary: "Minta OTP reset sandi"
+      description: "Selalu 202 dengan pesan generik.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EmailOnly"
+      responses:
+        "202":
+          description: Diterima.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Accepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/reset-password":
+    post:
+      operationId: resetPassword
+      tags:
+        - Auth
+      summary: "Reset sandi dengan OTP"
+      description: "Mencabut semua sesi dan menaikkan token_version. Tidak membuat sesi.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ResetPasswordRequest"
+      responses:
+        "200":
+          description: "Sandi diganti."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Message"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/google/login":
+    get:
+      operationId: googleLogin
+      tags:
+        - Auth
+      summary: "Mulai login Google (OIDC)"
+      description: "Menyetel cookie `__Host-ebh_oauth` (state + nonce + PKCE S256, AES-GCM, Max-Age 600) lalu redirect ke Google dengan prompt=select_account.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: return_to
+          in: query
+          description: "Harus diawali /app, /panel, atau /events."
+          required: false
+          schema:
+            type: string
+            maxLength: 512
+            pattern: "^/(app|panel|events)"
+      responses:
+        "302":
+          description: "Redirect ke Google."
+          headers:
+            Location:
+              schema:
+                type: string
+                format: uri
+            Set-Cookie:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/google/callback":
+    get:
+      operationId: googleCallback
+      tags:
+        - Auth
+      summary: "Callback OIDC Google"
+      description: "Validasi state, nonce (manual), PKCE; menerapkan kebijakan penautan akun. Sukses: refresh cookie disetel lalu redirect ke return_to (SPA memanggil /auth/refresh).\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: code
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: state
+          in: query
+          required: true
+          schema:
+            type: string
+        - name: error
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: "Redirect ke SPA (sukses atau halaman galat)."
+          headers:
+            Location:
+              schema:
+                type: string
+            Set-Cookie:
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/auth/google/unlink":
+    post:
+      operationId: googleUnlink
+      tags:
+        - Auth
+      summary: "Putuskan tautan Google (SHOULD)"
+      description: "Hanya bila akun punya sandi. Diaudit dan dikirimi email notifikasi.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      responses:
+        "204":
+          description: "Tautan diputus."
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me":
+    get:
+      operationId: getMe
+      tags:
+        - Me
+      summary: "Profil saya"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      responses:
+        "200":
+          description: Profil.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateMe
+      tags:
+        - Me
+      summary: "Ubah profil saya"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/MeUpdate"
+      responses:
+        "200":
+          description: "Profil terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Me"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/registrations":
+    get:
+      operationId: listMyRegistrations
+      tags:
+        - Me
+      summary: "Pendaftaran saya (dengan journey)"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending_payment
+              - confirmed
+              - expired
+              - cancelled
+              - refunded
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar pendaftaran."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RegistrationList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/registrations/{registrationId}":
+    get:
+      operationId: getMyRegistration
+      tags:
+        - Me
+      summary: "Detail pendaftaran saya"
+      description: "Journey + next_action dihitung DeriveJourney. Polling adalah jalur utama (hanya membaca DB lokal).\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      x-report: true
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Pendaftaran.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateMyRegistration
+      tags:
+        - Me
+      summary: "Ubah nama di sertifikat"
+      description: "Hanya sebelum sertifikat terbit; setelahnya 409 (panitia memakai terbit ulang).\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegistrationUpdate"
+      responses:
+        "200":
+          description: "Pendaftaran terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/tickets":
+    get:
+      operationId: listMyTickets
+      tags:
+        - Me
+      summary: "Tiket saya (tanpa kode)"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar tiket."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TicketList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/certificates":
+    get:
+      operationId: listMyCertificates
+      tags:
+        - Me
+      summary: "Sertifikat saya"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar sertifikat."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CertificateList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/activity":
+    get:
+      operationId: listMyActivity
+      tags:
+        - Me
+      summary: "Riwayat aktivitas saya"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Aktivitas.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ActivityItemList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/export":
+    get:
+      operationId: exportMyData
+      tags:
+        - Me
+      summary: "Ekspor data pribadi (UU PDP)"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      responses:
+        "200":
+          description: "Berkas JSON (Content-Disposition attachment, no-store)."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PersonalDataExport"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/erase":
+    post:
+      operationId: eraseMe
+      tags:
+        - Me
+      summary: "Hapus akun dan data pribadi (UU PDP)"
+      description: "Data transaksi yang wajib disimpan dianonimkan; pass mitra di-tombstone (erased); semua sesi dicabut.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EraseRequest"
+      responses:
+        "202":
+          description: "Penghapusan dijadwalkan/selesai."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EraseAccepted"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/me/consents/{purpose}/withdraw":
+    post:
+      operationId: withdrawConsent
+      tags:
+        - Me
+      summary: "Tarik persetujuan"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: purpose
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - privacy_notice
+              - promotion
+      responses:
+        "200":
+          description: "Status persetujuan terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Consent"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/healthz":
+    get:
+      operationId: getPublicHealth
+      tags:
+        - Publik
+      summary: "Health publik API melalui gateway"
+      description: "**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      responses:
+        "200":
+          description: Sehat.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Health"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/events":
+    get:
+      operationId: listEvents
+      tags:
+        - Publik
+      summary: "Daftar event terbit"
+      description: "**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: org
+          in: query
+          description: "Slug org."
+          required: false
+          schema:
+            type: string
+        - name: when
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - upcoming
+              - past
+              - all
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar event."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EventSummaryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/events/{slug}":
+    get:
+      operationId: getEventBySlug
+      tags:
+        - Publik
+      summary: "Detail event"
+      description: "Bearer opsional: bila ada, field viewer berisi journey pengguna untuk CTA.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security:
+        - {}
+        - bearerAuth: []
+      x-authz: public
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Event.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Event"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/verify/{code}":
+    get:
+      operationId: verifyCertificate
+      tags:
+        - Publik
+      summary: "Verifikasi sertifikat"
+      description: "Hanya nama, event, tanggal, status. Header X-Robots-Tag: noindex. Rate limit 30/menit/IP.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      x-report: true
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema:
+            type: string
+            pattern: "^[A-Z2-7]{26}$"
+      responses:
+        "200":
+          description: "Hasil verifikasi."
+          headers:
+            X-Robots-Tag:
+              schema:
+                type: string
+              description: noindex
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CertificateVerification"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/payments/channels":
+    get:
+      operationId: listPaymentChannels
+      tags:
+        - Publik
+      summary: "Kanal pembayaran aktif"
+      description: "Dari merchant/payment-channel (cache 5 menit), difilter active, rentang min/max, dan PAYMENT_CHANNELS_ALLOWLIST.\n\n**Otorisasi:** Publik, tanpa autentikasi."
+      security: []
+      x-authz: public
+      parameters:
+        - name: amount
+          in: query
+          description: "Nominal rupiah untuk estimasi biaya."
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 0
+      responses:
+        "200":
+          description: Kanal.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/PaymentChannelList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/events/{eventId}/registrations":
+    post:
+      operationId: createRegistration
+      tags:
+        - Peserta
+      summary: "Daftar ke event (idempoten)"
+      description: "Kursi diambil lewat seats.Acquire. POST ulang mengembalikan registrasi aktif (200). Event gratis langsung confirmed.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      x-report: true
+      parameters:
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RegistrationCreate"
+      responses:
+        "201":
+          description: "Pendaftaran baru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "200":
+          description: "Pendaftaran aktif yang sudah ada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/registrations/{registrationId}/payments":
+    post:
+      operationId: createPayment
+      tags:
+        - Peserta
+      summary: "Buat transaksi pembayaran Tripay"
+      description: "Wajib Idempotency-Key; double-click mengembalikan attempt aktif. Lock tidak dipegang selama HTTP ke Tripay (timeout 15 dtk).\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      x-report: true
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: Idempotency-Key
+          in: header
+          description: "Kunci idempotensi dari klien (UUID)."
+          required: true
+          schema:
+            type: string
+            minLength: 8
+            maxLength: 128
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/PaymentCreate"
+      responses:
+        "201":
+          description: "Attempt baru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "200":
+          description: "Attempt aktif yang sudah ada."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/payments/{paymentId}/check":
+    post:
+      operationId: checkPaymentStatus
+      tags:
+        - Peserta
+      summary: "Cek status pembayaran"
+      description: "Memanggil transaction/detail lalu ApplyProviderStatus. Hanya pemilik; throttle 30 dtk.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "Pembayaran terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Payment"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/registrations/{registrationId}/cancel":
+    post:
+      operationId: cancelRegistration
+      tags:
+        - Peserta
+      summary: "Batalkan pendaftaran"
+      description: "Hanya pending tanpa attempt aktif, atau event gratis sebelum mulai.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: registrationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "Pendaftaran dibatalkan."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Registration"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/tickets/{ticketId}/qr":
+    get:
+      operationId: getTicketQr
+      tags:
+        - Peserta
+      summary: "Kode QR tiket"
+      description: "Satu-satunya endpoint yang mengeluarkan code/short_code. Cache-Control: no-store. 409 bila tiket void.\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "Kode tiket."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TicketQr"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/certificates/{certificateId}/pdf":
+    get:
+      operationId: downloadCertificatePdf
+      tags:
+        - Peserta
+      summary: "Unduh PDF sertifikat"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      parameters:
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "PDF A4 landscape."
+          content:
+            "application/pdf":
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/dashboard":
+    get:
+      operationId: getOrgDashboard
+      tags:
+        - Panitia
+      summary: "Dasbor org"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ringkasan.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events":
+    get:
+      operationId: listOrgEvents
+      tags:
+        - Panitia
+      summary: "Event milik org"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - draft
+              - published
+              - closed
+              - cancelled
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar event."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/EventList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createOrgEvent
+      tags:
+        - Panitia
+      summary: "Buat event (draft)"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EventCreate"
+      responses:
+        "201":
+          description: "Event dibuat."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}":
+    get:
+      operationId: getOrgEvent
+      tags:
+        - Panitia
+      summary: "Detail event org"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Event.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Event"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: updateOrgEvent
+      tags:
+        - Panitia
+      summary: "Ubah, terbitkan, atau batalkan event"
+      description: "Optimistic concurrency lewat field version. Pembatalan hanya bila 0 confirmed. Perubahan jadwal menaikkan versi tiket.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/EventUpdate"
+      responses:
+        "200":
+          description: "Event terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Event"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/participants":
+    get:
+      operationId: listEventParticipants
+      tags:
+        - Panitia
+      summary: "Peserta event"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending_payment
+              - confirmed
+              - expired
+              - cancelled
+              - refunded
+        - name: journey
+          in: query
+          description: "Filter journey.code."
+          required: false
+          schema:
+            type: string
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Daftar peserta (email dimasking)."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ParticipantRowList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/gates":
+    get:
+      operationId: listEventGates
+      tags:
+        - Panitia
+      summary: "Daftar gerbang (perangkat)"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Gerbang.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GateList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createEventGate
+      tags:
+        - Panitia
+      summary: "Buat gerbang dan token pemasangan"
+      description: "Core memanggil POST /absensi/api/v1/devices; tiket event di-PUT ulang otomatis. Diaudit.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GateCreate"
+      responses:
+        "201":
+          description: "Gerbang + token sekali pakai (TTL 15 menit)."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GateEnrollment"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/gates/{gateId}":
+    delete:
+      operationId: revokeEventGate
+      tags:
+        - Panitia
+      summary: "Cabut gerbang seketika"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: gateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Dicabut.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/gates/resync":
+    post:
+      operationId: resyncEventGates
+      tags:
+        - Panitia
+      summary: "Sinkronkan ulang tiket ke gerbang"
+      description: "Menjadwalkan ulang PUT pass untuk tiket yang belum tersinkron. Diaudit.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "202":
+          description: Dijadwalkan.
+          content:
+            "application/json":
+              schema:
+                type: object
+                required:
+                  - queued
+                properties:
+                  queued:
+                    type: integer
+                    minimum: 0
+                additionalProperties: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/gates/scans":
+    get:
+      operationId: listEventGateScans
+      tags:
+        - Panitia
+      summary: "Pemindaian terbaru di gerbang"
+      description: "Proxy ke GET /absensi/api/v1/scans/recent.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Pemindaian terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ScanLogList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/close":
+    post:
+      operationId: closeEvent
+      tags:
+        - Panitia
+      summary: "Tutup event dan terbitkan sertifikat"
+      description: "Dialog informatif (tidak memblokir). UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      x-report: true
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CloseEventRequest"
+      responses:
+        "202":
+          description: "Event ditutup; sertifikat diproses."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/CloseEventResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/certificate/preview":
+    post:
+      operationId: previewCertificate
+      tags:
+        - Panitia
+      summary: "Pratinjau sertifikat (watermark PRATINJAU)"
+      description: "Tanpa baris DB, tanpa menaikkan counter, Cache-Control: no-store.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CertificatePreviewRequest"
+      responses:
+        "200":
+          description: "PDF pratinjau."
+          content:
+            "application/pdf":
+              schema:
+                type: string
+                contentMediaType: application/pdf
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/attendance-summary":
+    get:
+      operationId: getAttendanceSummary
+      tags:
+        - Panitia
+      summary: "Ringkasan kehadiran"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ringkasan.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AttendanceSummary"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/events/{eventId}/attendances/manual":
+    post:
+      operationId: createManualAttendance
+      tags:
+        - Panitia
+      summary: "Check-in manual (alasan wajib)"
+      description: "source=panel, diaudit. SHOULD: disinkronkan ke mitra lewat POST passes/{ref}/checkin.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: eventId
+          in: path
+          description: "ID event."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ManualAttendanceCreate"
+      responses:
+        "201":
+          description: "Kehadiran tercatat."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Attendance"
+        "200":
+          description: "Sudah tercatat sebelumnya."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Attendance"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/participants/{userId}/360":
+    get:
+      operationId: getParticipant360
+      tags:
+        - Panitia
+      summary: "View 360 peserta"
+      description: "Read model DB core: kartu status + timeline audit (badge source_system, request_id/correlation_id). Email dimasking; pembukaan diaudit.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      x-report: true
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: event_id
+          in: query
+          description: "Batasi ke satu event."
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: "View 360."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Participant360"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/certificates/{certificateId}/reissue":
+    post:
+      operationId: reissueCertificate
+      tags:
+        - Panitia
+      summary: "Terbit ulang sertifikat (SHOULD)"
+      description: "Nomor seri dan verify_code tetap; versi file naik; outbox certificate.reissued; audit tanpa nilai nama.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: certificateId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/CertificateReissue"
+      responses:
+        "200":
+          description: "Sertifikat terbaru."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Certificate"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/ledger":
+    get:
+      operationId: listLedger
+      tags:
+        - Panitia
+      summary: "Buku besar org"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: event_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Entri + total."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/LedgerPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/ledger/export":
+    get:
+      operationId: exportLedger
+      tags:
+        - Panitia
+      summary: "Ekspor buku besar (CSV)"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: event_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: from
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+        - name: to
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: "CSV (UTF-8, Content-Disposition attachment)."
+          content:
+            "text/csv":
+              schema:
+                type: string
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/refunds":
+    get:
+      operationId: listRefunds
+      tags:
+        - Panitia
+      summary: "Daftar pengembalian dana"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - pending
+              - completed
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Refund.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RefundList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/refunds/{refundId}/complete":
+    post:
+      operationId: completeRefund
+      tags:
+        - Panitia
+      summary: "Tandai sudah dikembalikan"
+      description: "Catatan wajib; membuat reversal ledger + audit.\n\n**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: refundId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RefundComplete"
+      responses:
+        "200":
+          description: "Refund selesai."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Refund"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/orgs/{orgId}/audit":
+    get:
+      operationId: listOrgAudit
+      tags:
+        - Panitia
+      summary: "Jejak audit org"
+      description: "**Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit."
+      security:
+        - bearerAuth: []
+      x-authz: org-member
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: subject_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: event_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Entri audit."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AuditEntryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/users":
+    get:
+      operationId: adminListUsers
+      tags:
+        - Admin
+      summary: "Daftar pengguna"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: q
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 100
+        - name: role
+          in: query
+          required: false
+          schema:
+            type: string
+            enum:
+              - participant
+              - admin
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Pengguna.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/UserList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/orgs":
+    get:
+      operationId: adminListOrgs
+      tags:
+        - Admin
+      summary: "Daftar org"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: Org.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/OrgList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: adminCreateOrg
+      tags:
+        - Admin
+      summary: "Buat org"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/OrgCreate"
+      responses:
+        "201":
+          description: "Org dibuat."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Org"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/orgs/{orgId}/members":
+    get:
+      operationId: adminListOrgMembers
+      tags:
+        - Admin
+      summary: "Anggota org"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Anggota.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/OrgMemberList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+    post:
+      operationId: adminAddOrgMember
+      tags:
+        - Admin
+      summary: "Tambah anggota org"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/OrgMemberCreate"
+      responses:
+        "201":
+          description: "Anggota ditambahkan."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/OrgMember"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/orgs/{orgId}/members/{userId}":
+    delete:
+      operationId: adminRemoveOrgMember
+      tags:
+        - Admin
+      summary: "Keluarkan anggota org"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: orgId
+          in: path
+          description: "ID org."
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          description: Dikeluarkan.
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/system/health":
+    get:
+      operationId: adminSystemHealth
+      tags:
+        - Admin
+      summary: "Kesehatan sistem dan invarian"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      responses:
+        "200":
+          description: Kesehatan.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SystemHealth"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/queues":
+    get:
+      operationId: adminListQueues
+      tags:
+        - Admin
+      summary: "Antrean RabbitMQ"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      responses:
+        "200":
+          description: Antrean.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/QueueInfoList"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/queues/{queue}/dlq":
+    get:
+      operationId: adminPeekDlq
+      tags:
+        - Admin
+      summary: "Intip DLQ (dimasking)"
+      description: "ch.Get + masking + Nack(requeue); tidak mengubah isi DLQ.\n\n**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: queue
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - ticketing
+              - absensi-sync
+              - certificates
+              - notifications
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 20
+      responses:
+        "200":
+          description: "Pesan DLQ."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/DlqPeek"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/queues/{queue}/requeue":
+    post:
+      operationId: adminRequeueDlq
+      tags:
+        - Admin
+      summary: "Requeue DLQ"
+      description: "Salinan ke eventbem.requeue rk manual.<q> + Ack + audit.\n\n**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: queue
+          in: path
+          required: true
+          schema:
+            type: string
+            enum:
+              - ticketing
+              - absensi-sync
+              - certificates
+              - notifications
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/RequeueRequest"
+      responses:
+        "202":
+          description: Diproses.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RequeueResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/audit":
+    get:
+      operationId: adminListAudit
+      tags:
+        - Admin
+      summary: "Jejak audit global"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: action
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: org_id
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: subject_id
+          in: query
+          required: false
+          schema:
+            type: string
+        - name: cursor
+          in: query
+          description: "Cursor dari pagination.next_cursor."
+          required: false
+          schema:
+            type: string
+        - name: limit
+          in: query
+          description: "Jumlah item per halaman."
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 200
+            default: 50
+      responses:
+        "200":
+          description: "Entri audit."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AuditEntryList"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/audit/verify":
+    get:
+      operationId: adminVerifyAudit
+      tags:
+        - Admin
+      summary: "Verifikasi rantai MAC audit"
+      description: "**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      parameters:
+        - name: from_seq
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int64
+            minimum: 1
+      responses:
+        "200":
+          description: "Hasil verifikasi."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AuditVerifyResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/admin/integrations/flows":
+    get:
+      operationId: adminIntegrationFlows
+      tags:
+        - Admin
+      summary: "Panel Integrasi: status alur"
+      description: "Tripay, outbox, absensi-sync, webhook absensi, email.\n\n**Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS)."
+      security:
+        - bearerAuth: []
+      x-authz: admin
+      x-report: true
+      responses:
+        "200":
+          description: "Alur integrasi."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/IntegrationFlows"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/payments/callback/tripay":
+    post:
+      operationId: handleTripayCallback
+      tags:
+        - Webhook
+      summary: "Callback status pembayaran Tripay"
+      description: "Body dibatasi 64 KiB dan dibaca utuh; signature hex lowercase dibandingkan hmac.Equal atas byte mentah. 200 success:true juga untuk duplikat, transisi usang, dan merchant_ref tak dikenal (orphan). 401 success:false untuk signature salah.\n\n**Otorisasi:** Callback Tripay, diverifikasi HMAC-SHA256 `X-Callback-Signature` atas body mentah."
+      security:
+        - hmacTripay: []
+      x-authz: hmac-tripay
+      x-report: true
+      parameters:
+        - name: X-Callback-Event
+          in: header
+          required: true
+          schema:
+            type: string
+            enum:
+              - payment_status
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/TripayCallback"
+      responses:
+        "200":
+          description: Diproses.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TripayAck"
+        "401":
+          description: "Signature salah."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/TripayAck"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/webhooks/absensi":
+    post:
+      operationId: receiveAbsensiWebhook
+      tags:
+        - Webhook
+      summary: "Webhook pemindaian dari sistem absensi"
+      description: "Standard Webhooks. Dedupe inbound_webhooks(source, webhook_id). scan.accepted yang lolos invarian → attendance + outbox attendance.recorded; melanggar → attendance_rejections, tetap 2xx. Internal: gateway mengembalikan 404 untuk path ini.\n\n**Otorisasi:** Webhook sistem absensi (Standard Webhooks), HMAC-SHA256 atas `id.timestamp.body`, toleransi 5 menit."
+      security:
+        - hmacAbsensi: []
+      x-authz: hmac-absensi
+      x-report: true
+      parameters:
+        - name: webhook-id
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: webhook-timestamp
+          in: header
+          description: "Unix detik."
+          required: true
+          schema:
+            type: string
+            pattern: "^[0-9]+$"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/WebhookEvent"
+      responses:
+        "200":
+          description: "Diproses atau duplikat."
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/WebhookAck"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/stream/ticket":
+    post:
+      operationId: createStreamTicket
+      tags:
+        - Stream
+      summary: "Tiket SSE sekali pakai (60 dtk)"
+      description: "**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - bearerAuth: []
+      x-authz: participant
+      responses:
+        "201":
+          description: Tiket.
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/StreamTicket"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/api/v1/stream":
+    get:
+      operationId: openEventStream
+      tags:
+        - Stream
+      summary: "Stream SSE sinyal invalidasi"
+      description: "Payload hanya {type, id, v}; heartbeat ': ping' tiap 20 dtk; Cache-Control no-cache, no-transform; X-Accel-Buffering: no. Maksimal 3 stream per pengguna. Autentikasi lewat query ticket (lihat skema sseTicket).\n\n**Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404."
+      security:
+        - sseTicket: []
+      x-authz: participant
+      responses:
+        "200":
+          description: text/event-stream.
+          content:
+            "text/event-stream":
+              schema:
+                type: string
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        default:
+          $ref: "#/components/responses/InternalError"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: "Access token HS256 (kid), klaim sub + tv, TTL 15 menit."
+    coreApiKey:
+      type: apiKey
+      in: header
+      name: X-Api-Key
+      description: "API key klien core (dipakai core → absensi). Didefinisikan agar skema seragam lintas kontrak."
+    deviceKey:
+      type: apiKey
+      in: header
+      name: X-Device-Key
+      description: "Token perangkat gerbang (sistem absensi)."
+    hmacTripay:
+      type: apiKey
+      in: header
+      name: X-Callback-Signature
+      description: "hex(HMAC-SHA256(TRIPAY_PRIVATE_KEY, body mentah)). Header X-Callback-Event wajib payment_status."
+    hmacAbsensi:
+      type: apiKey
+      in: header
+      name: webhook-signature
+      description: "Standard Webhooks: header webhook-id, webhook-timestamp, webhook-signature = `v1,<base64 HMAC-SHA256(ABSENSI_WEBHOOK_SECRET, id.timestamp.body)>`; beberapa tanda tangan dipisah spasi saat rotasi. Toleransi ±5 menit."
+    sseTicket:
+      type: apiKey
+      in: query
+      name: ticket
+      description: "Tiket SSE sekali pakai dari POST /api/v1/stream/ticket (TTL 60 dtk). Otorisasi setara participant."
+  schemas:
+    Problem:
+      type: object
+      description: "RFC 9457 problem details (application/problem+json)."
+      required:
+        - type
+        - title
+        - status
+        - code
+        - request_id
+      properties:
+        type:
+          type: string
+          description: "URI jenis masalah."
+          format: uri-reference
+        title:
+          type: string
+          description: "Ringkasan singkat (Bahasa Indonesia)."
+        status:
+          type: integer
+          description: "Kode status HTTP."
+          minimum: 100
+          maximum: 599
+        detail:
+          type: string
+          description: "Penjelasan untuk pengguna, sapaan Anda."
+        code:
+          type: string
+          description: "Kode mesin stabil, mis. SEAT_FULL, VERSION_CONFLICT, RATE_LIMITED."
+        request_id:
+          type: string
+          description: "Sama dengan header X-Request-Id."
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          items:
+            type: object
+            required:
+              - field
+              - message
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+            additionalProperties: false
+          description: "Galat per field (validasi)."
+      additionalProperties: true
+    Pagination:
+      type: object
+      description: "Paginasi berbasis cursor."
+      required:
+        - next_cursor
+        - limit
+      properties:
+        next_cursor:
+          type:
+            - string
+            - "null"
+          description: "Cursor opaque halaman berikutnya; null bila habis."
+        limit:
+          type: integer
+          minimum: 1
+          maximum: 200
+        total:
+          type:
+            - integer
+            - "null"
+          description: "Total baris bila murah dihitung; boleh null."
+      additionalProperties: false
+    OrgRef:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        short_code:
+          type: string
+      additionalProperties: false
+    Membership:
+      type: object
+      required:
+        - org_id
+        - org_slug
+        - org_name
+      properties:
+        org_id:
+          type: string
+          format: uuid
+        org_slug:
+          type: string
+        org_name:
+          type: string
+        added_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    User:
+      type: object
+      required:
+        - id
+        - email
+        - full_name
+        - role
+        - email_verified
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+          maxLength: 120
+        npm:
+          type:
+            - string
+            - "null"
+          description: "NPM opsional."
+        role:
+          type: string
+          enum:
+            - participant
+            - admin
+        email_verified:
+          type: boolean
+        has_password:
+          type: boolean
+        google_linked:
+          type: boolean
+        is_demo:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+        erased_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      additionalProperties: false
+    Consent:
+      type: object
+      description: "Persetujuan UU PDP (append-only; status terkini)."
+      required:
+        - purpose
+        - status
+        - notice_version
+        - granted_at
+      properties:
+        purpose:
+          type: string
+          enum:
+            - privacy_notice
+            - promotion
+          description: "privacy_notice = pemrosesan pendaftaran (wajib); promotion = email promosi (opsional)."
+        status:
+          type: string
+          enum:
+            - granted
+            - withdrawn
+        notice_version:
+          type: string
+        granted_at:
+          type: string
+          format: date-time
+        withdrawn_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      additionalProperties: false
+    Me:
+      allOf:
+        - $ref: "#/components/schemas/User"
+        - type: object
+          required:
+            - is_admin
+            - memberships
+            - consents
+          properties:
+            is_admin:
+              type: boolean
+              description: "Admin efektif (role + ADMIN_EMAILS)."
+            memberships:
+              type: array
+              items:
+                $ref: "#/components/schemas/Membership"
+            consents:
+              type: array
+              items:
+                $ref: "#/components/schemas/Consent"
+    MeUpdate:
+      type: object
+      description: "Field yang boleh diubah."
+      properties:
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        npm:
+          type:
+            - string
+            - "null"
+          maxLength: 20
+      additionalProperties: false
+    Org:
+      type: object
+      required:
+        - id
+        - slug
+        - name
+        - short_code
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        name:
+          type: string
+        short_code:
+          type: string
+          description: "Kode org untuk nomor sertifikat."
+        logo_url:
+          type:
+            - string
+            - "null"
+          format: uri-reference
+        member_count:
+          type: integer
+          minimum: 0
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    OrgCreate:
+      type: object
+      required:
+        - slug
+        - name
+        - short_code
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9-]{2,40}$"
+        name:
+          type: string
+          maxLength: 120
+        short_code:
+          type: string
+          pattern: "^[A-Z0-9]{2,12}$"
+      additionalProperties: false
+    OrgMember:
+      type: object
+      required:
+        - org_id
+        - user_id
+        - email
+        - full_name
+        - added_at
+      properties:
+        org_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        email:
+          type: string
+          format: email
+        full_name:
+          type: string
+        added_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        added_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    OrgMemberCreate:
+      type: object
+      description: "Pengguna harus sudah terdaftar."
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+      additionalProperties: false
+    Signatory:
+      type: object
+      required:
+        - name
+        - title
+      properties:
+        name:
+          type: string
+          maxLength: 80
+        title:
+          type: string
+          maxLength: 80
+      additionalProperties: false
+    EventSummary:
+      type: object
+      required:
+        - id
+        - org
+        - slug
+        - title
+        - status
+        - starts_at
+        - ends_at
+        - capacity
+        - seats_available
+        - price_idr
+        - is_free
+      properties:
+        id:
+          type: string
+          format: uuid
+        org:
+          $ref: "#/components/schemas/OrgRef"
+        slug:
+          type: string
+        title:
+          type: string
+          maxLength: 160
+        summary:
+          type:
+            - string
+            - "null"
+          maxLength: 280
+        description:
+          type:
+            - string
+            - "null"
+          description: "Markdown terbatas."
+        venue:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - closed
+            - cancelled
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          default: Asia/Jakarta
+        registration_opens_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        registration_closes_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+        seats_taken:
+          type: integer
+          description: "pending_payment + confirmed."
+          minimum: 0
+        seats_available:
+          type: integer
+          minimum: 0
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Harga tiket rupiah; 0 = gratis."
+        is_free:
+          type: boolean
+      additionalProperties: false
+    ViewerState:
+      type: object
+      description: "Hanya terisi bila request membawa access token; untuk CTA halaman event."
+      required:
+        - registration_id
+        - journey
+      properties:
+        registration_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        journey:
+          oneOf:
+            - $ref: "#/components/schemas/Journey"
+            - type: "null"
+      additionalProperties: false
+    Event:
+      type: object
+      required:
+        - id
+        - org
+        - slug
+        - title
+        - status
+        - starts_at
+        - ends_at
+        - timezone
+        - capacity
+        - seats_available
+        - price_idr
+        - is_free
+        - version
+      properties:
+        id:
+          type: string
+          format: uuid
+        org:
+          $ref: "#/components/schemas/OrgRef"
+        slug:
+          type: string
+        title:
+          type: string
+          maxLength: 160
+        summary:
+          type:
+            - string
+            - "null"
+          maxLength: 280
+        description:
+          type:
+            - string
+            - "null"
+          description: "Markdown terbatas."
+        venue:
+          type:
+            - string
+            - "null"
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - closed
+            - cancelled
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          default: Asia/Jakarta
+        registration_opens_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        registration_closes_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+        seats_taken:
+          type: integer
+          description: "pending_payment + confirmed."
+          minimum: 0
+        seats_available:
+          type: integer
+          minimum: 0
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Harga tiket rupiah; 0 = gratis."
+        is_free:
+          type: boolean
+        close_grace_minutes:
+          type: integer
+          minimum: 0
+        cert_title:
+          type: string
+          default: "Sertifikat Peserta"
+        cert_signatories:
+          type: array
+          items:
+            $ref: "#/components/schemas/Signatory"
+        requires_npm:
+          type: boolean
+        allow_minors:
+          type: boolean
+        version:
+          type: integer
+          description: "Versi optimistik."
+          minimum: 1
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        closed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        viewer:
+          oneOf:
+            - $ref: "#/components/schemas/ViewerState"
+            - type: "null"
+      additionalProperties: false
+    EventCreate:
+      type: object
+      required:
+        - slug
+        - title
+        - starts_at
+        - ends_at
+        - capacity
+        - price_idr
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9-]{3,80}$"
+        title:
+          type: string
+          maxLength: 160
+        summary:
+          type:
+            - string
+            - "null"
+          maxLength: 280
+        description:
+          type:
+            - string
+            - "null"
+        venue:
+          type:
+            - string
+            - "null"
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          default: Asia/Jakarta
+        registration_opens_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        registration_closes_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Nominal dalam rupiah (integer, tanpa desimal)."
+        close_grace_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        cert_title:
+          type: string
+          maxLength: 80
+        cert_signatories:
+          type: array
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/Signatory"
+        requires_npm:
+          type: boolean
+        allow_minors:
+          type: boolean
+      additionalProperties: false
+    EventUpdate:
+      type: object
+      required:
+        - version
+      properties:
+        slug:
+          type: string
+          pattern: "^[a-z0-9-]{3,80}$"
+        title:
+          type: string
+          maxLength: 160
+        summary:
+          type:
+            - string
+            - "null"
+          maxLength: 280
+        description:
+          type:
+            - string
+            - "null"
+        venue:
+          type:
+            - string
+            - "null"
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        timezone:
+          type: string
+          default: Asia/Jakarta
+        registration_opens_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        registration_closes_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        capacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        price_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Nominal dalam rupiah (integer, tanpa desimal)."
+        close_grace_minutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        cert_title:
+          type: string
+          maxLength: 80
+        cert_signatories:
+          type: array
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/Signatory"
+        requires_npm:
+          type: boolean
+        allow_minors:
+          type: boolean
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - cancelled
+          description: "Transisi: draft→published, published→cancelled (hanya bila 0 confirmed). Tutup memakai endpoint close."
+        version:
+          type: integer
+          description: "Versi yang dibaca klien; beda → 409 VERSION_CONFLICT."
+          minimum: 1
+      additionalProperties: false
+    NextAction:
+      type: object
+      required:
+        - kind
+        - deadline_at
+      properties:
+        kind:
+          type: string
+          enum:
+            - pay
+            - wait_ticket
+            - show_ticket
+            - wait_certificate
+            - download_certificate
+            - register_again
+            - none
+        deadline_at:
+          type:
+            - string
+            - "null"
+          description: "Tenggat aksi (mis. kedaluwarsa pembayaran)."
+          format: date-time
+      additionalProperties: false
+    Journey:
+      type: object
+      description: "Status perjalanan peserta."
+      required:
+        - code
+        - flags
+        - next_action
+      properties:
+        code:
+          type: string
+          enum:
+            - awaiting_payment
+            - ticket_pending
+            - ticket_issued
+            - checked_in
+            - certificate_issued
+            - absent
+            - expired
+            - cancelled
+            - refunded
+          description: "Hasil fungsi murni DeriveJourney(reg, payment, ticket, attendance, cert, event, now)."
+        flags:
+          type: array
+          items:
+            type: string
+            enum:
+              - delayed
+              - ready_to_scan
+          description: "delayed: ticket_pending >120 dtk; ready_to_scan: tiket sudah tersinkron ke gerbang."
+        reason:
+          type:
+            - string
+            - "null"
+          description: "Alasan untuk cancelled/expired/refunded, mis. user_cancelled, event_cancelled, payment_expired."
+        next_action:
+          $ref: "#/components/schemas/NextAction"
+      additionalProperties: false
+    EventRef:
+      type: object
+      required:
+        - id
+        - slug
+        - title
+        - starts_at
+        - ends_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        slug:
+          type: string
+        title:
+          type: string
+        starts_at:
+          type: string
+          format: date-time
+        ends_at:
+          type: string
+          format: date-time
+        org_name:
+          type: string
+        status:
+          type: string
+          enum:
+            - draft
+            - published
+            - closed
+            - cancelled
+      additionalProperties: false
+    PaymentInstruction:
+      type: object
+      required:
+        - title
+        - steps
+      properties:
+        title:
+          type: string
+        steps:
+          type: array
+          items:
+            type: string
+      additionalProperties: false
+    Payment:
+      type: object
+      required:
+        - id
+        - registration_id
+        - status
+        - method
+        - amount_idr
+        - total_idr
+        - merchant_ref
+        - simulated
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - CREATING
+            - UNPAID
+            - PAID
+            - EXPIRED
+            - FAILED
+            - CREATE_FAILED
+            - REFUND
+        method:
+          type: string
+          description: "Kode kanal Tripay, mis. QRIS, BRIVA."
+        method_name:
+          type: string
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Harga tiket (snapshot)."
+        fee_customer_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Nominal dalam rupiah (integer, tanpa desimal)."
+        total_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Yang dibayar peserta."
+        merchant_ref:
+          type: string
+          description: "EBH- + 32 hex."
+        provider_ref:
+          type:
+            - string
+            - "null"
+          description: "Reference Tripay."
+        checkout_url:
+          type:
+            - string
+            - "null"
+          format: uri
+        pay_code:
+          type:
+            - string
+            - "null"
+        pay_url:
+          type:
+            - string
+            - "null"
+          format: uri
+        qr_string:
+          type:
+            - string
+            - "null"
+        qr_url:
+          type:
+            - string
+            - "null"
+          format: uri
+        instructions:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentInstruction"
+        expires_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        paid_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        superseded_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        simulated:
+          type: boolean
+          description: "Dibuat simulator/seed."
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    PaymentChannel:
+      type: object
+      required:
+        - code
+        - name
+        - group
+        - type
+        - fee_flat_idr
+        - fee_percent
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        group:
+          type: string
+          description: "Virtual Account, E-Wallet, Convenience Store, QRIS."
+        type:
+          type: string
+          enum:
+            - direct
+            - redirect
+        fee_flat_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Nominal dalam rupiah (integer, tanpa desimal)."
+        fee_percent:
+          type: number
+          minimum: 0
+          description: "Persen biaya (mis. 0.7)."
+        fee_customer_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Estimasi biaya yang ditanggung peserta untuk amount query."
+        minimum_amount_idr:
+          type:
+            - integer
+            - "null"
+          format: int64
+        maximum_amount_idr:
+          type:
+            - integer
+            - "null"
+          format: int64
+        icon_url:
+          type:
+            - string
+            - "null"
+          format: uri
+        expiry_minutes:
+          type: integer
+          description: "45 untuk QRIS/e-wallet, 120 lainnya."
+      additionalProperties: false
+    PaymentChannelList:
+      type: object
+      required:
+        - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PaymentChannel"
+        cached_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Ticket:
+      type: object
+      description: "Tiket TANPA code/short_code. Kode hanya keluar dari GET /api/v1/tickets/{ticketId}/qr."
+      required:
+        - id
+        - registration_id
+        - event
+        - status
+        - version
+        - ready_to_scan
+        - issued_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        event:
+          $ref: "#/components/schemas/EventRef"
+        status:
+          type: string
+          enum:
+            - issued
+            - used
+            - void
+        version:
+          type: integer
+          minimum: 1
+        ready_to_scan:
+          type: boolean
+          description: "absensi_synced_version >= version."
+        issued_at:
+          type: string
+          format: date-time
+        used_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      additionalProperties: false
+    TicketQr:
+      type: object
+      required:
+        - ticket_id
+        - code
+        - short_code
+        - status
+        - ready_to_scan
+        - event
+      properties:
+        ticket_id:
+          type: string
+          format: uuid
+        code:
+          type: string
+          description: "Isi QR. Jangan di-log, jangan disimpan permanen di klien."
+        short_code:
+          type: string
+          description: "8 karakter Crockford base32 untuk input manual."
+          pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+        status:
+          type: string
+          enum:
+            - issued
+            - used
+            - void
+        ready_to_scan:
+          type: boolean
+        event:
+          $ref: "#/components/schemas/EventRef"
+      additionalProperties: false
+    Certificate:
+      type: object
+      required:
+        - id
+        - registration_id
+        - event
+        - serial
+        - recipient_name
+        - verify_code
+        - verify_url
+        - current_version
+        - issued_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        event:
+          $ref: "#/components/schemas/EventRef"
+        serial:
+          type: string
+          description: "Format {seq:03}/SERT/{ORG}/{bulan_romawi}/{tahun}."
+        recipient_name:
+          type: string
+        verify_code:
+          type: string
+          description: "26 karakter base32."
+        verify_url:
+          type: string
+          format: uri
+        current_version:
+          type: integer
+          minimum: 1
+        issued_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        official:
+          type: boolean
+          description: "false = watermark spesimen (CERT_OFFICIAL)."
+      additionalProperties: false
+    CertificateVerification:
+      type: object
+      description: "Data minimal untuk verifikasi publik."
+      required:
+        - status
+        - recipient_name
+        - event_title
+        - event_date
+      properties:
+        status:
+          type: string
+          enum:
+            - valid
+            - revoked
+        recipient_name:
+          type: string
+        event_title:
+          type: string
+        event_date:
+          type: string
+          format: date
+      additionalProperties: false
+    Registration:
+      type: object
+      required:
+        - id
+        - event
+        - user_id
+        - status
+        - amount_idr
+        - journey
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        event:
+          $ref: "#/components/schemas/EventRef"
+        user_id:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum:
+            - pending_payment
+            - confirmed
+            - expired
+            - cancelled
+            - refunded
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Snapshot harga saat daftar."
+        hold_until:
+          type:
+            - string
+            - "null"
+          description: "Batas hold kursi."
+          format: date-time
+        certificate_name:
+          type:
+            - string
+            - "null"
+          maxLength: 80
+        journey:
+          $ref: "#/components/schemas/Journey"
+        payment:
+          oneOf:
+            - $ref: "#/components/schemas/Payment"
+            - type: "null"
+          description: "Attempt aktif/terakhir."
+        ticket:
+          oneOf:
+            - $ref: "#/components/schemas/Ticket"
+            - type: "null"
+        certificate:
+          oneOf:
+            - $ref: "#/components/schemas/Certificate"
+            - type: "null"
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    RegistrationCreate:
+      type: object
+      required:
+        - adult_confirmed
+        - privacy_notice_version
+      properties:
+        certificate_name:
+          type: string
+          maxLength: 80
+        npm:
+          type: string
+          maxLength: 20
+          description: "Wajib bila event requires_npm."
+        adult_confirmed:
+          type: boolean
+          description: "Usia ≥18 atau sudah menikah."
+        privacy_notice_version:
+          type: string
+          description: "Versi pemberitahuan privasi yang disetujui."
+        promotion_consent:
+          type: boolean
+      additionalProperties: false
+    RegistrationUpdate:
+      type: object
+      required:
+        - certificate_name
+      properties:
+        certificate_name:
+          type: string
+          minLength: 2
+          maxLength: 80
+      additionalProperties: false
+    PaymentCreate:
+      type: object
+      required:
+        - method
+      properties:
+        method:
+          type: string
+          description: "Kode kanal dari GET /payments/channels."
+        customer_phone:
+          type: string
+          pattern: "^[0-9+]{8,16}$"
+          description: "Hanya bila kanal mewajibkan."
+      additionalProperties: false
+    ActivityItem:
+      type: object
+      required:
+        - at
+        - action
+        - title
+        - source_system
+      properties:
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        title:
+          type: string
+          description: "Teks UI Bahasa Indonesia."
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+        source_system:
+          type: string
+          enum:
+            - core
+            - absensi
+            - tripay
+            - worker
+      additionalProperties: false
+    PersonalDataExport:
+      type: object
+      description: "Ekspor data pribadi (hak akses/portabilitas UU PDP)."
+      required:
+        - generated_at
+        - user
+        - consents
+        - registrations
+        - payments
+        - certificates
+        - activity
+      properties:
+        generated_at:
+          type: string
+          format: date-time
+        user:
+          $ref: "#/components/schemas/User"
+        consents:
+          type: array
+          items:
+            $ref: "#/components/schemas/Consent"
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Registration"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        certificates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certificate"
+        activity:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+      additionalProperties: false
+    EraseRequest:
+      type: object
+      required:
+        - confirm
+      properties:
+        confirm:
+          type: string
+          enum:
+            - HAPUS
+          description: "Ketik HAPUS."
+        password:
+          type: string
+          format: password
+          description: "Wajib bila akun berpassword."
+      additionalProperties: false
+    EraseAccepted:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum:
+            - scheduled
+            - completed
+        message:
+          type: string
+      additionalProperties: false
+    Accepted:
+      type: object
+      required:
+        - status
+        - message
+      properties:
+        status:
+          type: string
+          enum:
+            - accepted
+        message:
+          type: string
+          description: "Pesan generik (tidak membocorkan keberadaan akun)."
+      additionalProperties: false
+    Message:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+    RegisterRequest:
+      type: object
+      required:
+        - email
+        - password
+        - full_name
+        - adult_confirmed
+        - privacy_notice_version
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+        password:
+          type: string
+          format: password
+          minLength: 10
+          maxLength: 128
+        full_name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        npm:
+          type: string
+          maxLength: 20
+        adult_confirmed:
+          type: boolean
+        privacy_notice_version:
+          type: string
+        promotion_consent:
+          type: boolean
+      additionalProperties: false
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+      additionalProperties: false
+    TokenResponse:
+      type: object
+      required:
+        - access_token
+        - token_type
+        - expires_in
+        - user
+      properties:
+        access_token:
+          type: string
+          description: "JWT HS256, klaim sub + tv, 15 menit; simpan di memori saja."
+        token_type:
+          type: string
+          enum:
+            - Bearer
+        expires_in:
+          type: integer
+          minimum: 1
+          default: 900
+        user:
+          $ref: "#/components/schemas/Me"
+      additionalProperties: false
+    EmailOnly:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+      additionalProperties: false
+    VerifyEmailRequest:
+      type: object
+      required:
+        - email
+        - code
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+      additionalProperties: false
+    ResetPasswordRequest:
+      type: object
+      required:
+        - email
+        - code
+        - new_password
+      properties:
+        email:
+          type: string
+          format: email
+        code:
+          type: string
+          pattern: "^[0-9]{6}$"
+        new_password:
+          type: string
+          format: password
+          minLength: 10
+          maxLength: 128
+      additionalProperties: false
+    Attendance:
+      type: object
+      required:
+        - id
+        - ticket_id
+        - registration_id
+        - event_id
+        - source
+        - entry_method
+        - scanned_at
+        - received_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        ticket_id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        source:
+          type: string
+          enum:
+            - absensi
+            - panel
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        external_scan_id:
+          type:
+            - string
+            - "null"
+        device_label:
+          type:
+            - string
+            - "null"
+        reason:
+          type:
+            - string
+            - "null"
+          description: "Wajib untuk manual."
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ManualAttendanceCreate:
+      type: object
+      required:
+        - registration_id
+        - reason
+      properties:
+        registration_id:
+          type: string
+          format: uuid
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 200
+        scanned_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    AttendanceSummary:
+      type: object
+      required:
+        - event_id
+        - registered
+        - confirmed
+        - checked_in
+        - not_checked_in
+        - rejections
+        - tickets_unsynced
+        - last_scan_at
+        - by_gate
+      properties:
+        event_id:
+          type: string
+          format: uuid
+        registered:
+          type: integer
+          minimum: 0
+        confirmed:
+          type: integer
+          minimum: 0
+        checked_in:
+          type: integer
+          minimum: 0
+        not_checked_in:
+          type: integer
+          minimum: 0
+        rejections:
+          type: integer
+          minimum: 0
+        tickets_unsynced:
+          type: integer
+          minimum: 0
+        last_scan_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        by_gate:
+          type: array
+          items:
+            type: object
+            required:
+              - device_label
+              - count
+            properties:
+              device_label:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+      additionalProperties: false
+    ParticipantRow:
+      type: object
+      required:
+        - registration_id
+        - user_id
+        - full_name
+        - email_masked
+        - status
+        - journey
+        - registered_at
+      properties:
+        registration_id:
+          type: string
+          format: uuid
+        user_id:
+          type: string
+          format: uuid
+        full_name:
+          type: string
+        email_masked:
+          type: string
+          description: "Email dimasking, mis. an***@gmail.com."
+        status:
+          type: string
+          enum:
+            - pending_payment
+            - confirmed
+            - expired
+            - cancelled
+            - refunded
+        journey:
+          $ref: "#/components/schemas/Journey"
+        certificate_name:
+          type:
+            - string
+            - "null"
+        checked_in_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        registered_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    Gate:
+      type: object
+      required:
+        - id
+        - event_id
+        - label
+        - status
+        - valid_from
+        - valid_until
+        - created_at
+      properties:
+        id:
+          type: string
+          description: "device_id di sistem absensi."
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        status:
+          type: string
+          enum:
+            - pending_enroll
+            - active
+            - revoked
+            - expired
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+        last_seen_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        revoked_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    GateCreate:
+      type: object
+      required:
+        - label
+      properties:
+        label:
+          type: string
+          minLength: 2
+          maxLength: 40
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+      additionalProperties: false
+    GateEnrollment:
+      type: object
+      required:
+        - gate
+        - enroll_token
+        - enroll_code
+        - enroll_url
+        - expires_at
+      properties:
+        gate:
+          $ref: "#/components/schemas/Gate"
+        enroll_token:
+          type: string
+          description: "Token sekali pakai, TTL 15 menit."
+        enroll_code:
+          type: string
+          description: "Kode 8 karakter untuk diketik."
+          pattern: "^[0-9A-HJKMNP-TV-Z]{8}$"
+        enroll_url:
+          type: string
+          description: "Tautan /absensi/pasang#t=<token>."
+          format: uri
+        expires_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ScanLogItem:
+      type: object
+      required:
+        - scan_id
+        - result
+        - entry_method
+        - device_label
+        - scanned_at
+        - received_at
+      properties:
+        scan_id:
+          type: string
+          format: uuid
+        ticket_ref:
+          type:
+            - string
+            - "null"
+          format: uuid
+        participant_name:
+          type:
+            - string
+            - "null"
+        result:
+          type: string
+          enum:
+            - VALID
+            - ALREADY_RECORDED
+            - DUPLIKAT
+            - SALAH_EVENT
+            - DICABUT
+            - BELUM_DIBUKA
+            - KEDALUWARSA
+            - TIDAK_DIKENAL
+            - INVALID_FORMAT
+        reason:
+          type:
+            - string
+            - "null"
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        device_label:
+          type: string
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    ScanLogList:
+      type: object
+      required:
+        - items
+        - fetched_at
+        - partner_reachable
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ScanLogItem"
+        fetched_at:
+          type: string
+          format: date-time
+        partner_reachable:
+          type: boolean
+      additionalProperties: false
+    CloseEventRequest:
+      type: object
+      required:
+        - acknowledged
+      properties:
+        acknowledged:
+          type: boolean
+          description: "Panitia sudah membaca ringkasan dialog (informatif)."
+        note:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+    CloseEventResult:
+      type: object
+      required:
+        - event
+        - attended
+        - absent
+        - certificates_queued
+      properties:
+        event:
+          $ref: "#/components/schemas/Event"
+        attended:
+          type: integer
+          minimum: 0
+        absent:
+          type: integer
+          minimum: 0
+        certificates_queued:
+          type: integer
+          minimum: 0
+        names_to_check:
+          type: integer
+          minimum: 0
+        tickets_unsynced:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    CertificatePreviewRequest:
+      type: object
+      properties:
+        recipient_name:
+          type: string
+          maxLength: 80
+          default: "Nama Peserta Contoh"
+        cert_title:
+          type: string
+          maxLength: 80
+        cert_signatories:
+          type: array
+          maxItems: 2
+          items:
+            $ref: "#/components/schemas/Signatory"
+      additionalProperties: false
+    CertificateReissue:
+      type: object
+      required:
+        - reason_code
+      properties:
+        reason_code:
+          type: string
+          enum:
+            - name_correction
+            - data_correction
+            - file_corrupt
+            - other
+        recipient_name:
+          type: string
+          minLength: 2
+          maxLength: 80
+        note:
+          type: string
+          maxLength: 200
+      additionalProperties: false
+    TimelineItem:
+      type: object
+      required:
+        - at
+        - action
+        - title
+        - source_system
+      properties:
+        at:
+          type: string
+          format: date-time
+        action:
+          type: string
+        title:
+          type: string
+        source_system:
+          type: string
+          enum:
+            - core
+            - absensi
+            - tripay
+            - worker
+        request_id:
+          type:
+            - string
+            - "null"
+        correlation_id:
+          type:
+            - string
+            - "null"
+        audit_seq:
+          type:
+            - integer
+            - "null"
+          format: int64
+      additionalProperties: false
+    Participant360Registration:
+      type: object
+      required:
+        - registration
+        - payments
+        - attendance
+      properties:
+        registration:
+          $ref: "#/components/schemas/Registration"
+        payments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Payment"
+        attendance:
+          oneOf:
+            - $ref: "#/components/schemas/Attendance"
+            - type: "null"
+      additionalProperties: false
+    Participant360:
+      type: object
+      description: "Read model view 360 (DB core). Setiap pembukaan diaudit."
+      required:
+        - user
+        - registrations
+        - timeline
+        - generated_at
+      properties:
+        user:
+          type: object
+          required:
+            - id
+            - full_name
+            - email_masked
+          properties:
+            id:
+              type: string
+              format: uuid
+            full_name:
+              type: string
+            email_masked:
+              type: string
+            npm_masked:
+              type:
+                - string
+                - "null"
+          additionalProperties: false
+        registrations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Participant360Registration"
+          description: "Hanya event milik org ini."
+        timeline:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineItem"
+          description: "Dari audit_log terfilter; tanpa panggilan ke mitra."
+        generated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    LedgerEntry:
+      type: object
+      description: Append-only.
+      required:
+        - id
+        - org_id
+        - kind
+        - direction
+        - amount_idr
+        - source_type
+        - source_id
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        org_id:
+          type: string
+          format: uuid
+        event_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        kind:
+          type: string
+          enum:
+            - ticket_income
+            - fee
+            - refund
+            - reversal
+        direction:
+          type: string
+          enum:
+            - credit
+            - debit
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 1
+          description: "Selalu > 0; arah lewat direction."
+        source_type:
+          type: string
+        source_id:
+          type: string
+        reverses_entry_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        note:
+          type:
+            - string
+            - "null"
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    LedgerPage:
+      type: object
+      required:
+        - items
+        - totals
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/LedgerEntry"
+        totals:
+          type: object
+          required:
+            - credit_idr
+            - debit_idr
+            - net_idr
+          properties:
+            credit_idr:
+              type: integer
+              format: int64
+              minimum: 0
+              description: "Nominal dalam rupiah (integer, tanpa desimal)."
+            debit_idr:
+              type: integer
+              format: int64
+              minimum: 0
+              description: "Nominal dalam rupiah (integer, tanpa desimal)."
+            net_idr:
+              type: integer
+              format: int64
+          additionalProperties: false
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    Refund:
+      type: object
+      required:
+        - id
+        - payment_id
+        - registration_id
+        - event_id
+        - amount_idr
+        - reason
+        - status
+        - created_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        payment_id:
+          type: string
+          format: uuid
+        registration_id:
+          type: string
+          format: uuid
+        event_id:
+          type: string
+          format: uuid
+        amount_idr:
+          type: integer
+          format: int64
+          minimum: 0
+          description: "Nominal dalam rupiah (integer, tanpa desimal)."
+        reason:
+          type: string
+          enum:
+            - event_cancelled
+            - late_payment_full
+            - duplicate_payment
+            - provider_refund
+        status:
+          type: string
+          enum:
+            - pending
+            - completed
+        method:
+          type:
+            - string
+            - "null"
+        note:
+          type:
+            - string
+            - "null"
+        decided_by:
+          type:
+            - string
+            - "null"
+          format: uuid
+        completed_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        created_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    RefundComplete:
+      type: object
+      required:
+        - method
+        - note
+      properties:
+        method:
+          type: string
+          maxLength: 60
+          description: "Mis. transfer bank."
+        note:
+          type: string
+          minLength: 5
+          maxLength: 500
+      additionalProperties: false
+    AuditEntry:
+      type: object
+      required:
+        - seq
+        - occurred_at
+        - actor_type
+        - action
+        - subject_type
+        - subject_id
+        - source_system
+        - mac
+      properties:
+        seq:
+          type: integer
+          format: int64
+          minimum: 1
+        occurred_at:
+          type: string
+          format: date-time
+        actor_type:
+          type: string
+          enum:
+            - user
+            - system
+            - partner
+            - provider
+        actor_id:
+          type:
+            - string
+            - "null"
+        actor_label:
+          type:
+            - string
+            - "null"
+        action:
+          type: string
+          description: "Mis. payment.paid, attendance.recorded, auth.google.linked."
+        subject_type:
+          type: string
+        subject_id:
+          type: string
+        org_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        event_id:
+          type:
+            - string
+            - "null"
+          format: uuid
+        source_system:
+          type: string
+          enum:
+            - core
+            - absensi
+            - tripay
+            - worker
+        request_id:
+          type:
+            - string
+            - "null"
+        correlation_id:
+          type:
+            - string
+            - "null"
+        metadata:
+          type: object
+          additionalProperties: true
+          description: "Tanpa PII dan tanpa nilai nama."
+        mac:
+          type: string
+          description: "HMAC rantai (hex)."
+      additionalProperties: false
+    AuditVerifyResult:
+      type: object
+      required:
+        - ok
+        - checked_entries
+        - head_seq
+        - first_invalid_seq
+        - verified_at
+      properties:
+        ok:
+          type: boolean
+        checked_entries:
+          type: integer
+          format: int64
+        head_seq:
+          type: integer
+          format: int64
+        first_invalid_seq:
+          type:
+            - integer
+            - "null"
+          format: int64
+        last_checkpoint_seq:
+          type:
+            - integer
+            - "null"
+          format: int64
+        verified_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DashboardSummary:
+      type: object
+      required:
+        - org
+        - events_active
+        - registrations_total
+        - confirmed_total
+        - checked_in_total
+        - certificates_total
+        - revenue_net_idr
+        - funnel
+        - upcoming_events
+        - stuck
+      properties:
+        org:
+          $ref: "#/components/schemas/OrgRef"
+        events_active:
+          type: integer
+          minimum: 0
+        registrations_total:
+          type: integer
+          minimum: 0
+        confirmed_total:
+          type: integer
+          minimum: 0
+        checked_in_total:
+          type: integer
+          minimum: 0
+        certificates_total:
+          type: integer
+          minimum: 0
+        revenue_net_idr:
+          type: integer
+          format: int64
+        funnel:
+          type: array
+          items:
+            type: object
+            required:
+              - milestone
+              - count
+            properties:
+              milestone:
+                type: string
+                enum:
+                  - registered
+                  - paid
+                  - ticket_issued
+                  - checked_in
+                  - certificate_issued
+              count:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+          description: "Kumulatif per milestone."
+        upcoming_events:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummary"
+        stuck:
+          type: array
+          items:
+            type: object
+            required:
+              - stage
+              - count
+            properties:
+              stage:
+                type: string
+              count:
+                type: integer
+                minimum: 0
+            additionalProperties: false
+      additionalProperties: false
+    ComponentHealth:
+      type: object
+      required:
+        - name
+        - status
+        - checked_at
+      properties:
+        name:
+          type: string
+          enum:
+            - postgres
+            - rabbitmq
+            - worker
+            - absensi
+            - tripay
+            - smtp
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+            - down
+        latency_ms:
+          type:
+            - integer
+            - "null"
+        detail:
+          type:
+            - string
+            - "null"
+        checked_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    SystemHealth:
+      type: object
+      required:
+        - status
+        - components
+        - invariants
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+            - down
+        components:
+          type: array
+          items:
+            $ref: "#/components/schemas/ComponentHealth"
+        invariants:
+          type: array
+          items:
+            type: object
+            required:
+              - stage
+              - count
+            properties:
+              stage:
+                type: string
+                description: "Mis. confirmed_without_ticket, outbox_pending, dlq, webhook_failed."
+              count:
+                type: integer
+                minimum: 0
+              threshold:
+                type: string
+            additionalProperties: false
+      additionalProperties: false
+    QueueInfo:
+      type: object
+      required:
+        - name
+        - messages_ready
+        - messages_unacked
+        - consumers
+        - dlq_depth
+      properties:
+        name:
+          type: string
+        type:
+          type: string
+          enum:
+            - quorum
+            - classic
+        messages_ready:
+          type: integer
+          minimum: 0
+        messages_unacked:
+          type: integer
+          minimum: 0
+        consumers:
+          type: integer
+          minimum: 0
+        dlq_name:
+          type: string
+        dlq_depth:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    QueueInfoList:
+      type: object
+      required:
+        - items
+        - fetched_at
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/QueueInfo"
+        fetched_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    DlqMessage:
+      type: object
+      required:
+        - message_id
+        - routing_key
+        - origin_queue
+        - payload_masked
+      properties:
+        message_id:
+          type: string
+        routing_key:
+          type: string
+        type:
+          type: string
+        correlation_id:
+          type:
+            - string
+            - "null"
+        attempts:
+          type: integer
+          minimum: 0
+        last_error:
+          type:
+            - string
+            - "null"
+          description: "Tanpa PII."
+        origin_queue:
+          type: string
+        payload_masked:
+          type: object
+          additionalProperties: true
+        dead_lettered_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+      additionalProperties: false
+    DlqPeek:
+      type: object
+      required:
+        - queue
+        - items
+        - depth
+      properties:
+        queue:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/DlqMessage"
+        depth:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    RequeueRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        max_messages:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          default: 100
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 200
+      additionalProperties: false
+    RequeueResult:
+      type: object
+      required:
+        - queue
+        - requeued
+        - remaining
+      properties:
+        queue:
+          type: string
+        requeued:
+          type: integer
+          minimum: 0
+        remaining:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+    IntegrationFlow:
+      type: object
+      required:
+        - id
+        - title
+        - source
+        - target
+        - protocol
+        - status
+        - pending
+        - failed
+      properties:
+        id:
+          type: string
+          enum:
+            - tripay_create
+            - tripay_callback
+            - ticket_to_absensi
+            - absensi_webhook
+            - certificate_email
+            - outbox_relay
+        title:
+          type: string
+        source:
+          type: string
+        target:
+          type: string
+        protocol:
+          type: string
+          enum:
+            - rest
+            - webhook
+            - amqp
+            - smtp
+        status:
+          type: string
+          enum:
+            - ok
+            - degraded
+            - down
+        pending:
+          type: integer
+          minimum: 0
+        failed:
+          type: integer
+          minimum: 0
+        last_success_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        last_error_at:
+          type:
+            - string
+            - "null"
+          format: date-time
+        p95_ms:
+          type:
+            - integer
+            - "null"
+      additionalProperties: false
+    IntegrationFlows:
+      type: object
+      required:
+        - flows
+        - generated_at
+      properties:
+        flows:
+          type: array
+          items:
+            $ref: "#/components/schemas/IntegrationFlow"
+        generated_at:
+          type: string
+          format: date-time
+      additionalProperties: false
+    TripayCallback:
+      type: object
+      description: "Body callback resmi Tripay (decoder toleran tipe)."
+      required:
+        - reference
+        - status
+        - total_amount
+      properties:
+        reference:
+          type: string
+        merchant_ref:
+          type:
+            - string
+            - "null"
+        payment_method:
+          type: string
+        payment_method_code:
+          type: string
+        total_amount:
+          type: integer
+          format: int64
+        fee_merchant:
+          type: integer
+          format: int64
+        fee_customer:
+          type: integer
+          format: int64
+        total_fee:
+          type: integer
+          format: int64
+        amount_received:
+          type: integer
+          format: int64
+        is_closed_payment:
+          type: integer
+        status:
+          type: string
+          enum:
+            - PAID
+            - EXPIRED
+            - FAILED
+            - REFUND
+        paid_at:
+          type:
+            - integer
+            - string
+            - "null"
+          description: "Unix detik, string, atau null (decoder toleran)."
+        note:
+          type:
+            - string
+            - "null"
+      additionalProperties: true
+    TripayAck:
+      type: object
+      required:
+        - success
+      properties:
+        success:
+          type: boolean
+        message:
+          type: string
+      additionalProperties: false
+    ScanWebhookData:
+      type: object
+      required:
+        - ticket_ref
+        - scan_id
+        - client_scan_id
+        - event_ref
+        - scanned_at
+        - received_at
+        - device_label
+        - entry_method
+        - result
+      properties:
+        ticket_ref:
+          type:
+            - string
+            - "null"
+          format: uuid
+        scan_id:
+          type: string
+          format: uuid
+        client_scan_id:
+          type: string
+          format: uuid
+        event_ref:
+          type: string
+          format: uuid
+        scanned_at:
+          type: string
+          format: date-time
+        received_at:
+          type: string
+          format: date-time
+        device_label:
+          type: string
+        entry_method:
+          type: string
+          enum:
+            - qr
+            - short_code
+            - manual
+        result:
+          type: string
+          enum:
+            - VALID
+            - ALREADY_RECORDED
+            - DUPLIKAT
+            - SALAH_EVENT
+            - DICABUT
+            - BELUM_DIBUKA
+            - KEDALUWARSA
+            - TIDAK_DIKENAL
+            - INVALID_FORMAT
+        reason:
+          type:
+            - string
+            - "null"
+      additionalProperties: false
+    WebhookEvent:
+      type: object
+      description: "Payload Standard Webhooks dari sistem absensi."
+      required:
+        - type
+        - timestamp
+        - data
+      properties:
+        type:
+          type: string
+          enum:
+            - scan.accepted
+            - scan.rejected
+        timestamp:
+          type: string
+          format: date-time
+        data:
+          $ref: "#/components/schemas/ScanWebhookData"
+      additionalProperties: false
+    WebhookAck:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - processed
+            - duplicate
+            - rejected_recorded
+        message:
+          type: string
+      additionalProperties: false
+    StreamTicket:
+      type: object
+      required:
+        - ticket
+        - expires_at
+        - expires_in
+      properties:
+        ticket:
+          type: string
+          description: "Tiket sekali pakai."
+        expires_at:
+          type: string
+          format: date-time
+        expires_in:
+          type: integer
+          default: 60
+      additionalProperties: false
+    Health:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          enum:
+            - ok
+        version:
+          type: string
+      additionalProperties: false
+    RegistrationList:
+      type: object
+      description: "Daftar Registration berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Registration"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    TicketList:
+      type: object
+      description: "Daftar Ticket berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Ticket"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    CertificateList:
+      type: object
+      description: "Daftar Certificate berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Certificate"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    ActivityItemList:
+      type: object
+      description: "Daftar ActivityItem berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ActivityItem"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    EventSummaryList:
+      type: object
+      description: "Daftar EventSummary berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EventSummary"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    EventList:
+      type: object
+      description: "Daftar Event berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Event"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    ParticipantRowList:
+      type: object
+      description: "Daftar ParticipantRow berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ParticipantRow"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    GateList:
+      type: object
+      description: "Daftar Gate berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gate"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    RefundList:
+      type: object
+      description: "Daftar Refund berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Refund"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    AuditEntryList:
+      type: object
+      description: "Daftar AuditEntry berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AuditEntry"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    UserList:
+      type: object
+      description: "Daftar User berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/User"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    OrgList:
+      type: object
+      description: "Daftar Org berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/Org"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+    OrgMemberList:
+      type: object
+      description: "Daftar OrgMember berhalaman (cursor)."
+      required:
+        - items
+        - pagination
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrgMember"
+        pagination:
+          $ref: "#/components/schemas/Pagination"
+      additionalProperties: false
+  responses:
+    BadRequest:
+      description: "Permintaan tidak valid (format, parameter, atau body)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/badrequest"
+            title: "Permintaan tidak valid"
+            status: 400
+            detail: "Keterangan rinci untuk pengguna."
+            code: BAD_REQUEST
+            request_id: "01JABCDEF0123456789XYZ"
+    Unauthorized:
+      description: "Belum terautentikasi atau kredensial tidak sah."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/unauthorized"
+            title: "Belum terautentikasi atau kredensial tidak sah"
+            status: 401
+            detail: "Keterangan rinci untuk pengguna."
+            code: UNAUTHORIZED
+            request_id: "01JABCDEF0123456789XYZ"
+    Forbidden:
+      description: "Terautentikasi tetapi tidak berhak."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/forbidden"
+            title: "Terautentikasi tetapi tidak berhak"
+            status: 403
+            detail: "Keterangan rinci untuk pengguna."
+            code: FORBIDDEN
+            request_id: "01JABCDEF0123456789XYZ"
+    NotFound:
+      description: "Objek tidak ditemukan atau bukan milik Anda/org Anda."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/notfound"
+            title: "Objek tidak ditemukan atau bukan milik Anda/org Anda"
+            status: 404
+            detail: "Keterangan rinci untuk pengguna."
+            code: NOT_FOUND
+            request_id: "01JABCDEF0123456789XYZ"
+    Conflict:
+      description: "Konflik status (mis. kuota penuh, versi usang, sudah ditutup)."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/conflict"
+            title: "Konflik status"
+            status: 409
+            detail: "Keterangan rinci untuk pengguna."
+            code: CONFLICT
+            request_id: "01JABCDEF0123456789XYZ"
+    PayloadTooLarge:
+      description: "Body melebihi batas ukuran."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/payloadtoolarge"
+            title: "Body melebihi batas ukuran"
+            status: 413
+            detail: "Keterangan rinci untuk pengguna."
+            code: PAYLOAD_TOO_LARGE
+            request_id: "01JABCDEF0123456789XYZ"
+    Unprocessable:
+      description: "Validasi aturan bisnis gagal."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/unprocessable"
+            title: "Validasi aturan bisnis gagal"
+            status: 422
+            detail: "Keterangan rinci untuk pengguna."
+            code: UNPROCESSABLE
+            request_id: "01JABCDEF0123456789XYZ"
+    TooManyRequests:
+      description: "Terlalu banyak permintaan; lihat header Retry-After."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+        Retry-After:
+          $ref: "#/components/headers/Retry-After"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/toomanyrequests"
+            title: "Terlalu banyak permintaan"
+            status: 429
+            detail: "Keterangan rinci untuk pengguna."
+            code: TOO_MANY_REQUESTS
+            request_id: "01JABCDEF0123456789XYZ"
+    BadGateway:
+      description: "Dependensi hulu (Tripay/absensi) gagal."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/badgateway"
+            title: "Dependensi hulu"
+            status: 502
+            detail: "Keterangan rinci untuk pengguna."
+            code: BAD_GATEWAY
+            request_id: "01JABCDEF0123456789XYZ"
+    InternalError:
+      description: "Galat tak terduga. Format problem+json."
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/X-Request-Id"
+      content:
+        "application/problem+json":
+          schema:
+            $ref: "#/components/schemas/Problem"
+          example:
+            type: "https://bemhim.dandi.biz.id/problems/internalerror"
+            title: "Galat tak terduga. Format problem+json"
+            status: 500
+            detail: "Keterangan rinci untuk pengguna."
+            code: INTERNAL_ERROR
+            request_id: "01JABCDEF0123456789XYZ"
+  headers:
+    X-Request-Id:
+      description: "ID permintaan untuk korelasi log dan audit."
+      schema:
+        type: string
+    Retry-After:
+      description: "Detik sebelum boleh mencoba lagi."
+      schema:
+        type: integer
+        minimum: 0

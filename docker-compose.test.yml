@@ -1,0 +1,52 @@
+# Override untuk tes/e2e (PLAN §3.1): project terpisah, tanpa publish port, email ke Mailpit.
+#   docker compose -f docker-compose.yml -f docker-compose.test.yml up --build -d
+# Volume ber-prefix ebh-test_ sehingga data compose utama tidak tersentuh.
+name: ebh-test
+
+services:
+  gateway:
+    ports: !reset []
+
+  worker:
+    environment:
+      MAIL_DELIVERY: sink
+      MAIL_SINK_ADDR: "mailpit:1025"
+      SMTP_HOST: mailpit
+      SMTP_USERNAME: ""
+      SMTP_PASSWORD: ""
+      MAIL_SMTP_MAX_SENDS: "0"
+    depends_on:
+      mailpit:
+        condition: service_healthy
+
+  api:
+    environment:
+      MAIL_DELIVERY: sink
+
+  mailpit:
+    image: axllent/mailpit:v1.31.6@sha256:23fe39e81bde596a918000b3135c0f85dc8bb4c9ea6be274b051143f3e300387
+    restart: unless-stopped
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    read_only: true
+    pids_limit: 256
+    environment:
+      TZ: UTC
+      MP_MAX_MESSAGES: "500"
+      MP_SMTP_AUTH_ACCEPT_ANY: "1"
+      MP_SMTP_AUTH_ALLOW_INSECURE: "1"
+    tmpfs:
+      - /tmp:size=32m,mode=1777
+    networks: [core]
+    mem_limit: 64m
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

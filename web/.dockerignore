@@ -1,0 +1,24 @@
+# Deny-by-default: hanya berkas yang dibutuhkan build yang masuk konteks.
+*
+!package.json
+!package-lock.json
+!index.html
+!vite.config.ts
+!tsconfig.json
+!nginx.conf
+!public
+!src
+
+# Tetap diblokir walau berada di dalam direktori yang diizinkan.
+**/.env*
+**/node_modules
+**/.git
+**/*.db
+**/*.rvf*
+**/.claude*
+**/.swarm
+**/graphify-out
+**/.agent
+**/coverage
+**/docs
+**/.DS_Store

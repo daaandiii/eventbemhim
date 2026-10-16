@@ -1,0 +1,8 @@
+# deny-by-default
+*
+!Dockerfile
+!nginx.conf
+!templates/
+!templates/**
+!snippets/
+!snippets/**

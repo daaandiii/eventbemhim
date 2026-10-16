@@ -1,0 +1,26 @@
+# Deny-by-default: hanya berkas yang dibutuhkan build Go yang masuk context.
+*
+
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!migrations/
+!web/
+!api/
+
+# Pengecualian ulang di dalam direktori yang diizinkan.
+**/*_test.go
+**/testdata
+**/.env*
+**/*.db
+**/*.rvf*
+**/.claude*
+**/.swarm
+**/graphify-out
+**/.agent
+**/.git
+**/node_modules
+**/coverage
+**/docs
+**/.DS_Store

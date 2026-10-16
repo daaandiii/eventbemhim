@@ -1,0 +1,19 @@
+# Deny-by-default: hanya berkas yang dibutuhkan build yang masuk context.
+*
+!go.mod
+!go.sum
+!cmd/
+!cmd/**
+!internal/
+!internal/**
+!migrations/
+!migrations/**
+
+# Tetap dikecualikan walau berada di direktori yang diizinkan.
+**/*_test.go
+**/testdata
+**/.DS_Store
+**/.env
+**/.env.*
+**/*.pem
+**/*.key

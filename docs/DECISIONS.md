@@ -19,11 +19,13 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 | draw.io CLI | PASS | 32.4.1 |
 | Toolchain Go 1.27.2 | PASS | diunduh via GOTOOLCHAIN |
 | ffmpeg Playwright rev 1013 | PASS | |
-| Word otomasi (FALLBACK) | lihat log | percobaan pertama: AppleEvent timeout (-1712); dicoba ulang |
+| Word otomasi (FALLBACK) | FALLBACK | 2× AppleEvent timeout (-1712), kemungkinan Word tertahan dialog; render PDF dialihkan (lihat di bawah) |
+| Overhead hook | dilewati | tidak bisa diukur akurat dari dalam perintah; tidak terlihat lambat |
 
 ## Keputusan teknis
 
 - **Biaya Tripay ditanggung pelanggan** pada konfigurasi merchant sandbox T38300: respons create `amount` = harga + `fee_customer` (contoh 10.000 + 4.250 = 14.250; `fee_merchant` = 0). UI wajib menampilkan "Total bayar" = `amount` respons; ledger mencatat `ticket_income` = harga tiket, biaya pelanggan tidak menjadi pemasukan panitia. Cek nominal callback: `total_amount − fee_customer == harga tiket`.
 - **`--effort` CLI** hanya menerima low|medium|high|xhigh|max (bukan "ultracode"); sesi headless dead-man switch memakai `--effort max` dan meminta workflow secara eksplisit di prompt.
 - **Biner `claude`** adalah symlink berversi (auto-update ke 2.1.302 pukul 04:10; sesi berjalan tetap 2.1.301). Deteksi sesi hidup memakai PID + lstart, bukan `pgrep -x`.
+- **Render PDF laporan**: karena otomasi Word timeout, PDF final dirender lewat Chrome/Playwright (channel chrome) dari HTML ber-CSS cetak A4 (margin 4/3/3/3 cm, Times New Roman 12, spasi 1,5) yang isinya sama dengan DOCX (docx-js). DOCX tetap dihasilkan sebagai sumber editable. Bila pagi hari Word sudah bisa diotomasi, `make laporan WORD=1` boleh dipakai untuk render ulang. Jumlah halaman dicek pada PDF final.
 - **Disk** 13 GiB bebas saat T0 (snapshot TM bertambah ke 11). Tidak ada yang dihapus (keputusan user); disk-guard aktif.

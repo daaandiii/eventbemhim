@@ -1,0 +1,105 @@
+@import "tailwindcss";
+
+/*
+ * Token desain dari docs/PLAN.md §7. Tanpa dark mode (hanya chrome scanner yang gelap).
+ * Font: M0 memakai fallback sistem; Fontsource (Bricolage Grotesque, Atkinson Hyperlegible Next)
+ * dipasang di M1.
+ */
+:root {
+  color-scheme: light;
+
+  --background: #f4f6f6;
+  --foreground: #0e1b1d;
+  --card: #fcfdfd;
+  --card-foreground: #0e1b1d;
+  --primary: #0a6370;
+  --primary-foreground: #ffffff;
+  --ring: #058a9e;
+  --muted: #e9eeee;
+  --muted-foreground: #4b5b5e;
+  --border: #dce3e4;
+  --input: #7a8b8f;
+  --destructive: #b42318;
+  --destructive-foreground: #ffffff;
+  --success: #3a7a0c;
+  --success-surface: #edf5e4;
+  --warning: #8a5300;
+  --warning-surface: #fdf0d5;
+  --radius: 0.625rem;
+
+  --chart-1: #6fb9c3;
+  --chart-2: #3c9daa;
+  --chart-3: #13808f;
+  --chart-4: #0a6370;
+  --chart-5: #07464f;
+
+  --scanner-chrome: #0b1416;
+  --scanner-valid: #2f6b0a;
+  --scanner-used: #ffc21a;
+  --scanner-used-foreground: #141100;
+  --scanner-rejected: #a8201a;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-ring: var(--ring);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-surface: var(--success-surface);
+  --color-warning: var(--warning);
+  --color-warning-surface: var(--warning-surface);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-scanner-chrome: var(--scanner-chrome);
+  --color-scanner-valid: var(--scanner-valid);
+  --color-scanner-used: var(--scanner-used);
+  --color-scanner-used-foreground: var(--scanner-used-foreground);
+  --color-scanner-rejected: var(--scanner-rejected);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --font-sans:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-display:
+    system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@layer base {
+  html {
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  body {
+    min-height: 100dvh;
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  h1:focus {
+    outline: none;
+  }
+}

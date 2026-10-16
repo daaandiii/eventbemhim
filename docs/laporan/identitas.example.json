@@ -1,0 +1,31 @@
+{
+  "_catatan": "Contoh identitas cover. Salin menjadi docs/laporan/identitas.local.json (gitignored) lalu isi. Jangan menulis NPM asli di berkas ini.",
+  "kelompok": {
+    "nomor": 3,
+    "nama": "Gate3 Integrators",
+    "studi_kasus": "Event BEM/HIM: Pendaftaran, Tiket, dan Absensi QR"
+  },
+  "anggota": [
+    { "nama": "Muhamad Dandi Aulia", "npm": "[NPM]", "peran": "Ketua" },
+    { "nama": "Rayhan", "npm": "[NPM]", "peran": "Anggota" },
+    { "nama": "Haykal", "npm": "[NPM]", "peran": "Anggota" },
+    { "nama": "Eka", "npm": "[NPM]", "peran": "Anggota" },
+    { "nama": "Sobirin", "npm": "[NPM]", "peran": "Anggota" },
+    { "nama": "Tomi", "npm": "[NPM]", "peran": "Anggota" },
+    { "nama": "Ihza", "npm": "[NPM]", "peran": "Anggota" }
+  ],
+  "institusi": {
+    "kampus": "UNIPI",
+    "fakultas": "Fakultas Ilmu Komputer",
+    "prodi": "Teknologi Informasi",
+    "kelas": "TI5",
+    "tahun_akademik": "2026/2027"
+  },
+  "mata_kuliah": "Arsitektur dan Integrasi Sistem",
+  "dosen": "Nana Supiana, S.Kom., M.Kom.",
+  "tanggal": "[[ISI]]",
+  "repo_url": "https://github.com/daaandiii/eventbemhim",
+  "video_url": "[[ISI]]",
+  "logo": "[[ISI: path logo UNIPI di repo, mis. docs/laporan/img/unipi.png]]",
+  "nama_berkas": "Tugas_Kelompok3_[NamaKelompok]"
+}
