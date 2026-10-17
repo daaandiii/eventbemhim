@@ -43,70 +43,80 @@ function connectorClass(state: StepState, next: StepState): string {
 
 /**
  * Stepper journey arah B: simpul selesai teal dengan centang, simpul aktif bercincin teal,
- * simpul belum abu dengan ikon langkah. Horizontal mulai 360px, vertikal di layar sangat sempit.
- * Keadaan dibawa teks (sr-only) dan aria-current="step", bukan warna saja.
+ * simpul belum abu dengan ikon langkah. Keadaan dibawa teks (sr-only) dan aria-current="step",
+ * bukan warna saja.
+ *
+ * Susunan mengikuti lebar wadah stepper sendiri (container query dalam rem, jadi ikut membesar
+ * bila pengguna memperbesar teks), bukan lebar layar: horizontal mulai 17,5rem (280 px, setara
+ * layar 360 px dengan padding kartu) karena di situ tiap kolom sudah muat label terpanjang
+ * "Sertifikat" 12 px tebal (13 px mulai wadah 20rem); di bawahnya vertikal dengan label di samping
+ * simpul. Label tidak pernah dipecah di tengah kata (whitespace-nowrap, break-normal); bila jarak
+ * huruf diperbesar, label boleh sedikit melewati kolomnya ke ruang kosong di sisi label tetangga
+ * yang lebih pendek.
  */
 export function JourneyStepper({ journey, isFree }: { journey: Journey; isFree: boolean }) {
   const steps = journeySteps(journey.code, isFree);
   const StopIcon = journeyIcons[stoppedIcon(journey)];
   return (
-    <ol
-      aria-label={t("step.label")}
-      className="flex flex-col gap-3 min-[360px]:flex-row min-[360px]:gap-0"
-    >
-      {steps.map((step, i) => {
-        const next = steps[i + 1];
-        const StepIcon = stepIcons[step.key];
-        return (
-          <li
-            key={step.key}
-            aria-current={step.state === "current" ? "step" : undefined}
-            className="relative flex min-w-0 items-center gap-3 min-[360px]:flex-1 min-[360px]:flex-col min-[360px]:gap-2"
-          >
-            {next ? (
+    <div className="w-full @container">
+      <ol
+        aria-label={t("step.label")}
+        className="flex flex-col gap-3 @min-[17.5rem]:flex-row @min-[17.5rem]:gap-0"
+      >
+        {steps.map((step, i) => {
+          const next = steps[i + 1];
+          const StepIcon = stepIcons[step.key];
+          return (
+            <li
+              key={step.key}
+              aria-current={step.state === "current" ? "step" : undefined}
+              className="relative flex items-center gap-3 @min-[17.5rem]:min-w-0 @min-[17.5rem]:flex-1 @min-[17.5rem]:flex-col @min-[17.5rem]:gap-2"
+            >
+              {next ? (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute top-8 bottom-[-12px] left-[14.5px] border-l-[3px]",
+                    "@min-[17.5rem]:top-[14.5px] @min-[17.5rem]:right-[calc(-50%+18px)] @min-[17.5rem]:bottom-auto @min-[17.5rem]:left-[calc(50%+18px)] @min-[17.5rem]:border-t-[3px] @min-[17.5rem]:border-l-0",
+                    connectorClass(step.state, next.state),
+                  )}
+                />
+              ) : null}
               <span
-                aria-hidden="true"
                 className={cn(
-                  "absolute top-8 bottom-[-12px] left-[14.5px] border-l-[3px]",
-                  "min-[360px]:top-[14.5px] min-[360px]:right-[calc(-50%+18px)] min-[360px]:bottom-auto min-[360px]:left-[calc(50%+18px)] min-[360px]:border-t-[3px] min-[360px]:border-l-0",
-                  connectorClass(step.state, next.state),
+                  "relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-full",
+                  step.state === "done" && "bg-primary text-primary-foreground",
+                  step.state === "current" && "border-[3px] border-primary bg-card text-primary",
+                  step.state === "todo" && "bg-muted text-muted-foreground",
+                  step.state === "stopped" &&
+                    "border-[1.5px] border-dashed border-neutral-border bg-neutral text-neutral-foreground",
                 )}
-              />
-            ) : null}
-            <span
-              className={cn(
-                "relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-full",
-                step.state === "done" && "bg-primary text-primary-foreground",
-                step.state === "current" && "border-[3px] border-primary bg-card text-primary",
-                step.state === "todo" && "bg-muted text-muted-foreground",
-                step.state === "stopped" &&
-                  "border-[1.5px] border-dashed border-neutral-border bg-neutral text-neutral-foreground",
-              )}
-            >
-              {step.state === "done" ? (
-                <CheckIcon aria-hidden="true" weight="bold" className="size-4" />
-              ) : step.state === "stopped" ? (
-                <StopIcon aria-hidden="true" weight="bold" className="size-4" />
-              ) : (
-                <StepIcon aria-hidden="true" weight="bold" className="size-4" />
-              )}
-            </span>
-            <span
-              className={cn(
-                "min-w-0 text-[13px] leading-tight break-words min-[360px]:text-center min-[360px]:text-xs sm:text-[13px]",
-                step.state === "done" && "font-bold text-foreground",
-                step.state === "current" && "font-extrabold text-primary",
-                step.state === "todo" && "font-semibold text-muted-foreground",
-                step.state === "stopped" && "font-semibold text-neutral-foreground",
-              )}
-            >
-              {step.label}
-              <span className="sr-only">, {stateText[step.state]}</span>
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+              >
+                {step.state === "done" ? (
+                  <CheckIcon aria-hidden="true" weight="bold" className="size-4" />
+                ) : step.state === "stopped" ? (
+                  <StopIcon aria-hidden="true" weight="bold" className="size-4" />
+                ) : (
+                  <StepIcon aria-hidden="true" weight="bold" className="size-4" />
+                )}
+              </span>
+              <span
+                className={cn(
+                  "text-[13px] leading-tight break-normal whitespace-nowrap @min-[17.5rem]:text-center @min-[17.5rem]:text-xs @min-[20rem]:text-[13px]",
+                  step.state === "done" && "font-bold text-foreground",
+                  step.state === "current" && "font-extrabold text-primary",
+                  step.state === "todo" && "font-semibold text-muted-foreground",
+                  step.state === "stopped" && "font-semibold text-neutral-foreground",
+                )}
+              >
+                {step.label}
+                <span className="sr-only">, {stateText[step.state]}</span>
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
   );
 }
 

@@ -74,6 +74,18 @@ describe("komponen inti", () => {
     expect(items[4]).toHaveTextContent("belum");
   });
 
+  it("JourneyStepper: label utuh (tidak dipecah di tengah kata), susunan mengikuti lebar wadah", () => {
+    render(<JourneyStepper journey={{ ...issued, code: "checked_in" }} isFree={false} />);
+    const list = screen.getByRole("list", { name: "Tahapan pendaftaran" });
+    // Tata letak tidak dihitung jsdom; yang dijaga: label tanpa pemenggalan paksa dan
+    // orientasi lewat container query di wadah stepper (bukan lebar layar).
+    const label = within(list).getByText("Sertifikat");
+    expect(label).toHaveClass("whitespace-nowrap", "break-normal");
+    expect(label).not.toHaveClass("break-words");
+    expect(label.parentElement).toHaveAttribute("aria-current", "step");
+    expect(list.parentElement).toHaveClass("@container");
+  });
+
   it("TicketCard merender QR (level M, >=240px) dan kode pendek mono hanya saat ticket_issued", () => {
     const { rerender } = render(
       <TicketCard

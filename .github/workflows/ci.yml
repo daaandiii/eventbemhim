@@ -71,6 +71,10 @@ jobs:
         run: npm audit --audit-level=high --omit=dev
       - name: build
         run: npm run build
+      - name: anggaran bundle
+        run: npm run check:bundle
+      - name: biome
+        run: npx biome check .
       - name: vitest
         run: npx vitest run
 

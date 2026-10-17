@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useOutletContext, useParams } from "react-router
 import { PageHeading } from "@/components/PageHeading";
 import { Perforation } from "@/components/Perforation";
 import { ErrorState, LoadingBlock } from "@/components/States";
+import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import { useOrgEvent } from "@/features/panel/api";
 import { EventStatusBadge } from "@/features/panel/components";
@@ -83,9 +84,10 @@ export default function EventLayout() {
       ) : (
         <>
           <EventHeader event={event.data} />
-          {/* Padding vertikal memberi ruang cincin fokus di dalam wadah scroll horizontal. */}
+          {/* Padding vertikal memberi ruang cincin fokus di dalam wadah scroll horizontal.
+              Label nav sengaja beda dari nama tab pertama ("Ringkasan") agar tidak rancu. */}
           <nav
-            aria-label={pt("event.tab.overview")}
+            aria-label={t("nav.panel.eventSections")}
             className="-mx-4 -my-1 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1"
           >
             <ul className={segmentTrackClass}>

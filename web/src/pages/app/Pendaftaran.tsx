@@ -4,9 +4,11 @@ import {
   BankIcon,
   CalendarBlankIcon,
   ClockCountdownIcon,
+  DotsThreeCircleIcon,
   FlagIcon,
   type Icon,
   QrCodeIcon,
+  StorefrontIcon,
   WalletIcon,
 } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -25,11 +27,17 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
-import { t } from "@/copy/id";
-import { type ChannelGroupKey, channelFee, groupChannels } from "@/features/checkout/channels";
+import { type CopyKey, t } from "@/copy/id";
 import {
+  type ChannelGroupKey,
+  channelFee,
+  channelGroup,
+  groupChannels,
+  methodGroup,
+} from "@/features/checkout/channels";
+import {
+  instructionView,
   paymentDisplay,
-  plainStep,
   rememberPaymentExtras,
 } from "@/features/checkout/paymentExtras";
 import { journeyView } from "@/features/journey/journey";
@@ -170,6 +178,17 @@ const GROUP_ICON: Record<ChannelGroupKey, Icon> = {
   qris: QrCodeIcon,
   va: BankIcon,
   ewallet: WalletIcon,
+  retail: StorefrontIcon,
+  other: DotsThreeCircleIcon,
+};
+
+/** Nama grup di legend, urutan grup dari CHANNEL_GROUP_ORDER (Gerai ritel lalu Lainnya terakhir). */
+const GROUP_LABEL: Record<ChannelGroupKey, CopyKey> = {
+  qris: "pay.group.qris",
+  va: "pay.group.va",
+  ewallet: "pay.group.ewallet",
+  retail: "pay.group.retail",
+  other: "pay.group.other",
 };
 
 const cardClass =
@@ -214,16 +233,13 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
   const groups = groupChannels(data?.items ?? [], reg.amount_idr);
   if (groups.length === 0) return <Alert tone="warning" title={t("pay.channelsEmpty")} />;
 
+  // Biaya semua grup (termasuk gerai ritel) dihitung dan ditampilkan dengan cara yang sama.
   const fee = selected ? channelFee(selected, reg.amount_idr) : 0;
   const total = reg.amount_idr + fee;
+  const selectedGroup = selected ? channelGroup(selected) : null;
   const expiryJam = selected
     ? formatClock(Date.now() + (selected.expiry_minutes ?? 120) * 60_000)
     : "";
-  const groupLabel = {
-    qris: t("pay.group.qris"),
-    va: t("pay.group.va"),
-    ewallet: t("pay.group.ewallet"),
-  };
 
   return (
     <section
@@ -239,7 +255,7 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
           <fieldset key={group.key} className="flex min-w-0 flex-col gap-2">
             <legend className="mb-2 flex items-center gap-2 text-sm leading-5 font-bold text-meta">
               <GroupIcon aria-hidden="true" weight="bold" className="size-[18px] text-primary" />
-              {groupLabel[group.key]}
+              {t(GROUP_LABEL[group.key])}
             </legend>
             {group.items.map((channel) => {
               const checked = selected?.code === channel.code;
@@ -305,7 +321,10 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
         </dl>
       ) : null}
       <p className="text-sm text-muted-foreground">{t("pay.feeNote")}</p>
-      {selected?.group.toLowerCase().includes("wallet") ? (
+      {selectedGroup === "retail" ? (
+        <p className="text-sm text-muted-foreground">{t("pay.retail.cashierFee")}</p>
+      ) : null}
+      {selectedGroup === "ewallet" ? (
         <Field label={t("pay.phone")} optional help={t("consent.phoneHelp")}>
           {(props) => (
             <Input
@@ -429,7 +448,12 @@ function PaymentCard({
     },
   });
 
+  // Hanya membaca cache pemilih kanal (tanpa request); tanpa cache grup diturunkan dari kode metode.
+  const { data: channelList } = useChannels(reg.amount_idr, false);
+  // VA memakai "Nomor Virtual Account"; gerai ritel dan kanal lain memakai "Kode pembayaran".
+  const isVa = methodGroup(payment.method, channelList?.items) === "va";
   const display = paymentDisplay(payment);
+  const instructions = instructionView(display.instructions, payment.pay_code);
   const jam = payment.expires_at ? formatClock(payment.expires_at) : "";
   const tripayUrl = payment.checkout_url ?? payment.pay_url;
   const qrisAlt = t("pay.detail.qrisAlt", {
@@ -494,28 +518,35 @@ function PaymentCard({
         ) : null}
         {payment.pay_code ? (
           <div className="flex flex-col gap-2">
-            <p className="text-sm font-bold text-muted-foreground">{t("pay.detail.vaNumber")}</p>
+            <p className="text-sm font-bold text-muted-foreground">
+              {isVa ? t("pay.detail.vaNumber") : t("pay.detail.payCode")}
+            </p>
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-3">
-              {/* 19px di HP agar 16 digit tetap satu baris mulai 360px; 22px di layar lebih lebar. */}
+              {/* Nomor VA dan kode bayar gerai: mono per 4 karakter. 19px di HP agar 16 karakter
+                  tetap satu baris mulai 360px; 22px di layar lebih lebar. */}
               <p className="font-mono text-[19px] leading-8 font-bold tracking-[0.06em] select-all min-[400px]:text-[22px] min-[400px]:tracking-[0.12em]">
                 {groupVa(payment.pay_code)}
               </p>
-              <CopyButton size="sm" value={payment.pay_code} label={t("btn.copyNumber")} />
+              <CopyButton
+                size="sm"
+                value={payment.pay_code}
+                label={isVa ? t("btn.copyNumber") : t("btn.copyCode")}
+              />
             </div>
           </div>
         ) : null}
-        {display.instructions.length ? (
+        {instructions.length ? (
           <div className="flex flex-col gap-3">
             <h3 className="font-display text-lg leading-7 font-bold md:text-xl">
               {t("pay.detail.howTo")}
             </h3>
-            {display.instructions.map((ins) => (
-              <div key={ins.title} className="rounded-2xl border border-border p-4">
-                <p className="font-bold">{plainStep(ins.title)}</p>
+            {instructions.map((ins) => (
+              <div key={ins.key} className="rounded-2xl border border-border p-4">
+                <p className="font-bold">{ins.title}</p>
                 <ol className="mt-2 list-decimal space-y-1.5 pl-6 text-base marker:font-bold marker:text-primary">
                   {ins.steps.map((step) => (
-                    <li key={step} className="pl-1">
-                      {plainStep(step)}
+                    <li key={step.key} className="pl-1">
+                      {step.text}
                     </li>
                   ))}
                 </ol>

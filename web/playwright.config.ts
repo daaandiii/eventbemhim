@@ -7,6 +7,8 @@ import { defineConfig, devices, type Project } from "@playwright/test";
  *   cd web && npx playwright test                          # chrome (atau chromium) + report-shots
  *   cd web && npx playwright test --project=chrome         # alur, publik, a11y saja
  *   cd web && npx playwright test --project=report-shots   # alur + beranda, simpan PNG laporan
+ *   cd web && npx playwright test --project=chrome --project=webkit \
+ *     --project=iphone-13 --project=pixel-5                # desktop + WebKit + HP (BL-83)
  *
  * Env: E2E_BASE_URL (default http://127.0.0.1:3017), E2E_API_URL (default = E2E_BASE_URL),
  * E2E_BROWSER=chrome|chromium, E2E_SHOTS=0 (lewati report-shots), E2E_WORKERS, E2E_TRIPAYSIM=docker.
@@ -43,6 +45,18 @@ const launchOptions = {
 const chromeUse = { ...devices["Desktop Chrome"], channel: "chrome", launchOptions };
 const chromiumUse = { ...devices["Desktop Chrome"], launchOptions };
 
+/**
+ * Lintas mesin dan HP (BL-83): halaman publik, a11y (axe di viewport project, jadi viewport HP
+ * untuk iphone-13 dan pixel-5), serta alur peserta (daftar, bayar BRIVA lewat tripaysim, tiket
+ * dan QR, axe di halaman bayar dan tiket). Alur panitia (tag @panitia: panel, pemindai, tutup
+ * event, sertifikat) tetap hanya di project desktop Chrome. Hanya jalan bila dipilih lewat
+ * --project agar run bawaan tidak membuat transaksi sandbox tambahan. WebKit butuh
+ * `npx playwright install webkit`; Pixel 5 memakai Chrome stabil bila terpasang.
+ */
+function deviceProject(name: string, use: Project["use"]): Project {
+  return { name, use, grepInvert: /@panitia/, testIgnore: explicit ? undefined : SKIP_ALL };
+}
+
 const projects: Project[] = [
   {
     name: "chrome",
@@ -68,6 +82,13 @@ const projects: Project[] = [
       timezoneId: "Asia/Jakarta",
     },
   },
+  deviceProject("webkit", { ...devices["Desktop Safari"] }),
+  deviceProject("iphone-13", { ...devices["iPhone 13"] }),
+  deviceProject("pixel-5", {
+    ...devices["Pixel 5"],
+    ...(BROWSER === "chrome" ? { channel: "chrome" } : {}),
+    launchOptions,
+  }),
 ];
 
 export default defineConfig({

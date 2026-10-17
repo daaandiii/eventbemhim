@@ -1,5 +1,5 @@
 import { ListIcon } from "@phosphor-icons/react";
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { logout, useAuth } from "@/auth/store";
 import { Logo, Wordmark } from "@/components/Logo";
@@ -19,24 +19,83 @@ function navClass({ isActive }: { isActive: boolean }): string {
 
 /**
  * Menu ringkas di bawah md: Panel, Admin, dan Keluar disembunyikan dari baris header di HP dan
- * tablet sempit, jadi disediakan lewat <details> (aksesibel bawaan, tanpa JS tambahan).
- * Tertutup saat dipilih.
+ * tablet sempit, jadi disediakan lewat <details> (tetap berfungsi tanpa JS). Perilaku tambahan:
+ * aria-expanded di tombol menu mengikuti keadaan buka/tutup; Escape menutup dan mengembalikan
+ * fokus ke tombol menu; memilih item juga menutup dan mengembalikan fokus ke tombol menu (bila
+ * rute berganti, fokus lalu dipindah ke h1 halaman baru oleh useFocusHeadingOnNavigate); pindah
+ * rute dengan cara lain, ketuk di luar menu, atau Tab keluar dari menu menutupnya tanpa merebut
+ * fokus, sehingga menu yang mengambang tidak menutupi elemen yang sedang difokus.
  */
 function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean }) {
-  const ref = useRef<HTMLDetailsElement>(null);
-  const close = () => {
-    if (ref.current) ref.current.open = false;
-  };
+  const detailsRef = useRef<HTMLDetailsElement>(null);
+  const summaryRef = useRef<HTMLElement>(null);
+  const [open, setOpen] = useState(false);
+  const { pathname } = useLocation();
+
+  /** Tutup tanpa memindahkan fokus; state ikut lewat event toggle. */
+  const close = useCallback(() => {
+    if (detailsRef.current?.open) detailsRef.current.open = false;
+  }, []);
+  /** Tutup lalu kembalikan fokus ke tombol menu agar fokus tidak hilang ke body. */
+  const closeToButton = useCallback(() => {
+    close();
+    summaryRef.current?.focus();
+  }, [close]);
+
+  // Setiap pergantian rute (tautan menu, tombol kembali peramban, tautan lain) menutup menu.
+  const lastPathname = useRef(pathname);
+  useEffect(() => {
+    if (lastPathname.current === pathname) return;
+    lastPathname.current = pathname;
+    close();
+  }, [pathname, close]);
+
+  // Selama terbuka: Escape menutup (fokus kembali ke tombol menu), ketuk di luar menu menutup.
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape") return;
+      const active = document.activeElement;
+      const focusInside =
+        !active || active === document.body || detailsRef.current?.contains(active);
+      event.preventDefault();
+      if (focusInside) closeToButton();
+      else close();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (!detailsRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [open, close, closeToButton]);
+
   const item =
     "flex min-h-11 w-full items-center rounded-md px-3 text-left text-[15px] font-semibold text-foreground hover:bg-muted";
   return (
     <li className="relative md:hidden">
-      <details ref={ref}>
+      <details
+        ref={detailsRef}
+        onToggle={(event) => setOpen(event.currentTarget.open)}
+        onBlur={(event) => {
+          // Fokus pindah ke elemen lain di luar menu (Tab, Shift+Tab). relatedTarget null = klik
+          // area tak terfokus atau jendela kehilangan fokus; itu ditangani pointerdown.
+          const next = event.relatedTarget;
+          if (next instanceof Node && !event.currentTarget.contains(next)) close();
+        }}
+      >
+        {/* biome-ignore lint/a11y/useAriaPropsSupportedByRole: ARIA in HTML mengizinkan atribut peran button (termasuk aria-expanded) pada summary milik details; axe memetakannya ke button. Dipasang eksplisit agar keadaan buka/tutup terbaca di semua pembaca layar. */}
         <summary
+          ref={summaryRef}
           aria-label={t("nav.more")}
+          aria-expanded={open}
           className={cn(
             navClass({ isActive: false }),
             "min-w-11 cursor-pointer list-none justify-center [&::-webkit-details-marker]:hidden",
+            open && "bg-white/12",
           )}
         >
           <ListIcon aria-hidden="true" weight="bold" className="size-6" />
@@ -44,14 +103,14 @@ function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean
         <ul className="surface-default absolute top-full right-0 z-50 mt-2 flex w-56 flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-card-foreground shadow-overlay">
           {hasPanel ? (
             <li>
-              <NavLink to="/panel" onClick={close} className={item}>
+              <NavLink to="/panel" onClick={closeToButton} className={item}>
                 {t("nav.panel")}
               </NavLink>
             </li>
           ) : null}
           {isAdmin ? (
             <li>
-              <NavLink to="/admin" onClick={close} className={item}>
+              <NavLink to="/admin" onClick={closeToButton} className={item}>
                 {t("nav.admin")}
               </NavLink>
             </li>
@@ -61,7 +120,7 @@ function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean
               type="button"
               className={item}
               onClick={() => {
-                close();
+                closeToButton();
                 void logout();
               }}
             >
@@ -81,7 +140,10 @@ function SiteHeader() {
   const hasPanel = Boolean(user?.memberships?.length);
   return (
     <header className="surface-inverse bg-primary text-primary-foreground">
-      <div className="mx-auto flex min-h-16 w-full max-w-[72rem] items-center justify-between gap-2 px-4 py-2 sm:px-6 md:min-h-[76px] lg:px-8">
+      {/* flex-wrap + nav ml-auto: pada ukuran teks bawaan tetap satu baris; bila pengguna
+          memperbesar teks atau jarak huruf (WCAG 1.4.4, 1.4.12), navigasi turun ke baris kedua
+          alih-alih meluber dan memaksa gulir horizontal. */}
+      <div className="mx-auto flex min-h-16 w-full max-w-[72rem] flex-wrap items-center justify-between gap-2 px-4 py-2 sm:px-6 md:min-h-[76px] lg:px-8">
         <Link
           to="/"
           className="flex min-h-11 min-w-11 shrink-0 items-center gap-2.5 rounded-lg sm:gap-3"
@@ -96,7 +158,7 @@ function SiteHeader() {
             )}
           />
         </Link>
-        <nav aria-label={t("nav.main")}>
+        <nav aria-label={t("nav.main")} className="ml-auto">
           <ul className="flex items-center gap-0.5 md:gap-1">
             <li>
               <NavLink to="/events" className={navClass}>
@@ -164,7 +226,9 @@ function SiteFooter() {
   return (
     <footer className="surface-inverse mt-auto bg-ink pb-[env(safe-area-inset-bottom)] text-ink-foreground">
       <div className="mx-auto w-full max-w-[72rem] px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-col gap-4 pt-7 pb-4 sm:flex-row sm:items-center sm:justify-between">
+        {/* Empat tautan baru muat sebaris dengan logo mulai lg; di bawahnya tautan di bawah logo
+            agar tagline tidak terlipat dan tautan tidak menumpuk rata kanan. */}
+        <div className="flex flex-col gap-4 pt-7 pb-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3.5">
             <Logo size={38} tile />
             <div className="min-w-0">
@@ -172,10 +236,20 @@ function SiteFooter() {
               <p className="mt-1 text-sm text-ink-muted">{t("home.title")}</p>
             </div>
           </div>
-          <ul className="flex flex-wrap gap-x-6">
+          <ul className="flex flex-wrap gap-x-6 lg:justify-end">
             <li>
               <Link to="/privasi" className={link}>
                 {t("footer.privacy")}
+              </Link>
+            </li>
+            <li>
+              <Link to="/syarat" className={link}>
+                {t("footer.terms")}
+              </Link>
+            </li>
+            <li>
+              <Link to="/kebijakan-refund" className={link}>
+                {t("footer.refundPolicy")}
               </Link>
             </li>
             <li>

@@ -1,8 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { HttpResponse, http } from "msw/http";
 import { describe, expect, it } from "vitest";
 import type { Journey } from "@/api/types";
 import { authStore } from "@/auth/store";
+import { t } from "@/copy/id";
+import { makePayment } from "@/mocks/data";
 import { db, resetMockDb } from "@/mocks/handlers";
+import { server } from "@/mocks/server";
 import { journeyNote } from "@/pages/app/JourneyCard";
 import { initials } from "@/pages/app/Profil";
 import { renderApp } from "@/test/render";
@@ -23,6 +27,29 @@ function login() {
 function journey(code: Journey["code"]): Journey {
   return { code, flags: [], reason: null, next_action: { kind: "none", deadline_at: null } };
 }
+
+/** Pendaftaran menunggu bayar tanpa kode aktif, sehingga pemilih kanal tampil. */
+function withoutPayment() {
+  const reg = db.registrations.find((r) => r.id === AWAITING_ID);
+  if (reg) reg.payment = null;
+}
+
+/** Section pemilih kanal (selector yang sama dengan e2e). */
+function findPicker(): Promise<HTMLElement> {
+  return waitFor(
+    () => {
+      const el = document.querySelector<HTMLElement>('section[aria-labelledby="pilih-metode"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    },
+    { timeout: 3000 },
+  );
+}
+
+const legends = (picker: HTMLElement) =>
+  within(picker)
+    .getAllByRole("group")
+    .map((g) => g.querySelector("legend")?.textContent);
 
 describe("area peserta arah B", () => {
   it("journeyNote: langkah berikutnya, tuntas, atau berhenti", () => {
@@ -125,25 +152,17 @@ describe("area peserta arah B", () => {
     );
   });
 
-  it("checkout: kanal urut QRIS, Virtual Account, E-wallet; Total bayar muncul setelah memilih", async () => {
+  it("checkout: kanal urut QRIS, Virtual Account, E-wallet, Gerai ritel; Total bayar muncul setelah memilih", async () => {
     login();
-    const reg = db.registrations.find((r) => r.id === AWAITING_ID);
-    if (reg) reg.payment = null;
+    withoutPayment();
     renderApp(`/app/pendaftaran/${AWAITING_ID}`);
-    const picker = await waitFor(
-      () => {
-        const el = document.querySelector<HTMLElement>('section[aria-labelledby="pilih-metode"]');
-        expect(el).not.toBeNull();
-        return el as HTMLElement;
-      },
-      { timeout: 3000 },
+    const picker = await findPicker();
+    expect(legends(picker)).toEqual(["QRIS", "Virtual Account", "E-wallet", "Gerai ritel"]);
+    const retail = within(picker).getAllByRole("group").at(-1) as HTMLElement;
+    expect(within(retail).getByRole("radio", { name: /Alfamart/ })).toHaveAttribute(
+      "value",
+      "ALFAMART",
     );
-    const groups = within(picker).getAllByRole("group");
-    expect(groups.map((g) => g.querySelector("legend")?.textContent)).toEqual([
-      "QRIS",
-      "Virtual Account",
-      "E-wallet",
-    ]);
     expect(within(picker).queryByText("Total bayar", { exact: true })).toBeNull();
     expect(within(picker).getByRole("button", { name: "Lanjutkan" })).toBeDisabled();
 
@@ -168,6 +187,144 @@ describe("area peserta arah B", () => {
       screen.getByText(/tidak bisa dibatalkan selama ada kode pembayaran aktif/),
     ).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Batalkan pendaftaran" })).toBeNull();
+  });
+
+  it("checkout gerai ritel: biaya seperti kanal lain, catatan kasir, lalu kode pembayaran", async () => {
+    login();
+    withoutPayment();
+    renderApp(`/app/pendaftaran/${AWAITING_ID}`);
+    const picker = await findPicker();
+    const retail = within(picker).getAllByRole("group").at(-1) as HTMLElement;
+    const alfamart = within(retail).getByRole("radio", { name: /Alfamart/ });
+    expect(alfamart.closest("label")).toHaveTextContent("+Rp3.000");
+    expect(within(picker).queryByText(t("pay.retail.cashierFee"))).toBeNull();
+
+    fireEvent.click(alfamart);
+    expect(within(picker).getByText("Biaya layanan")).toBeInTheDocument();
+    expect(within(picker).getByText("Rp3.000")).toBeInTheDocument();
+    expect(within(picker).getByText("Total bayar", { exact: true })).toBeInTheDocument();
+    expect(within(picker).getByText("Rp28.000")).toBeInTheDocument();
+    expect(within(picker).getByText(t("pay.retail.cashierFee"))).toBeInTheDocument();
+    expect(within(picker).queryByLabelText(/Nomor HP/)).toBeNull();
+
+    // Catatan kasir hanya untuk gerai ritel.
+    fireEvent.click(within(picker).getByRole("radio", { name: /BRI Virtual Account/ }));
+    expect(within(picker).queryByText(t("pay.retail.cashierFee"))).toBeNull();
+    fireEvent.click(within(picker).getByRole("radio", { name: /Alfamart/ }));
+
+    fireEvent.click(within(picker).getByRole("button", { name: "Lanjutkan" }));
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Buat kode pembayaran" }));
+    const heading = await screen.findByRole(
+      "heading",
+      { name: "Selesaikan pembayaran" },
+      { timeout: 3000 },
+    );
+    const card = heading.closest("section") as HTMLElement;
+    expect(within(card).getByText("Kode pembayaran")).toBeInTheDocument();
+    expect(within(card).queryByText("Nomor Virtual Account")).toBeNull();
+    expect(within(card).getByText("8808 1234 5678 9012")).toHaveClass("font-mono");
+    expect(within(card).getByRole("button", { name: "Salin kode" })).toBeInTheDocument();
+    expect(within(card).getByText("Rp28.000")).toBeInTheDocument();
+    sessionStorage.clear();
+  });
+
+  it("checkout: group_key backend baru dipakai, grup tak dikenal tampil di Lainnya", async () => {
+    login();
+    withoutPayment();
+    const base = {
+      type: "direct",
+      fee_flat_idr: 3500,
+      fee_percent: 0,
+      fee_customer_idr: 3500,
+      minimum_amount_idr: 10000,
+      maximum_amount_idr: null,
+      icon_url: null,
+      expiry_minutes: 60,
+      requires_phone: false,
+    };
+    server.use(
+      http.get("*/api/v1/payments/channels", () =>
+        HttpResponse.json({
+          payment_mode: "sandbox",
+          items: [
+            {
+              ...base,
+              code: "CONTOH_LAIN",
+              name: "Kanal contoh",
+              group: "Baru",
+              group_key: "other",
+            },
+            {
+              ...base,
+              code: "GERAI_CONTOH",
+              name: "Gerai contoh",
+              group: "Toko",
+              group_key: "retail",
+            },
+            { ...base, code: "QRIS2", name: "QRIS", group: "E-Wallet", group_key: "qris" },
+            { ...base, code: "BRIVA", name: "BRI VA", group: "Virtual Account", group_key: "va" },
+          ],
+        }),
+      ),
+    );
+    renderApp(`/app/pendaftaran/${AWAITING_ID}`);
+    const picker = await findPicker();
+    expect(legends(picker)).toEqual(["QRIS", "Virtual Account", "Gerai ritel", "Lainnya"]);
+    const [, , retail, other] = within(picker).getAllByRole("group") as HTMLElement[];
+    expect(
+      within(retail as HTMLElement).getByRole("radio", { name: /Gerai contoh/ }),
+    ).toBeVisible();
+    expect(within(other as HTMLElement).getByRole("radio", { name: /Kanal contoh/ })).toBeVisible();
+    expect(within(picker).getByRole("radio", { name: /BRI VA/ })).toHaveAttribute("value", "BRIVA");
+  });
+
+  it("pembayaran gerai ritel: kode bayar mono dengan tombol salin, langkah Tripay terisi", async () => {
+    login();
+    const reg = db.registrations.find((r) => r.id === AWAITING_ID);
+    if (!reg) throw new Error("data contoh pendaftaran tidak ada");
+    reg.payment = makePayment(reg.id, {
+      method: "INDOMARET",
+      method_name: "Indomaret",
+      fee_customer_idr: 3500,
+      total_idr: 28500,
+      pay_code: "TP1234567890ABCD",
+      instructions: [
+        {
+          title: "Pembayaran di <b>Indomaret</b>",
+          steps: [
+            "Datang ke gerai Indomaret terdekat.",
+            "Sampaikan ke kasir ingin membayar <b>Tripay</b>.",
+            "Berikan kode bayar (<b>{{pay_code}}</b>) ke kasir.",
+            "Simpan struk sebagai bukti pembayaran.",
+          ],
+        },
+      ],
+    });
+    renderApp(`/app/pendaftaran/${AWAITING_ID}`);
+    const heading = await screen.findByRole(
+      "heading",
+      { name: "Selesaikan pembayaran" },
+      { timeout: 3000 },
+    );
+    const card = heading.closest("section") as HTMLElement;
+    expect(within(card).getByText("Rp28.500")).toBeInTheDocument();
+    expect(within(card).getByText("Indomaret")).toBeInTheDocument();
+    expect(within(card).getByText("Kode pembayaran")).toBeInTheDocument();
+    expect(within(card).queryByText("Nomor Virtual Account")).toBeNull();
+    expect(within(card).getByText("TP12 3456 7890 ABCD")).toHaveClass("font-mono");
+    expect(within(card).getByRole("button", { name: "Salin kode" })).toBeInTheDocument();
+    expect(within(card).getByText("Pembayaran di Indomaret")).toBeInTheDocument();
+    expect(
+      within(card)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual([
+      "Datang ke gerai Indomaret terdekat.",
+      "Sampaikan ke kasir ingin membayar Tripay.",
+      "Berikan kode bayar (TP1234567890ABCD) ke kasir.",
+      "Simpan struk sebagai bukti pembayaran.",
+    ]);
   });
 
   it("sertifikat: badge terbit, nomor, spesimen, unduh dan salin tautan", async () => {

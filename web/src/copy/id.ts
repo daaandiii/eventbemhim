@@ -33,12 +33,15 @@ export const id = {
   "nav.panel.audit": "Audit",
   "nav.panel.refunds": "Pengembalian dana",
   "nav.panel.orgPicker": "Pilih penyelenggara",
+  "nav.panel.eventSections": "Bagian event",
   "nav.admin.users": "Pengguna",
   "nav.admin.orgs": "Penyelenggara",
   "nav.admin.integration": "Integrasi",
   "nav.admin.auditVerify": "Verifikasi audit",
   "footer.privacy": "Privasi",
   "footer.about": "Tentang prototipe",
+  "footer.terms": "Syarat & Ketentuan",
+  "footer.refundPolicy": "Kebijakan Refund",
   "footer.controller": "Data pribadi dikelola oleh {PDP_CONTROLLER_NAME}.",
   "brand.logoAlt": "Logo UNIPI",
 
@@ -234,13 +237,13 @@ export const id = {
   "journey.expired.cta": "Daftar lagi",
   "journey.expired_refund.title": "Pembayaran masuk setelah kuota penuh",
   "journey.expired_refund.help":
-    "Pembayaran Anda tercatat, tetapi kursi sudah habis. Panitia akan mengembalikan dana Anda.",
+    "Pembayaran Anda tercatat, tetapi kursi sudah habis sehingga tiket tidak dapat diterbitkan. Panitia akan menghubungi Anda untuk menyampaikan keputusan pengembalian dana.",
   "journey.cancelled.title": "Pendaftaran dibatalkan",
   "journey.cancelled_participant.help":
     "Anda membatalkan pendaftaran ini. Anda bisa mendaftar lagi selama kuota masih ada.",
   "journey.cancelled_participant.cta": "Daftar lagi",
   "journey.cancelled_event.help":
-    "Penyelenggara membatalkan event ini. Bila Anda sudah membayar, dana akan dikembalikan.",
+    "Penyelenggara membatalkan event ini. Bila Anda sudah membayar, panitia akan menghubungi Anda untuk menyampaikan keputusan pengembalian dana.",
   "journey.cancelled_other.help":
     "Pendaftaran ini tidak aktif lagi. Hubungi panitia bila ada pertanyaan.",
   "journey.cancelled.cta": "Lihat event lain",
@@ -249,7 +252,7 @@ export const id = {
     "Pembayaran {jumlah} sudah dikembalikan dan tiket Anda tidak berlaku lagi.",
   "journey.refunded.cta": "Lihat event lain",
   "notice.duplicatePayment":
-    "Kami menerima dua pembayaran untuk pendaftaran ini. Pembayaran kedua akan dikembalikan oleh panitia.",
+    "Kami menerima dua pembayaran untuk pendaftaran ini. Panitia akan menghubungi Anda untuk menyampaikan keputusan atas pembayaran kedua.",
   "notice.lateAccepted":
     "Pembayaran Anda masuk setelah batas waktu, tetapi kursi masih tersedia. Tiket Anda tetap diterbitkan.",
   "notice.updated": "Diperbarui {n} detik lalu",
@@ -272,8 +275,12 @@ export const id = {
   "pay.group.qris": "QRIS",
   "pay.group.va": "Virtual Account",
   "pay.group.ewallet": "E-wallet",
+  "pay.group.retail": "Gerai ritel",
+  "pay.group.other": "Lainnya",
   "pay.feeNote":
     "Biaya layanan pembayaran ditanggung peserta dan sudah termasuk dalam total bayar.",
+  "pay.retail.cashierFee":
+    "Gerai ritel dapat mengenakan biaya tambahan di kasir, di luar total bayar.",
   "pay.ticketPrice": "Harga tiket",
   "pay.fee": "Biaya layanan",
   "pay.total": "Total bayar",
@@ -469,6 +476,7 @@ export const id = {
   "kpi.ofCapacity": "dari {n} kursi",
   "live.on": "Langsung",
   "live.off": "Koneksi langsung terputus. Data diperbarui tiap 15 detik.",
+  "live.announce": "Hadir sekarang: {n} dari {total} peserta lunas.",
   "funnel.title": "Berapa pendaftar yang sampai ke tiap tahap?",
   "funnel.steps": "Daftar, Lunas, Tiket terbit, Hadir, Sertifikat",
   "funnel.label": "{n} ({persen})",

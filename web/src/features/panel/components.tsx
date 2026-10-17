@@ -30,6 +30,7 @@ import { streamUrl } from "@/api/sse";
 import { CopyButton } from "@/components/CopyButton";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { DemoChip, StatusBadge } from "@/components/StatusBadge";
+import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import type { Tone } from "@/features/journey/journey";
 import {
@@ -286,10 +287,64 @@ export function useOrgStream(orgId: string, eventId: string | undefined): Stream
   return state;
 }
 
+/** Jeda minimum antarpengumuman pembaca layar penghitung hadir (MASTER §9.6). */
+const ATTENDANCE_ANNOUNCE_GAP_MS = 30_000;
+
+/**
+ * Teks wilayah live penghitung hadir. Hanya berubah saat angka hadir berubah: refetch dengan angka
+ * sama (jam "Diperbarui" baru, status koneksi) tidak diumumkan. Paling sering sekali per 30 detik;
+ * perubahan di dalam jeda digabung lalu diumumkan dengan angka terbaru saat jeda habis. Angka awal
+ * tidak diumumkan karena sudah terbaca bersama isi halaman.
+ */
+function useAttendanceAnnouncement(attended?: number, confirmed?: number): string {
+  const [message, setMessage] = useState("");
+  const latest = useRef({ attended, confirmed });
+  const announced = useRef<number | undefined>(undefined);
+  const lastAt = useRef(Number.NEGATIVE_INFINITY);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => {
+    latest.current = { attended, confirmed };
+  });
+  useEffect(() => {
+    if (attended === undefined) return;
+    if (announced.current === undefined) {
+      announced.current = attended;
+      return;
+    }
+    if (attended === announced.current || timer.current !== undefined) return;
+    const flush = () => {
+      timer.current = undefined;
+      const current = latest.current;
+      if (current.attended === undefined || current.attended === announced.current) return;
+      announced.current = current.attended;
+      lastAt.current = Date.now();
+      setMessage(
+        t("live.announce", {
+          n: formatNumber(current.attended),
+          total: formatNumber(current.confirmed ?? 0),
+        }),
+      );
+    };
+    const wait = lastAt.current + ATTENDANCE_ANNOUNCE_GAP_MS - Date.now();
+    if (wait <= 0) flush();
+    else timer.current = setTimeout(flush, wait);
+  }, [attended]);
+  useEffect(
+    () => () => {
+      clearTimeout(timer.current);
+      timer.current = undefined;
+    },
+    [],
+  );
+  return message;
+}
+
 /**
  * Penghitung hadir langsung: polling attendance-summary (jalur utama) + SSE (akselerator).
  * Hanya isi (angka, konteks, batang, status koneksi); kartu pembungkus dari pemanggil.
  * tone "teal" untuk kartu teal (angka putih, batang lime), "light" untuk kartu putih.
+ * Pembaca layar hanya diberi tahu perubahan angka hadir (useAttendanceAnnouncement); status
+ * koneksi dan jam "Diperbarui" tetap terlihat tetapi di luar wilayah live.
  */
 export function LiveAttendance({
   orgId,
@@ -307,6 +362,7 @@ export function LiveAttendance({
   const streamState = useOrgStream(stream ? orgId : "", eventId);
   const live = streamState === "open";
   const summary = useAttendanceSummary(orgId, eventId, live ? 30_000 : 15_000);
+  const announcement = useAttendanceAnnouncement(summary.data?.attended, summary.data?.confirmed);
   if (summary.isPending) return <LoadingBlock rows={1} />;
   if (summary.isError) {
     // Kotak galat berlatar terang: cincin fokus kembali teal walau kartunya teal.
@@ -351,7 +407,6 @@ export function LiveAttendance({
           "mt-auto flex flex-wrap items-center gap-x-3 gap-y-2 pt-1 text-sm",
           onTeal ? "text-ink-muted" : "text-muted-foreground",
         )}
-        aria-live="polite"
       >
         {live ? (
           <StatusBadge tone="success" label={pt("live.on")} icon={BroadcastIcon} size="sm" />
@@ -362,6 +417,9 @@ export function LiveAttendance({
           </span>
         )}
         <span>{pt("live.updated", { jam: formatClock(s.generated_at) })}</span>
+      </p>
+      <p className="sr-only" aria-live="polite" aria-atomic="true">
+        {announcement}
       </p>
     </div>
   );

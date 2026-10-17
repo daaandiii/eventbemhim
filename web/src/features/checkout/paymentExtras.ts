@@ -62,11 +62,50 @@ const ENTITIES: Record<string, string> = {
 /**
  * Langkah Tripay sebagai teks polos (PLAN §7, allow_html=0). Bila server masih mengirim HTML
  * (mis. `<b>BRIVA</b>`), tag dibuang dan entitas dasar didekode; tidak pernah dirender sebagai HTML.
+ * Placeholder `{{pay_code}}` (bentuk endpoint payment/instruction Tripay) diisi kode bayar bila ada.
  */
-export function plainStep(step: string): string {
-  return step
+export function plainStep(step: string, payCode?: string | null): string {
+  const text = step
     .replace(/<[^>]*>/g, "")
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (m) => ENTITIES[m] ?? m)
     .replace(/\s+/g, " ")
     .trim();
+  return payCode ? text.replace(/\{\{\s*pay_code\s*\}\}/g, payCode) : text;
+}
+
+export type InstructionView = {
+  key: string;
+  title: string;
+  steps: { key: string; text: string }[];
+};
+
+/**
+ * Instruksi siap tampil untuk semua kanal (VA, gerai ritel, dan lainnya): teks polos, kode bayar
+ * terisi, dan kunci React unik walau judul atau langkah berulang (mis. "Klik Lanjut" muncul
+ * beberapa kali di langkah BRImo), agar tidak ada langkah yang hilang atau tertukar saat render.
+ */
+export function instructionView(
+  instructions: NonNullable<Payment["instructions"]>,
+  payCode?: string | null,
+): InstructionView[] {
+  const titleKeys = uniqueKeys(instructions.map((ins) => ins.title));
+  return instructions.map((ins, i) => {
+    const steps = Array.isArray(ins.steps) ? ins.steps : [];
+    const stepKeys = uniqueKeys(steps);
+    return {
+      key: titleKeys[i],
+      title: plainStep(ins.title, payCode),
+      steps: steps.map((step, j) => ({ key: stepKeys[j], text: plainStep(step, payCode) })),
+    };
+  });
+}
+
+/** Teks apa adanya sebagai kunci; kemunculan ke-n berikutnya diberi akhiran #n. */
+function uniqueKeys(texts: readonly string[]): string[] {
+  const seen = new Map<string, number>();
+  return texts.map((text) => {
+    const n = (seen.get(text) ?? 0) + 1;
+    seen.set(text, n);
+    return n === 1 ? text : `${text}#${n}`;
+  });
 }

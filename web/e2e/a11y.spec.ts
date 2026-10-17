@@ -1,44 +1,15 @@
-import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { apiContext, apiLogin, orgIdFor } from "./support/api";
+import { expectNoSeriousViolations } from "./support/axe";
 import { accounts, SEED_EVENT_SLUG } from "./support/env";
 import { loginUI, waitH1 } from "./support/ui";
 
 /**
- * axe di 6 layar kunci (PLAN §7 Aksesibilitas, M7): 0 pelanggaran serious/critical.
- * Tag WCAG 2.0/2.1/2.2 A+AA. Hasil lengkap dilampirkan sebagai JSON per layar.
+ * axe di layar kunci (PLAN §7 Aksesibilitas, M7): 0 pelanggaran serious/critical, tag WCAG
+ * 2.0/2.1/2.2 A+AA, hasil lengkap dilampirkan sebagai JSON per layar. Berjalan di viewport tiap
+ * project: desktop (chrome, webkit) dan HP (iphone-13, pixel-5). Halaman bayar dan tiket diperiksa
+ * di flows.spec.ts karena butuh pendaftaran yang sedang berjalan.
  */
-const TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
-
-async function expectNoSeriousViolations(page: Page, screen: string) {
-  const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
-  await test.info().attach(`axe-${screen}.json`, {
-    body: JSON.stringify(
-      {
-        url: page.url(),
-        violations: results.violations.map((v) => ({
-          id: v.id,
-          impact: v.impact,
-          help: v.help,
-          nodes: v.nodes.length,
-          targets: v.nodes.slice(0, 5).map((n) => n.target.join(" ")),
-        })),
-        passes: results.passes.length,
-        incomplete: results.incomplete.length,
-      },
-      null,
-      2,
-    ),
-    contentType: "application/json",
-  });
-  const blocking = results.violations.filter(
-    (v) => v.impact === "serious" || v.impact === "critical",
-  );
-  const summary = blocking
-    .map((v) => `${v.id} (${v.impact}, ${v.nodes.length} node): ${v.nodes[0]?.target.join(" ")}`)
-    .join("\n");
-  expect(blocking, `${screen}: pelanggaran serious/critical\n${summary}`).toEqual([]);
-}
 
 test("a11y beranda", async ({ page }) => {
   await page.goto("/");
@@ -51,6 +22,15 @@ test("a11y detail event", async ({ page }) => {
   await waitH1(page);
   await expect(page.getByText("Rp25.000").first()).toBeVisible();
   await expectNoSeriousViolations(page, "detail-event");
+});
+
+test("a11y syarat dan kebijakan refund", async ({ page }) => {
+  await page.goto("/syarat");
+  await waitH1(page, "Syarat dan Ketentuan");
+  await expectNoSeriousViolations(page, "syarat");
+  await page.goto("/kebijakan-refund");
+  await waitH1(page, "Kebijakan Refund");
+  await expectNoSeriousViolations(page, "kebijakan-refund");
 });
 
 test("a11y login", async ({ page }) => {
@@ -75,6 +55,24 @@ test("a11y panel dashboard", async ({ page }) => {
   await waitH1(page);
   await expect(page.getByText("Pendaftar", { exact: true }).first()).toBeVisible();
   await expectNoSeriousViolations(page, "panel-dashboard");
+});
+
+test("a11y menu HP terbuka (header di bawah md)", async ({ page, isMobile }) => {
+  test.skip(!isMobile, "Menu details hanya tampil di bawah md; diperiksa di project HP.");
+  await loginUI(page, accounts.panitia);
+  await waitH1(page);
+  const menu = page.getByRole("navigation", { name: "Navigasi utama" });
+  const toggle = menu.getByLabel("Menu lainnya");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const panel = menu.getByRole("link", { name: "Panel panitia" });
+  await expect(panel).toBeVisible();
+  await expectNoSeriousViolations(page, "menu-hp");
+  // Escape menutup menu dan mengembalikan fokus ke tombol menu (MASTER §13).
+  await page.keyboard.press("Escape");
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toBeHidden();
+  await expect(toggle).toBeFocused();
 });
 
 test("a11y scanner gerbang", async ({ page }) => {

@@ -137,7 +137,9 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1.1fr_1fr]">
+      {/* items-start: kartu Hadir sekarang setinggi isinya, tidak ditarik setinggi kartu funnel
+          (dulu menyisakan ruang kosong besar di tengah kartu pada layar lebar). */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[1.1fr_1fr]">
         <Funnel steps={d.funnel} />
         <Card title={pt("kpi.attendingNow")}>
           {upcoming.length === 0 ? (

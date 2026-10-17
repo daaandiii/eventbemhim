@@ -263,14 +263,14 @@ Langkah stepper: `step.register` Daftar, `step.pay` Bayar, `step.ticket` Tiket, 
 | certificate_issued | Sertifikat terbit | Sertifikat Anda siap diunduh. Siapa pun bisa memeriksa keasliannya lewat kode verifikasi. | Unduh sertifikat |
 | absent | Tidak hadir | Tidak ada catatan kehadiran untuk tiket ini, jadi sertifikat tidak diterbitkan. Hubungi panitia bila Anda sebenarnya hadir. | (tanpa CTA) |
 | expired | Pembayaran kedaluwarsa | Batas waktu bayar sudah lewat dan kursi Anda dilepas. Anda bisa mendaftar lagi selama kuota masih ada. | Daftar lagi |
-| expired + pengembalian diproses | Pembayaran masuk setelah kuota penuh | Pembayaran Anda tercatat, tetapi kursi sudah habis. Panitia akan mengembalikan dana Anda. | (tanpa CTA) |
+| expired + bayar setelah kuota penuh | Pembayaran masuk setelah kuota penuh | Pembayaran Anda tercatat, tetapi kursi sudah habis sehingga tiket tidak dapat diterbitkan. Panitia akan menghubungi Anda untuk menyampaikan keputusan pengembalian dana. | (tanpa CTA) |
 | cancelled, reason=participant | Pendaftaran dibatalkan | Anda membatalkan pendaftaran ini. Anda bisa mendaftar lagi selama kuota masih ada. | Daftar lagi |
-| cancelled, reason=event_cancelled | Pendaftaran dibatalkan | Penyelenggara membatalkan event ini. Bila Anda sudah membayar, dana akan dikembalikan. | Lihat event lain |
+| cancelled, reason=event_cancelled | Pendaftaran dibatalkan | Penyelenggara membatalkan event ini. Bila Anda sudah membayar, panitia akan menghubungi Anda untuk menyampaikan keputusan pengembalian dana. | Lihat event lain |
 | cancelled, reason lain | Pendaftaran dibatalkan | Pendaftaran ini tidak aktif lagi. Hubungi panitia bila ada pertanyaan. | Lihat event lain |
 | refunded | Dana dikembalikan | Pembayaran {jumlah} sudah dikembalikan dan tiket Anda tidak berlaku lagi. | Lihat event lain |
 
 Pemberitahuan tambahan:
-- `notice.duplicatePayment`: Kami menerima dua pembayaran untuk pendaftaran ini. Pembayaran kedua akan dikembalikan oleh panitia.
+- `notice.duplicatePayment`: Kami menerima dua pembayaran untuk pendaftaran ini. Panitia akan menghubungi Anda untuk menyampaikan keputusan atas pembayaran kedua.
 - `notice.lateAccepted`: Pembayaran Anda masuk setelah batas waktu, tetapi kursi masih tersedia. Tiket Anda tetap diterbitkan.
 - `notice.updated`: Diperbarui {n} detik lalu
 - `toast.ticketReady`: Tiket Anda sudah terbit.

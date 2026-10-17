@@ -1,0 +1,15 @@
+# EventBEMHIM (BL-67). Halaman publik boleh dirayapi: beranda, daftar dan detail event,
+# serta halaman privasi, syarat, dan kebijakan refund. Area akun peserta, panel panitia,
+# admin, sistem absensi, dan API tidak untuk mesin pencari.
+# /verify/ juga dilarang karena halaman verifikasi sertifikat memuat nama penerima.
+# Aturan terpanjang yang cocok berlaku (RFC 9309), jadi /apple-touch-icon.png tetap boleh.
+User-agent: *
+Allow: /
+Allow: /events
+Disallow: /app
+Disallow: /panel
+Disallow: /admin
+Disallow: /absensi
+Disallow: /api
+Disallow: /verify/
+Allow: /apple-touch-icon.png

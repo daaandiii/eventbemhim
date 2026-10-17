@@ -10,15 +10,18 @@ import {
   waitCertificate,
   waitTicketReady,
 } from "./support/api";
+import { expectNoSeriousViolations } from "./support/axe";
 import { accounts, mask } from "./support/env";
 import { tripaysimPaid } from "./support/tripaysim";
 import { loginUI, newProjectContext, shot, waitH1 } from "./support/ui";
 
 /**
  * Alur UI ujung ke ujung terhadap stack berjalan (PLAN §4.0, M7):
- * (1) peserta daftar event berbayar, bayar BRIVA (Tripay sandbox nyata), tripaysim PAID, tiket + QR;
+ * (1) peserta daftar event berbayar, bayar BRIVA (Tripay sandbox nyata), tripaysim PAID, tiket + QR,
+ *     dengan axe di halaman bayar dan tiket (viewport project, termasuk HP);
  * (2) panitia dashboard, peserta, 360, gerbang, scan VALID lalu DUPLIKAT, tutup event,
- *     sertifikat terbit, verifikasi publik.
+ *     sertifikat terbit, verifikasi publik. Tag @panitia: hanya di project desktop Chrome
+ *     (project webkit, iphone-13, pixel-5 menyaringnya lewat grepInvert, BL-83).
  * Event berbayar adalah klon Event A per run (fixture API) agar data seed tetap utuh.
  */
 test.describe.configure({ mode: "serial" });
@@ -125,6 +128,10 @@ test("peserta: daftar event berbayar, bayar BRIVA, tiket dan QR tampil", async (
     await shot(page, "checkout-event");
   });
 
+  await test.step("a11y halaman bayar (menunggu pembayaran)", async () => {
+    await expectNoSeriousViolations(page, "pendaftaran-bayar");
+  });
+
   await test.step("tripaysim PAID ke callback", async () => {
     const out = await tripaysimPaid(reference);
     test.info().annotations.push({ type: "tripaysim", description: `${mask(reference)} ${out}` });
@@ -150,15 +157,18 @@ test("peserta: daftar event berbayar, bayar BRIVA, tiket dan QR tampil", async (
     await shot(page, "tiket-qr");
   });
 
+  await test.step("a11y halaman tiket", async () => {
+    await expectNoSeriousViolations(page, "tiket");
+  });
+
   await test.step("tiket siap pindai (pass tersinkron ke Absensi)", async () => {
     await waitTicketReady(state.api, state.pesertaToken, state.registrationId);
   });
 });
 
-test("panitia: KPI, peserta, 360, gerbang, scan VALID lalu DUPLIKAT, tutup event, sertifikat", async ({
-  page,
-  browser,
-}) => {
+test("panitia: KPI, peserta, 360, gerbang, scan VALID lalu DUPLIKAT, tutup event, sertifikat", {
+  tag: "@panitia",
+}, async ({ page, browser }) => {
   test.setTimeout(300_000);
   expect(state.ticketShortCode, "butuh tiket dari tes peserta").toBeTruthy();
   const extraContexts: BrowserContext[] = [];

@@ -40,6 +40,20 @@ test("pemberitahuan privasi: judul, prosesor, kontak, tautan dari login", async 
   await waitH1(page, "Pemberitahuan Privasi");
 });
 
+test("syarat dan kebijakan refund: tautan footer, judul halaman dan dokumen", async ({ page }) => {
+  await page.goto("/");
+  await waitH1(page, "Event BEM dan HIMA UNIPI");
+  const footer = page.getByRole("contentinfo");
+  await footer.getByRole("link", { name: "Syarat & Ketentuan", exact: true }).click();
+  await expect(page).toHaveURL(/\/syarat$/);
+  await waitH1(page, "Syarat dan Ketentuan");
+  await expect(page).toHaveTitle(/Syarat dan Ketentuan/);
+  await footer.getByRole("link", { name: "Kebijakan Refund", exact: true }).click();
+  await expect(page).toHaveURL(/\/kebijakan-refund$/);
+  await waitH1(page, "Kebijakan Refund");
+  await expect(page).toHaveTitle(/Kebijakan Refund/);
+});
+
 test("verifikasi sertifikat: kode tidak dikenal ditolak dengan pesan jelas", async ({ page }) => {
   await page.goto("/verify/TIDAK-ADA-0000");
   await waitH1(page, "Verifikasi sertifikat");

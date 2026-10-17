@@ -4,6 +4,11 @@
  */
 const env = import.meta.env;
 
+/** Versi Syarat dan Ketentuan, termasuk Kebijakan Refund (/syarat dan /kebijakan-refund). */
+export const TERMS_VERSION = "1.0";
+/** Tanggal berlaku Syarat dan Ketentuan (YYYY-MM-DD, WIB). */
+export const TERMS_EFFECTIVE = "2026-10-17";
+
 export const config = {
   pdpControllerName:
     (env.VITE_PDP_CONTROLLER_NAME as string | undefined) ||
