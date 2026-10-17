@@ -58,3 +58,11 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 - Tanggal pengumpulan belum pasti (setelah UTS): cover memakai "Oktober 2026"; render ulang bila tanggal pasti diketahui.
 - Data tujuh anggota + NPM lengkap di `docs/laporan/identitas.local.json` (gitignored).
 - Pemberitahuan privasi: pengendali tetap "Panitia penyelenggara (contoh: BEM UNIPI / HIMA Teknologi Informasi)" seperti versi saat ini (pilihan a); BL-12 hanya memperbarui sisi faktual bila perlu.
+
+## Go-live produksi (user, 2026-10-17 18:15 WIB)
+
+- User mengizinkan mode produksi. Server: DEMO_MODE=false, TRIPAY_BASE_URL produksi (kredensial produksi diisi user), MAIL_SMTP_RECIPIENT_ALLOWLIST=*, MAIL_SMTP_MAX_SENDS=0, TRIPAY_CALLBACK_VERIFY=detail. Cadangan .env sebelum perubahan: ~/eventbemhim-backups/env.pra-produksi-*.
+- Tripay produksi menolak IP server (Unauthorized IP 160.191.232.187): user perlu menambahkan IP ini di whitelist dasbor Tripay sebelum transaksi bisa dibuat.
+- Cloudflare: callback POST terbukti sampai ke aplikasi (401 dari aplikasi, bukan challenge Cloudflare).
+- Video demo diunggah user ke YouTube (unlisted).
+- CERT_OFFICIAL masih false (sertifikat ber-watermark SPESIMEN) sampai user memutuskan.
