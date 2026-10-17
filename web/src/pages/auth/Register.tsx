@@ -8,7 +8,7 @@ import { Checkbox, ErrorSummary, Field, Input, PasswordInput } from "@/component
 import { config } from "@/config";
 import { t } from "@/copy/id";
 import { formatDateLong } from "@/lib/idfmt";
-import { AuthCard, isEmail } from "@/pages/auth/AuthCard";
+import { AuthCard, authLinkClass, isEmail } from "@/pages/auth/AuthCard";
 
 type Errors = Partial<Record<"name" | "email" | "password" | "consent" | "age", string>>;
 
@@ -76,7 +76,14 @@ export default function Register() {
     .map(([id, message]) => ({ id, message: message as string }));
 
   return (
-    <AuthCard title={t("auth.register.title")}>
+    <AuthCard
+      title={t("auth.register.title")}
+      footer={
+        <Link to="/login" className={`${authLinkClass} text-sm`}>
+          {t("auth.register.hasAccount")}
+        </Link>
+      }
+    >
       <ErrorSummary ref={summaryRef} errors={summary} />
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field
@@ -121,8 +128,8 @@ export default function Register() {
             />
           )}
         </Field>
-        <fieldset className="flex flex-col gap-1 rounded-lg border border-border p-4">
-          <legend className="px-1 text-sm font-bold">{t("consent.title")}</legend>
+        <fieldset className="flex flex-col gap-1 rounded-2xl border-2 border-border p-4">
+          <legend className="px-1.5 text-sm font-bold">{t("consent.title")}</legend>
           <p className="text-sm text-muted-foreground">
             {t("consent.body", { PDP_CONTROLLER_NAME: config.pdpControllerName, npm: "", hp: "" })}
           </p>
@@ -150,7 +157,10 @@ export default function Register() {
           />
           <p className="text-sm text-muted-foreground">
             {t("consent.note")}{" "}
-            <Link to="/privasi" className="font-bold text-primary underline underline-offset-[3px]">
+            <Link
+              to="/privasi"
+              className="font-bold text-primary underline decoration-2 underline-offset-4 hover:text-primary-hover"
+            >
               {t("consent.link")}
             </Link>
           </p>
@@ -165,12 +175,6 @@ export default function Register() {
           {t("auth.register.submit")}
         </Button>
       </form>
-      <Link
-        to="/login"
-        className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline underline-offset-[3px]"
-      >
-        {t("auth.register.hasAccount")}
-      </Link>
     </AuthCard>
   );
 }

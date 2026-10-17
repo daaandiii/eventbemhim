@@ -74,21 +74,21 @@ function ToastView({ item }: { item: ToastItem }) {
       onBlur={() => {
         paused.current = false;
       }}
-      className="flex w-full items-start gap-3 rounded-lg border border-border bg-card p-3 text-sm shadow-(--shadow-2) animate-in fade-in-0 slide-in-from-bottom-2"
+      className="surface-default flex w-full items-center gap-3 rounded-2xl bg-card py-2 pr-2 pl-4 text-sm shadow-overlay animate-in fade-in-0 slide-in-from-bottom-2"
     >
       <Icon
         aria-hidden="true"
         weight="bold"
-        className={cn("mt-0.5 size-5 shrink-0", toneClass[item.tone])}
+        className={cn("size-5 shrink-0", toneClass[item.tone])}
       />
-      <p className="flex-1 leading-5 text-foreground">{item.message}</p>
+      <p className="flex-1 py-1.5 leading-5 font-medium text-foreground">{item.message}</p>
       <button
         type="button"
         onClick={() => dismissToast(item.id)}
         aria-label={t("toast.close")}
-        className="-m-1 inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+        className="inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
       >
-        <XIcon aria-hidden="true" className="size-4" />
+        <XIcon aria-hidden="true" weight="bold" className="size-4" />
       </button>
     </li>
   );

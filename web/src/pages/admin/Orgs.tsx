@@ -2,7 +2,6 @@ import { PlusIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { errorMessage } from "@/api/client";
-import { PageHeading } from "@/components/PageHeading";
 import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -10,6 +9,7 @@ import { Field, Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/copy/id";
+import { PageHeader, tableLinkClass } from "@/features/panel/ui";
 import { formatNumber } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { type AdminOrg, useAdminOrgs, useCreateOrg } from "@/pages/admin/api";
@@ -103,8 +103,8 @@ function CreateOrgDialog({
           )}
         </Field>
         {mutation.isError ? <Alert tone="danger" title={errorMessage(mutation.error)} /> : null}
-        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+          <Button type="button" variant="secondary" onClick={() => onOpenChange(false)}>
             {t("btn.cancel")}
           </Button>
           <Button type="submit" loading={mutation.isPending} loadingText={t("btn.saving")}>
@@ -117,9 +117,22 @@ function CreateOrgDialog({
 }
 
 const columns: Column<AdminOrg>[] = [
-  { key: "name", header: t("admin.orgs.col.name"), primary: true, cell: (o) => o.name },
-  { key: "code", header: t("admin.orgs.col.code"), cell: (o) => o.short_code },
-  { key: "slug", header: t("admin.orgs.col.slug"), cell: (o) => o.slug },
+  {
+    key: "name",
+    header: t("admin.orgs.col.name"),
+    primary: true,
+    cell: (o) => <span className="font-bold">{o.name}</span>,
+  },
+  {
+    key: "code",
+    header: t("admin.orgs.col.code"),
+    cell: (o) => <span className="font-mono text-[13px] font-bold text-meta">{o.short_code}</span>,
+  },
+  {
+    key: "slug",
+    header: t("admin.orgs.col.slug"),
+    cell: (o) => <span className="font-mono text-[13px] text-meta">{o.slug}</span>,
+  },
   {
     key: "members",
     header: t("admin.orgs.col.members"),
@@ -133,7 +146,7 @@ const columns: Column<AdminOrg>[] = [
       <Link
         to={`/admin/penyelenggara/${o.id}`}
         aria-label={`${t("admin.orgs.manage")} ${o.name}`}
-        className="font-bold text-primary underline underline-offset-[3px]"
+        className={tableLinkClass}
       >
         {t("admin.orgs.manage")}
       </Link>
@@ -149,16 +162,16 @@ export default function OrgsPage() {
   const rows = query.data?.items ?? [];
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex flex-col gap-2">
-          <PageHeading>{t("admin.orgs.title")}</PageHeading>
-          <p className="max-w-[68ch] text-muted-foreground">{t("admin.orgs.lead")}</p>
-        </div>
-        <Button onClick={() => setOpen(true)} className="self-start sm:self-auto">
-          <PlusIcon aria-hidden="true" weight="bold" />
-          {t("admin.orgs.add")}
-        </Button>
-      </div>
+      <PageHeader
+        title={t("admin.orgs.title")}
+        lead={t("admin.orgs.lead")}
+        actions={
+          <Button onClick={() => setOpen(true)}>
+            <PlusIcon aria-hidden="true" weight="bold" />
+            {t("admin.orgs.add")}
+          </Button>
+        }
+      />
       {query.isPending ? (
         <LoadingBlock />
       ) : query.isError ? (

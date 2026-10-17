@@ -1,8 +1,14 @@
-import { DownloadSimpleIcon, PlusIcon, WalletIcon } from "@phosphor-icons/react";
+import {
+  DownloadSimpleIcon,
+  HandCoinsIcon,
+  LockSimpleIcon,
+  PlusIcon,
+  ReceiptIcon,
+  WalletIcon,
+} from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "@/api/client";
 import { KpiCard } from "@/components/KpiCard";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { DemoChip } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -20,11 +26,16 @@ import {
 } from "@/features/panel/api";
 import { ledgerKindLabel } from "@/features/panel/format";
 import type { LedgerEntry, OrgEvent } from "@/features/panel/types";
+import { FormError, fieldLabelClass, PageHeader, selectClass } from "@/features/panel/ui";
 import { datetimeLocalToIso, formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import { useOrgId } from "@/pages/panel/guard";
 
 type Kind = "sponsor" | "expense";
+
+/** Rupiah untuk buku kas: nol tetap "Rp0", bukan "Gratis". */
+const rupiah = (n: number) => formatRupiah(n, { zeroAsFree: false });
 
 function EntryForm({
   orgId,
@@ -68,14 +79,7 @@ function EntryForm({
   };
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {formError ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-destructive-subtle p-3 text-sm font-bold text-destructive"
-        >
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <FormError>{formError}</FormError> : null}
       <Field label={pt("funds.amount")} error={errors.amount}>
         {(p) => (
           <Input
@@ -98,7 +102,7 @@ function EntryForm({
             {...p}
             value={eventId}
             onChange={(e) => setEventId(e.target.value)}
-            className="h-11 rounded-md border border-input bg-card px-3 text-base"
+            className={selectClass}
           >
             <option value="">{pt("funds.eventNone")}</option>
             {events.map((ev) => (
@@ -119,8 +123,8 @@ function EntryForm({
           />
         )}
       </Field>
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onDone}>
+      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+        <Button type="button" variant="secondary" onClick={onDone}>
           {pt("common.back")}
         </Button>
         <Button type="submit" loading={add.isPending}>
@@ -172,10 +176,16 @@ export default function Funds() {
       key: "amount",
       header: pt("funds.col.amount"),
       numeric: true,
+      // Arah dibawa tanda +/- dan warna; teks hijau tua 7,36:1 dan rust 8,64:1 di putih.
       cell: (r) => (
-        <span className={r.direction === "in" ? "text-success" : "text-destructive"}>
+        <span
+          className={cn(
+            "font-bold whitespace-nowrap",
+            r.direction === "in" ? "text-success" : "text-destructive",
+          )}
+        >
           {r.direction === "in" ? "+" : "-"}
-          {formatRupiah(r.amount)}
+          {rupiah(r.amount)}
         </span>
       ),
     },
@@ -183,46 +193,46 @@ export default function Funds() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <PageHeading>{pt("funds.title")}</PageHeading>
-          {demo ? <DemoChip /> : null}
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="outline" onClick={() => setKind("sponsor")}>
-            <PlusIcon aria-hidden="true" />
-            {pt("funds.addSponsor")}
-          </Button>
-          <Button variant="outline" onClick={() => setKind("expense")}>
-            <PlusIcon aria-hidden="true" />
-            {pt("funds.addExpense")}
-          </Button>
-          <Button
-            variant="outline"
-            loading={exporting}
-            onClick={async () => {
-              setExporting(true);
-              try {
-                await exportLedger(orgId, eventId);
-                toast(pt("funds.exported"));
-              } catch (err) {
-                toast(errorMessage(err), "danger");
-              } finally {
-                setExporting(false);
-              }
-            }}
-          >
-            <DownloadSimpleIcon aria-hidden="true" />
-            {pt("funds.export")}
-          </Button>
-        </div>
-      </div>
-      <label className="flex max-w-sm flex-col gap-1.5 text-sm font-bold">
+      <PageHeader
+        title={pt("funds.title")}
+        chip={demo ? <DemoChip /> : null}
+        actions={
+          <>
+            <Button variant="secondary" onClick={() => setKind("sponsor")}>
+              <PlusIcon aria-hidden="true" weight="bold" />
+              {pt("funds.addSponsor")}
+            </Button>
+            <Button variant="secondary" onClick={() => setKind("expense")}>
+              <PlusIcon aria-hidden="true" weight="bold" />
+              {pt("funds.addExpense")}
+            </Button>
+            <Button
+              variant="outline"
+              loading={exporting}
+              onClick={async () => {
+                setExporting(true);
+                try {
+                  await exportLedger(orgId, eventId);
+                  toast(pt("funds.exported"));
+                } catch (err) {
+                  toast(errorMessage(err), "danger");
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              <DownloadSimpleIcon aria-hidden="true" weight="bold" />
+              {pt("funds.export")}
+            </Button>
+          </>
+        }
+      />
+      <label className={cn(fieldLabelClass, "max-w-sm")}>
         {pt("funds.event")}
         <select
           value={eventId}
           onChange={(e) => setEventId(e.target.value)}
-          className="h-11 rounded-md border border-input bg-card px-3 text-base font-normal"
+          className={selectClass}
         >
           <option value="">{pt("events.filter.all")}</option>
           {(events.data?.items ?? []).map((ev) => (
@@ -233,21 +243,33 @@ export default function Funds() {
         </select>
       </label>
       {summary ? (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-[1fr_1fr_1.4fr]">
           <KpiCard
             label={pt("funds.in")}
             value={summary.total_in}
-            format={(n) => formatRupiah(n)}
+            icon={HandCoinsIcon}
+            format={rupiah}
           />
           <KpiCard
             label={pt("funds.out")}
             value={summary.total_out}
-            format={(n) => formatRupiah(n)}
+            icon={ReceiptIcon}
+            format={rupiah}
           />
-          <KpiCard label={pt("funds.net")} value={summary.net} format={(n) => formatRupiah(n)} />
+          <KpiCard
+            label={pt("funds.net")}
+            value={summary.net}
+            icon={WalletIcon}
+            format={rupiah}
+            variant="ink"
+            className="col-span-2 lg:col-span-1"
+          />
         </div>
       ) : null}
-      <p className="text-sm text-muted-foreground">{pt("funds.immutable")}</p>
+      <p className="flex items-start gap-2 text-sm text-muted-foreground">
+        <LockSimpleIcon aria-hidden="true" weight="bold" className="mt-0.5 size-4 shrink-0" />
+        <span>{pt("funds.immutable")}</span>
+      </p>
       {ledger.isPending ? (
         <LoadingBlock rows={3} />
       ) : ledger.isError ? (
@@ -264,7 +286,7 @@ export default function Funds() {
           />
           {ledger.hasNextPage ? (
             <Button
-              variant="outline"
+              variant="secondary"
               className="w-fit"
               loading={ledger.isFetchingNextPage}
               onClick={() => void ledger.fetchNextPage()}

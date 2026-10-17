@@ -24,7 +24,7 @@ export function Table({
       aria-label={label ?? caption}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: kontainer scroll harus bisa difokus keyboard.
       tabIndex={0}
-      className={cn("overflow-x-auto rounded-lg border border-border bg-card", className)}
+      className={cn("overflow-x-auto rounded-2xl bg-card shadow-card", className)}
     >
       <table className="w-full border-collapse text-left text-sm">
         <caption className="sr-only">{caption}</caption>
@@ -35,7 +35,7 @@ export function Table({
 }
 
 export function THead({ children }: { children: React.ReactNode }) {
-  return <thead className="sticky top-0 bg-muted">{children}</thead>;
+  return <thead className="sticky top-0 bg-muted text-meta">{children}</thead>;
 }
 
 export function TBody({ children }: { children: React.ReactNode }) {
@@ -124,13 +124,17 @@ export function DataTable<T>({
       </div>
       <ul className="flex flex-col gap-3 md:hidden" aria-label={caption}>
         {rows.map((row) => (
-          <li key={rowKey(row)} className="rounded-lg border border-border bg-card p-4">
-            <div className="font-bold">{primary?.cell(row)}</div>
-            <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
+          <li key={rowKey(row)} className="rounded-2xl bg-card p-4 shadow-card">
+            {/* Token panjang tanpa spasi (mis. rujukan EBH-..., email) dipecah agar kartu tidak
+                melebar dan halaman tidak tergulir horizontal di 320 px. */}
+            <div className="font-bold wrap-break-word">{primary?.cell(row)}</div>
+            <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
               {rest.map((c) => (
                 <div key={c.key} className="contents">
                   <dt className="text-muted-foreground">{c.header}</dt>
-                  <dd className={cn(c.numeric && "tabular-nums")}>{c.cell(row)}</dd>
+                  <dd className={cn("wrap-break-word", c.numeric && "tabular-nums")}>
+                    {c.cell(row)}
+                  </dd>
                 </div>
               ))}
             </dl>

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { authStore, bootstrapAuth } from "@/auth/store";
 import { DEMO_PASSWORD } from "@/mocks/data";
@@ -23,6 +23,64 @@ describe("halaman publik", () => {
     expect(screen.getByRole("link", { name: "Privasi" })).toHaveAttribute("href", "/privasi");
   });
 
+  it("beranda arah B: CTA hero, alur 5 langkah, grid terdekat, dan baris Sudah selesai", async () => {
+    authStore.reset({ status: "anonymous" });
+    renderApp("/");
+    expect(await screen.findByRole("link", { name: "Lihat event" })).toHaveAttribute(
+      "href",
+      "/events",
+    );
+    expect(screen.getByRole("link", { name: /Lanjutkan dengan Google/ })).toHaveAttribute(
+      "href",
+      "/api/v1/auth/google/login?return_to=%2Fapp",
+    );
+    const flow = screen.getByRole("region", { name: "Cara ikut event" });
+    expect(within(flow).getAllByRole("listitem")).toHaveLength(5);
+    const nearest = screen.getByRole("region", { name: "Event terdekat" });
+    expect(
+      await within(nearest).findByRole("link", { name: "Daftar Seminar Integrasi Sistem Kampus" }),
+    ).toHaveAttribute("href", "/events/demo-seminar-integrasi-sistem");
+    const past = await screen.findByRole("region", { name: "Sudah selesai" });
+    expect(within(past).getByRole("heading", { name: "Bakti Sosial Ramadan" })).toBeInTheDocument();
+    expect(within(past).getByText("Sertifikat terbit")).toBeInTheDocument();
+    expect(
+      within(past).getByRole("link", { name: "Lihat detail Bakti Sosial Ramadan" }),
+    ).toHaveAttribute("href", "/events/demo-bakti-sosial");
+  });
+
+  it("beranda untuk peserta yang sudah masuk: CTA sekunder ke Tiket saya, tanpa Google", async () => {
+    resetMockDb({ loggedIn: true });
+    authStore.reset({
+      status: "authenticated",
+      token: db.token,
+      user: db.me,
+      expiresAt: Date.now() + 900_000,
+    });
+    renderApp("/");
+    await screen.findByRole("heading", { level: 1, name: "Event BEM dan HIMA UNIPI" });
+    const tickets = screen.getAllByRole("link", { name: "Tiket saya" });
+    expect(tickets.length).toBeGreaterThanOrEqual(2);
+    for (const link of tickets) expect(link).toHaveAttribute("href", "/app");
+    expect(screen.queryByRole("link", { name: /Lanjutkan dengan Google/ })).toBeNull();
+  });
+
+  it("daftar event: chip Gratis menyaring dan ditandai aria-pressed", async () => {
+    authStore.reset({ status: "anonymous" });
+    renderApp("/events");
+    expect(await screen.findByText("4 event")).toBeInTheDocument();
+    const all = screen.getByRole("button", { name: "Semua" });
+    const free = screen.getByRole("button", { name: "Gratis" });
+    expect(all).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(free);
+    expect(await screen.findByText("1 event")).toBeInTheDocument();
+    expect(free).toHaveAttribute("aria-pressed", "true");
+    expect(all).toHaveAttribute("aria-pressed", "false");
+    expect(
+      screen.getByRole("heading", { name: "Workshop Desain Antarmuka untuk Pemula" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Seminar Integrasi Sistem Kampus" })).toBeNull();
+  });
+
   it("404 untuk alamat tak dikenal", async () => {
     authStore.reset({ status: "anonymous" });
     renderApp("/tidak-ada");
@@ -42,6 +100,11 @@ describe("halaman publik", () => {
       0,
     );
     expect(document.title).toBe("Seminar Integrasi Sistem Kampus | EventBEMHIM");
+    expect(screen.getByRole("link", { name: "Semua event" })).toHaveAttribute("href", "/events");
+    for (const term of ["Waktu", "Tempat", "Penyelenggara", "Harga"]) {
+      expect(screen.getByText(term).tagName).toBe("DT");
+    }
+    expect(screen.getAllByText("Rp25.000").length).toBeGreaterThan(0);
   });
 
   it("detail event kuota penuh: CTA nonaktif", async () => {
@@ -68,6 +131,7 @@ describe("halaman publik", () => {
     const { unmount } = renderApp("/verify/DEMOVERIFY0000000000000001");
     expect(await screen.findByText("Sertifikat valid")).toBeInTheDocument();
     expect(screen.getByText("Rani Peserta Contoh")).toBeInTheDocument();
+    expect(screen.getByText("DEMOVERIFY0000000000000001")).toHaveClass("font-mono");
     unmount();
     renderApp("/verify/ERASED000000000000000000000");
     expect(await screen.findByText("Sertifikat tidak tersedia")).toBeInTheDocument();
@@ -88,6 +152,24 @@ describe("auth", () => {
     ).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Langkah berikutnya" })).toBeInTheDocument();
     expect(authStore.getState().status).toBe("authenticated");
+  });
+
+  it("kartu auth: judul di kepala teal, tautan sekunder di potongan bawah", async () => {
+    authStore.reset({ status: "anonymous" });
+    renderApp("/login");
+    expect(await screen.findByRole("heading", { level: 1, name: "Masuk" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Lupa kata sandi?" })).toHaveAttribute(
+      "href",
+      "/lupa-password",
+    );
+    expect(screen.getByRole("link", { name: "Belum punya akun? Buat akun" })).toHaveAttribute(
+      "href",
+      "/register",
+    );
+    expect(screen.getByRole("link", { name: "Baca Pemberitahuan Privasi" })).toHaveAttribute(
+      "href",
+      "/privasi",
+    );
   });
 
   it("login gagal menampilkan pesan galat", async () => {

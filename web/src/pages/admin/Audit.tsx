@@ -1,12 +1,17 @@
 import { CheckCircleIcon, ShieldCheckIcon, XCircleIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { PageHeading } from "@/components/PageHeading";
-import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
-import { StatusBadge } from "@/components/StatusBadge";
+import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { type CopyKey, t } from "@/copy/id";
+import {
+  Disclosure,
+  fieldLabelClass,
+  PageHeader,
+  sectionTitleClass,
+  selectClass,
+} from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRelative } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import {
@@ -35,51 +40,70 @@ export function verifySummary(result: AuditVerify): string {
   return t("audit.broken", { id: result.first_broken_seq ?? result.valid_until_seq + 1 });
 }
 
+/**
+ * Panel verifikasi rantai: kartu ink sebagai titik fokus halaman, CTA lime. Hasil ditulis di
+ * blok Alert (bukan pil) agar kalimat ringkasan tidak terpotong; status dibedakan ikon + teks.
+ */
 function VerifyPanel() {
   const verify = useVerifyAudit();
   const result = verify.data;
   return (
     <section
       aria-labelledby="audit-verify"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 md:p-6"
+      className="surface-inverse flex flex-col gap-5 rounded-3xl bg-ink p-5 text-ink-foreground shadow-raised md:p-7"
     >
-      <div className="flex flex-col gap-1">
-        <h2 id="audit-verify" className="font-display text-xl font-bold md:text-[22px]">
-          {t("audit.verify")}
-        </h2>
-        <p className="text-muted-foreground">{t("admin.audit.verifyLead")}</p>
+      <div className="flex items-start gap-4">
+        <span
+          aria-hidden="true"
+          className="hidden size-12 shrink-0 items-center justify-center rounded-md bg-white/10 text-spark sm:inline-flex"
+        >
+          <ShieldCheckIcon weight="bold" className="size-6" />
+        </span>
+        <div className="flex flex-col gap-1">
+          <h2 id="audit-verify" className={sectionTitleClass}>
+            {t("audit.verify")}
+          </h2>
+          <p className="max-w-[68ch] text-ink-muted">{t("admin.audit.verifyLead")}</p>
+        </div>
       </div>
-      <Button
-        className="self-start"
-        onClick={() => verify.mutate()}
-        loading={verify.isPending}
-        loadingText={t("loading.processing")}
-      >
-        <ShieldCheckIcon aria-hidden="true" />
-        {t("audit.verify")}
-      </Button>
-      <div aria-live="polite" className="flex flex-col gap-2">
-        {verify.isError ? <ErrorState error={verify.error} /> : null}
-        {result ? (
-          <>
-            <StatusBadge
-              tone={result.valid ? "success" : "danger"}
-              icon={result.valid ? CheckCircleIcon : XCircleIcon}
-              label={verifySummary(result)}
-            />
-            <ul className="flex flex-col gap-1 text-sm text-muted-foreground">
-              <li>{t("admin.audit.head", { n: formatNumber(result.head.seq) })}</li>
-              {result.checkpoint_seq > 0 ? (
-                <li>
-                  {result.checkpoint_ok
-                    ? t("admin.audit.checkpoint", { n: formatNumber(result.checkpoint_seq) })
-                    : t("admin.audit.checkpointBad", { n: formatNumber(result.checkpoint_seq) })}
-                </li>
-              ) : null}
-              <li>{t("admin.lastCheck", { relatif: formatRelative(result.checked_at) })}</li>
-            </ul>
-          </>
-        ) : null}
+      <div className="flex flex-col items-start">
+        <Button
+          onClick={() => verify.mutate()}
+          loading={verify.isPending}
+          loadingText={t("loading.processing")}
+        >
+          <ShieldCheckIcon aria-hidden="true" />
+          {t("audit.verify")}
+        </Button>
+        {/* Wilayah live selalu ada di pohon aksesibilitas; jarak hanya saat ada isi. */}
+        <div
+          aria-live="polite"
+          className="surface-default flex w-full flex-col gap-3 [&:not(:empty)]:mt-5"
+        >
+          {verify.isError ? <ErrorState error={verify.error} /> : null}
+          {result ? (
+            <>
+              <Alert
+                tone={result.valid ? "success" : "danger"}
+                icon={result.valid ? CheckCircleIcon : XCircleIcon}
+                title={verifySummary(result)}
+              />
+              <ul className="flex flex-col gap-1 text-sm text-ink-muted">
+                <li>{t("admin.audit.head", { n: formatNumber(result.head.seq) })}</li>
+                {result.checkpoint_seq > 0 ? (
+                  <li>
+                    {result.checkpoint_ok
+                      ? t("admin.audit.checkpoint", { n: formatNumber(result.checkpoint_seq) })
+                      : t("admin.audit.checkpointBad", {
+                          n: formatNumber(result.checkpoint_seq),
+                        })}
+                  </li>
+                ) : null}
+                <li>{t("admin.lastCheck", { relatif: formatRelative(result.checked_at) })}</li>
+              </ul>
+            </>
+          ) : null}
+        </div>
       </div>
     </section>
   );
@@ -139,11 +163,8 @@ const columns: Column<AuditEntry>[] = [
     key: "details",
     header: t("admin.audit.details"),
     cell: (e) => (
-      <details>
-        <summary className="cursor-pointer text-sm font-bold text-primary">
-          {t("admin.audit.details")}
-        </summary>
-        <pre className="mt-2 max-w-[28rem] overflow-auto rounded-md bg-muted p-2 font-mono text-[13px] whitespace-pre-wrap break-all">
+      <Disclosure summary={t("admin.audit.details")} className="md:-my-2.5">
+        <pre className="mb-2 max-w-[28rem] overflow-auto rounded-md bg-muted p-3 font-mono text-[13px] leading-5 whitespace-pre-wrap break-all">
           {JSON.stringify(
             {
               details: e.details,
@@ -157,7 +178,7 @@ const columns: Column<AuditEntry>[] = [
             2,
           )}
         </pre>
-      </details>
+      </Disclosure>
     ),
   },
 ];
@@ -180,32 +201,39 @@ function Explorer() {
   const filtered = Boolean(filter.action || filter.entity_type || filter.source_system);
   return (
     <section aria-labelledby="audit-explorer" className="flex flex-col gap-4">
-      <h2 id="audit-explorer" className="font-display text-xl font-bold md:text-[22px]">
+      <h2 id="audit-explorer" className={sectionTitleClass}>
         {t("admin.audit.explorer")}
       </h2>
       <form
         onSubmit={submit}
-        className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto_auto] lg:items-end"
+        className="grid gap-3 rounded-3xl bg-card p-4 shadow-card sm:grid-cols-2 md:p-5 lg:grid-cols-[1fr_1fr_13rem_auto] lg:items-end"
       >
-        <label htmlFor="audit-action" className="flex flex-col gap-1.5 text-sm font-bold">
+        <label htmlFor="audit-action" className={fieldLabelClass}>
           {t("admin.audit.filter.action")}
+          {/* font-normal: Input di dalam label tebal tidak ikut tebal. */}
           <Input
             id="audit-action"
             value={action}
             placeholder={t("admin.audit.filter.actionHelp")}
             onChange={(e) => setAction(e.target.value)}
+            className="font-normal"
           />
         </label>
-        <label htmlFor="audit-entity" className="flex flex-col gap-1.5 text-sm font-bold">
+        <label htmlFor="audit-entity" className={fieldLabelClass}>
           {t("admin.audit.filter.entity")}
-          <Input id="audit-entity" value={entity} onChange={(e) => setEntity(e.target.value)} />
+          <Input
+            id="audit-entity"
+            value={entity}
+            onChange={(e) => setEntity(e.target.value)}
+            className="font-normal"
+          />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-bold">
+        <label className={fieldLabelClass}>
           {t("admin.audit.filter.source")}
           <select
             value={source}
             onChange={(e) => setSource(e.target.value)}
-            className="h-11 rounded-md border border-input bg-card px-3 text-base font-normal"
+            className={selectClass}
           >
             <option value="">{t("admin.audit.filter.source.all")}</option>
             {sources.map((s) => (
@@ -215,7 +243,7 @@ function Explorer() {
             ))}
           </select>
         </label>
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="secondary" className="self-end">
           {t("admin.audit.filter.apply")}
         </Button>
       </form>
@@ -235,7 +263,7 @@ function Explorer() {
           />
           {query.hasNextPage ? (
             <Button
-              variant="outline"
+              variant="secondary"
               className="self-start"
               loading={query.isFetchingNextPage}
               loadingText={t("loading.generic")}
@@ -255,10 +283,7 @@ export default function AuditPage() {
   usePageTitle(t("admin.audit.title"));
   return (
     <div className="flex flex-col gap-8">
-      <div className="flex flex-col gap-2">
-        <PageHeading>{t("admin.audit.title")}</PageHeading>
-        <p className="max-w-[68ch] text-muted-foreground">{t("admin.audit.lead")}</p>
-      </div>
+      <PageHeader title={t("admin.audit.title")} lead={t("admin.audit.lead")} />
       <VerifyPanel />
       <Explorer />
     </div>

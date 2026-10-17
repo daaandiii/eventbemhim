@@ -1,14 +1,15 @@
 import { CheckCircleIcon, ClockCountdownIcon, MinusCircleIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { DemoChip, StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { t } from "@/copy/id";
+import { fieldLabelClass, PageHeader, selectClass } from "@/features/panel/ui";
 import { formatDateShort } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import { type AdminUser, useAdminUsers } from "@/pages/admin/api";
 
 function AccountStatus({ user }: { user: AdminUser }) {
@@ -73,16 +74,13 @@ export default function UsersPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <PageHeading>{t("admin.users.title")}</PageHeading>
-        <p className="max-w-[68ch] text-muted-foreground">{t("admin.users.lead")}</p>
-      </div>
+      <PageHeader title={t("admin.users.title")} lead={t("admin.users.lead")} />
       <form
         onSubmit={submit}
-        className="flex flex-col gap-3 sm:flex-row sm:items-end"
+        className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-card sm:flex-row sm:items-end md:p-5"
         aria-label={t("admin.users.search")}
       >
-        <label htmlFor="users-search" className="flex flex-1 flex-col gap-1.5 text-sm font-bold">
+        <label htmlFor="users-search" className={cn(fieldLabelClass, "flex-1")}>
           {t("admin.users.search")}
           <Input
             id="users-search"
@@ -90,21 +88,18 @@ export default function UsersPage() {
             value={draft}
             maxLength={100}
             onChange={(e) => setDraft(e.target.value)}
+            className="font-normal"
           />
         </label>
-        <label className="flex flex-col gap-1.5 text-sm font-bold">
+        <label className={cn(fieldLabelClass, "sm:w-52")}>
           {t("admin.users.role")}
-          <select
-            value={role}
-            onChange={(e) => setRole(e.target.value)}
-            className="h-11 rounded-md border border-input bg-card px-3 text-base font-normal"
-          >
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
             <option value="">{t("admin.users.role.all")}</option>
             <option value="participant">{t("admin.users.role.participant")}</option>
             <option value="admin">{t("admin.users.role.admin")}</option>
           </select>
         </label>
-        <Button type="submit" variant="outline">
+        <Button type="submit" variant="secondary">
           {t("admin.audit.filter.apply")}
         </Button>
       </form>
@@ -124,7 +119,7 @@ export default function UsersPage() {
           />
           {query.hasNextPage ? (
             <Button
-              variant="outline"
+              variant="secondary"
               className="self-start"
               loading={query.isFetchingNextPage}
               loadingText={t("loading.generic")}

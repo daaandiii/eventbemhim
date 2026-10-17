@@ -1,3 +1,16 @@
+import {
+  ArrowsClockwiseIcon,
+  BrowserIcon,
+  CertificateIcon,
+  ClockIcon,
+  HandPointingIcon,
+  type Icon,
+  KeyboardIcon,
+  QrCodeIcon,
+  UserCheckIcon,
+  UserMinusIcon,
+  XCircleIcon,
+} from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { errorMessage } from "@/api/client";
 import { KpiCard } from "@/components/KpiCard";
@@ -12,10 +25,18 @@ import {
   usePanelMe,
   useParticipants,
 } from "@/features/panel/api";
-import { LiveAttendance, Section } from "@/features/panel/components";
+import { LiveAttendance } from "@/features/panel/components";
 import { entryMethodLabel } from "@/features/panel/format";
+import { Card, FormError, Section, selectClass } from "@/features/panel/ui";
 import { formatClock, formatNumber } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
+
+const methodIcon: Partial<Record<string, Icon>> = {
+  qr: QrCodeIcon,
+  short_code: KeyboardIcon,
+  manual: HandPointingIcon,
+  panel: BrowserIcon,
+};
 
 function ManualCheckin({ orgId, eventId }: { orgId: string; eventId: string }) {
   const list = useParticipants(orgId, eventId, "confirmed", "");
@@ -50,31 +71,24 @@ function ManualCheckin({ orgId, eventId }: { orgId: string; eventId: string }) {
   };
 
   return (
-    <Section title={pt("att.manual.title")}>
-      <p className="text-base text-muted-foreground">{pt("att.manual.body")}</p>
+    <Card title={pt("att.manual.title")}>
+      <p className="max-w-[68ch] text-base text-muted-foreground">{pt("att.manual.body")}</p>
       {list.isPending ? (
         <LoadingBlock rows={1} />
       ) : list.isError ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
       ) : candidates.length === 0 ? (
-        <p className="text-base">{pt("att.manual.none")}</p>
+        <p className="text-base font-semibold">{pt("att.manual.none")}</p>
       ) : (
         <form onSubmit={submit} noValidate className="flex max-w-xl flex-col gap-4">
-          {error ? (
-            <p
-              role="alert"
-              className="rounded-lg bg-destructive-subtle p-3 text-sm font-bold text-destructive"
-            >
-              {error}
-            </p>
-          ) : null}
+          {error ? <FormError>{error}</FormError> : null}
           <Field label={pt("att.manual.participant")}>
             {(p) => (
               <select
                 {...p}
                 value={regId}
                 onChange={(e) => setRegId(e.target.value)}
-                className="h-11 rounded-md border border-input bg-card px-3 text-base"
+                className={selectClass}
               >
                 <option value="">{pt("att.manual.pick")}</option>
                 {candidates.map((c) => (
@@ -96,11 +110,12 @@ function ManualCheckin({ orgId, eventId }: { orgId: string; eventId: string }) {
             )}
           </Field>
           <Button type="submit" className="w-fit" loading={checkin.isPending}>
+            <UserCheckIcon aria-hidden="true" />
             {pt("att.manual.submit")}
           </Button>
         </form>
       )}
-    </Section>
+    </Card>
   );
 }
 
@@ -116,38 +131,70 @@ export default function Attendance() {
     <div className="flex flex-col gap-8">
       <Section title={pt("att.title")}>
         <div className="grid gap-4 lg:grid-cols-[2fr_3fr]">
-          <LiveAttendance orgId={orgId} eventId={event.id} demo={demo} />
+          <div className="surface-inverse flex flex-col gap-4 rounded-3xl bg-primary p-5 text-primary-foreground shadow-raised md:p-6">
+            <div className="flex items-start justify-between gap-2">
+              <p className="text-[13px] leading-5 font-bold text-ink-muted">
+                {pt("kpi.attendingNow")}
+              </p>
+              <span
+                aria-hidden="true"
+                className="inline-flex size-8 shrink-0 items-center justify-center rounded-sm bg-white/15"
+              >
+                <UserCheckIcon weight="bold" className="size-[18px]" />
+              </span>
+            </div>
+            <LiveAttendance orgId={orgId} eventId={event.id} demo={demo} tone="teal" />
+          </div>
           {summary.isPending ? (
             <LoadingBlock rows={1} />
           ) : summary.isError ? (
             <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
           ) : s ? (
             <div className="grid grid-cols-2 gap-4">
-              <KpiCard label={pt("att.notAttended")} value={s.not_attended} />
-              <KpiCard label={pt("att.rejections")} value={s.rejections} />
-              <KpiCard label={pt("att.unsynced")} value={s.tickets_unsynced} />
-              <KpiCard label={pt("att.certificates")} value={s.certificates} />
+              <KpiCard label={pt("att.notAttended")} value={s.not_attended} icon={UserMinusIcon} />
+              <KpiCard label={pt("att.rejections")} value={s.rejections} icon={XCircleIcon} />
+              <KpiCard
+                label={pt("att.unsynced")}
+                value={s.tickets_unsynced}
+                icon={ArrowsClockwiseIcon}
+              />
+              <KpiCard
+                label={pt("att.certificates")}
+                value={s.certificates}
+                icon={CertificateIcon}
+              />
             </div>
           ) : null}
         </div>
         {s?.last_scan_at ? (
-          <p className="text-sm text-muted-foreground">
+          <p className="flex items-center gap-2 text-sm text-muted-foreground">
+            <ClockIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
             {pt("att.lastScan", { jam: formatClock(s.last_scan_at) })}
           </p>
         ) : null}
         {methods.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <h3 className="font-bold">{pt("att.byMethod")}</h3>
-            <ul className="flex flex-wrap gap-3">
-              {methods.map(([method, n]) => (
-                <li
-                  key={method}
-                  className="rounded-md border border-border bg-card px-3 py-2 text-sm"
-                >
-                  <span className="font-bold">{entryMethodLabel(method)}</span>{" "}
-                  <span className="tabular-nums">{formatNumber(n)}</span>
-                </li>
-              ))}
+          <div className="flex flex-col gap-3">
+            <h3 className="font-display text-lg leading-6 font-bold">{pt("att.byMethod")}</h3>
+            <ul className="flex flex-wrap gap-2">
+              {methods.map(([method, n]) => {
+                const MethodIcon = methodIcon[method] ?? QrCodeIcon;
+                return (
+                  <li
+                    key={method}
+                    className="inline-flex h-10 items-center gap-2 rounded-full bg-card pr-4 pl-3 text-sm shadow-1"
+                  >
+                    <MethodIcon
+                      aria-hidden="true"
+                      weight="bold"
+                      className="size-[18px] shrink-0 text-primary"
+                    />
+                    <span className="font-bold">{entryMethodLabel(method)}</span>{" "}
+                    <span className="font-display text-base font-extrabold tabular-nums">
+                      {formatNumber(n)}
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ) : null}

@@ -1,4 +1,4 @@
-import { UsersThreeIcon } from "@phosphor-icons/react";
+import { MagnifyingGlassIcon, ShieldCheckIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
@@ -8,10 +8,11 @@ import { Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { pt } from "@/copy/panel";
 import { useParticipants } from "@/features/panel/api";
-import { Section } from "@/features/panel/components";
 import { regStatusLabel } from "@/features/panel/format";
 import type { ParticipantRow, RegStatus } from "@/features/panel/types";
+import { fieldLabelClass, Section, selectClass, tableLinkClass } from "@/features/panel/ui";
 import { formatDateTime } from "@/lib/idfmt";
+import { cn } from "@/lib/utils";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 import { panelPath } from "@/pages/panel/guard";
 
@@ -43,7 +44,7 @@ export default function Participants() {
     {
       key: "email",
       header: pt("participants.col.email"),
-      cell: (r) => <span className="font-mono text-sm">{r.email_masked}</span>,
+      cell: (r) => <span className="font-mono text-[13px] text-meta">{r.email_masked}</span>,
     },
     { key: "status", header: pt("participants.filter"), cell: (r) => regStatusLabel(r.status) },
     {
@@ -60,10 +61,7 @@ export default function Participants() {
       key: "p360",
       header: pt("p360.open"),
       cell: (r) => (
-        <Link
-          to={panelPath(orgId, `peserta/${r.user_id}`)}
-          className="font-bold text-primary underline-offset-[3px] hover:underline"
-        >
+        <Link to={panelPath(orgId, `peserta/${r.user_id}`)} className={tableLinkClass}>
           {pt("p360.open")}
         </Link>
       ),
@@ -77,13 +75,13 @@ export default function Participants() {
 
   return (
     <Section title={pt("participants.title")}>
-      <div className="flex flex-col gap-3 md:flex-row md:items-end">
-        <label className="flex flex-col gap-1.5 text-sm font-bold md:w-64">
+      <div className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-card md:flex-row md:items-end md:p-5">
+        <label className={cn(fieldLabelClass, "md:w-64")}>
           {pt("participants.filter")}
           <select
             value={status}
             onChange={(e) => setStatus(e.target.value as RegStatus | "")}
-            className="h-11 rounded-md border border-input bg-card px-3 text-base font-normal"
+            className={selectClass}
           >
             {STATUSES.map((s) => (
               <option key={s || "all"} value={s}>
@@ -92,24 +90,35 @@ export default function Participants() {
             ))}
           </select>
         </label>
-        <form onSubmit={submit} className="flex flex-1 gap-2">
+        <form onSubmit={submit} className="flex flex-1 flex-col gap-2 sm:flex-row">
           <label className="sr-only" htmlFor="participant-search">
             {pt("participants.search")}
           </label>
-          <Input
-            id="participant-search"
-            type="search"
-            placeholder={pt("participants.search")}
-            value={draft}
-            maxLength={100}
-            onChange={(e) => setDraft(e.target.value)}
-          />
-          <Button type="submit" variant="outline">
+          <div className="relative min-w-0 flex-1">
+            <MagnifyingGlassIcon
+              aria-hidden="true"
+              weight="bold"
+              className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-muted-foreground"
+            />
+            <Input
+              id="participant-search"
+              type="search"
+              placeholder={pt("participants.search")}
+              value={draft}
+              maxLength={100}
+              onChange={(e) => setDraft(e.target.value)}
+              className="pl-11"
+            />
+          </div>
+          <Button type="submit" variant="secondary" block="mobile">
             {pt("audit.apply")}
           </Button>
         </form>
       </div>
-      <p className="text-sm text-muted-foreground">{pt("participants.emailMasked")}</p>
+      <p className="flex items-center gap-2 text-sm text-muted-foreground">
+        <ShieldCheckIcon aria-hidden="true" weight="bold" className="size-4 shrink-0" />
+        {pt("participants.emailMasked")}
+      </p>
       {list.isPending ? (
         <LoadingBlock rows={3} />
       ) : list.isError ? (
@@ -126,7 +135,7 @@ export default function Participants() {
           />
           {list.hasNextPage ? (
             <Button
-              variant="outline"
+              variant="secondary"
               className="w-fit"
               loading={list.isFetchingNextPage}
               onClick={() => void list.fetchNextPage()}

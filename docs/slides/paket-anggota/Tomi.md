@@ -18,7 +18,7 @@ Naskah: Putar video demo (berkas MP4 terpisah dari PPTX) atau jalankan live meng
 
 Durasi 40 detik; bab 4.2.
 
-- Uji otomatis lulus: 399 dari 399
+- Uji otomatis lulus: 417 dari 417
 - End-to-end API 20 dari 20, Playwright 20 dari 20
 - TestSecurity_* lulus: 10 dari 10
 - Cakupan Go: unit 27,4%, gabungan 54,3%
@@ -45,7 +45,7 @@ Naskah: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan labe
 
 **Q22. Berapa hasil uji dan cakupannya?** (pemilik)
 
-- Total 399 dari 399 uji otomatis lulus: unit Go 226 (cakupan 27,4%), integrasi 44 dari 44 (cakupan gabungan 54,3%; 1 uji *flaky*, `TestDLQPeekAndRequeue`, lulus saat diulang dan tercatat di `metrics.json`), Vitest 109, Playwright 20; *end-to-end* API 20 dari 20; keamanan 10 dari 10.
+- Total 417 dari 417 uji otomatis lulus: unit Go 226 (cakupan 27,4%), integrasi 44 dari 44 (cakupan gabungan 54,3%; 1 uji *flaky*, `TestDLQPeekAndRequeue`, lulus saat diulang dan tercatat di `metrics.json`), Vitest 127, Playwright 20; *end-to-end* API 20 dari 20; keamanan 10 dari 10.
 - Semua angka dibangkitkan dari `metrics.json` (artefak `go test -json`, coverprofile, Vitest, Playwright, log `vertical-slice.sh`), bukan diketik manual.
 - Bila ditanya cakupan unit yang rendah: logika lintas sistem (outbox, webhook, DLQ, sertifikat) diuji di uji integrasi dengan PostgreSQL dan RabbitMQ sungguhan, sehingga cakupan gabungan lebih tinggi.
 

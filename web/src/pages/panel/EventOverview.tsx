@@ -1,19 +1,27 @@
 import {
   ArrowSquareOutIcon,
+  ArrowsClockwiseIcon,
   CertificateIcon,
+  DownloadSimpleIcon,
   FilePdfIcon,
+  type Icon,
+  IdentificationCardIcon,
   LockIcon,
   PencilSimpleIcon,
   ProhibitIcon,
   RocketLaunchIcon,
+  UserMinusIcon,
+  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { errorMessage } from "@/api/client";
+import { Perforation } from "@/components/Perforation";
 import { Alert, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog, Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import {
   previewCertificate,
@@ -22,26 +30,73 @@ import {
   useCloseInfo,
   useUpdateEvent,
 } from "@/features/panel/api";
-import { Section } from "@/features/panel/components";
 import { EventForm } from "@/features/panel/EventForm";
 import { canCancelEvent } from "@/features/panel/format";
-import type { CloseInfo } from "@/features/panel/types";
+import type { CloseInfo, OrgEvent } from "@/features/panel/types";
+import { Card, FormError, Meter, Section, textLinkClass } from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
+import { cn } from "@/lib/utils";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 
-/** Isi dialog tutup event yang informatif (tidak memblokir): N hadir, M absen, K nama, tiket. */
+type CloseRow = { key: string; text: string; icon: Icon; warn: boolean };
+
+/**
+ * Isi dialog tutup event yang informatif (tidak memblokir): N hadir, M absen, K nama, tiket.
+ * Baris yang perlu dicek memakai latar kuning, ikon peringatan, dan teks tebal.
+ */
 export function CloseSummary({ info, onPreview }: { info: CloseInfo; onPreview?: () => void }) {
+  const rows: CloseRow[] = [
+    {
+      key: "attended",
+      text: pt("event.close.attended", { n: formatNumber(info.attended) }),
+      icon: CertificateIcon,
+      warn: false,
+    },
+    {
+      key: "absent",
+      text: pt("event.close.absent", { n: formatNumber(info.absent) }),
+      icon: UserMinusIcon,
+      warn: false,
+    },
+    {
+      key: "names",
+      text: pt("event.close.names", { n: formatNumber(info.names_to_check) }),
+      icon: IdentificationCardIcon,
+      warn: info.names_to_check > 0,
+    },
+    {
+      key: "unsynced",
+      text: pt("event.close.unsynced", { n: formatNumber(info.tickets_unsynced) }),
+      icon: ArrowsClockwiseIcon,
+      warn: info.tickets_unsynced > 0,
+    },
+  ];
   return (
-    <div className="flex flex-col gap-3">
-      <ul className="flex flex-col gap-1 text-base">
-        <li>{pt("event.close.attended", { n: formatNumber(info.attended) })}</li>
-        <li>{pt("event.close.absent", { n: formatNumber(info.absent) })}</li>
-        <li className={info.names_to_check > 0 ? "font-bold text-warning" : undefined}>
-          {pt("event.close.names", { n: formatNumber(info.names_to_check) })}
-        </li>
-        <li className={info.tickets_unsynced > 0 ? "font-bold text-warning" : undefined}>
-          {pt("event.close.unsynced", { n: formatNumber(info.tickets_unsynced) })}
-        </li>
+    <div className="flex flex-col gap-4">
+      <ul className="flex flex-col gap-2 text-base">
+        {rows.map((row) => {
+          const RowIcon = row.warn ? WarningCircleIcon : row.icon;
+          return (
+            <li
+              key={row.key}
+              className={cn(
+                "flex items-center gap-3 rounded-2xl px-3 py-2.5",
+                row.warn ? "bg-warning-subtle font-bold text-warning" : "bg-muted text-foreground",
+              )}
+            >
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "inline-flex size-9 shrink-0 items-center justify-center rounded-md",
+                  row.warn ? "bg-white/70" : "bg-card text-primary",
+                )}
+              >
+                <RowIcon weight="bold" className="size-5" />
+              </span>
+              <span>{row.text}</span>
+            </li>
+          );
+        })}
       </ul>
       {/* info.messages sengaja tidak dirender: isinya mengulang angka di atas (teks backend). */}
       <p className="text-sm text-muted-foreground">{pt("event.close.note")}</p>
@@ -98,8 +153,8 @@ function CertificatePreview({ orgId, eventId }: { orgId: string; eventId: string
     }
   };
   return (
-    <Section title={pt("cert.preview.title")}>
-      <p className="text-base text-muted-foreground">{pt("cert.preview.body")}</p>
+    <Card title={pt("cert.preview.title")}>
+      <p className="max-w-[68ch] text-base text-muted-foreground">{pt("cert.preview.body")}</p>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <Field label={pt("cert.preview.name")} optional className="sm:flex-1">
           {(p) => (
@@ -111,28 +166,87 @@ function CertificatePreview({ orgId, eventId }: { orgId: string; eventId: string
           {pt("cert.preview.make")}
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="text-sm font-bold text-destructive">
-          {error}
-        </p>
-      ) : null}
+      {error ? <FormError>{error}</FormError> : null}
       {url ? (
         <div className="flex flex-col gap-2">
           <iframe
             title={pt("cert.preview.frame")}
             src={url}
-            className="h-[420px] w-full rounded-lg border border-border bg-white"
+            className="h-[420px] w-full rounded-2xl border border-border bg-white"
           />
-          <a
-            href={url}
-            download="pratinjau-sertifikat.pdf"
-            className="w-fit text-sm font-bold text-primary underline"
-          >
+          <a href={url} download="pratinjau-sertifikat.pdf" className={cn(textLinkClass, "w-fit")}>
+            <DownloadSimpleIcon aria-hidden="true" weight="bold" className="size-4" />
             {pt("cert.preview.download")}
           </a>
         </div>
       ) : null}
-    </Section>
+    </Card>
+  );
+}
+
+const dtClass = "text-[13px] leading-5 font-semibold text-muted-foreground";
+const ddClass = "mt-0.5 text-base font-bold text-foreground";
+
+/** Rincian event bermotif tiket: jadwal, kursi, harga di atas; alamat halaman di sobekan bawah. */
+function EventFacts({ event }: { event: OrgEvent }) {
+  const isPublic = event.status === "published" || event.status === "closed";
+  return (
+    <div className="overflow-hidden rounded-3xl bg-card shadow-card">
+      <dl className="grid gap-x-6 gap-y-4 p-5 sm:grid-cols-2 md:p-6 lg:grid-cols-4">
+        <div>
+          <dt className={dtClass}>{pt("event.form.start")}</dt>
+          <dd className={ddClass}>{formatDateTime(event.starts_at)}</dd>
+        </div>
+        <div>
+          <dt className={dtClass}>{pt("event.form.end")}</dt>
+          <dd className={ddClass}>{formatDateTime(event.ends_at)}</dd>
+        </div>
+        <div>
+          <dt className={dtClass}>{pt("events.col.seats")}</dt>
+          <dd className={cn(ddClass, "tabular-nums")}>
+            {formatNumber(event.seats_taken)}/{formatNumber(event.capacity)}
+            <Meter
+              ratio={event.capacity > 0 ? event.seats_taken / event.capacity : 0}
+              className="mt-2 h-1.5 max-w-40"
+            />
+          </dd>
+        </div>
+        <div>
+          <dt className={dtClass}>{pt("events.col.price")}</dt>
+          <dd className={ddClass}>
+            {event.price_idr === 0 ? pt("common.free") : formatRupiah(event.price_idr)}
+          </dd>
+        </div>
+      </dl>
+      <Perforation />
+      <dl className="grid gap-4 p-5 pt-3 md:px-6 md:pb-6">
+        <div>
+          <dt className={dtClass}>{pt("event.form.slug")}</dt>
+          <dd className="mt-0.5 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-mono text-sm font-medium break-all text-meta">
+              /events/{event.slug}
+            </span>
+            {isPublic ? (
+              <a
+                href={`/events/${event.slug}`}
+                target="_blank"
+                rel="noreferrer"
+                className={cn(textLinkClass, "text-sm")}
+              >
+                {pt("event.publicPage")}
+                <ArrowSquareOutIcon aria-hidden="true" weight="bold" className="size-4" />
+              </a>
+            ) : null}
+          </dd>
+        </div>
+        {event.summary ? (
+          <div>
+            <dt className={dtClass}>{pt("event.form.summary")}</dt>
+            <dd className="mt-0.5 max-w-[68ch] text-base">{event.summary}</dd>
+          </div>
+        ) : null}
+      </dl>
+    </div>
   );
 }
 
@@ -161,6 +275,16 @@ export default function EventOverview() {
     }
   };
 
+  const confirmClose = async () => {
+    try {
+      await close.mutateAsync();
+      toast(pt("event.close.done"));
+      setClosing(false);
+    } catch (err) {
+      toast(errorMessage(err), "danger");
+    }
+  };
+
   return (
     <div className="flex flex-col gap-8">
       <Section
@@ -168,7 +292,7 @@ export default function EventOverview() {
         actions={
           locked ? null : (
             <>
-              <Button variant="outline" onClick={() => setEditing(true)}>
+              <Button variant="secondary" onClick={() => setEditing(true)}>
                 <PencilSimpleIcon aria-hidden="true" />
                 {pt("event.edit")}
               </Button>
@@ -179,7 +303,7 @@ export default function EventOverview() {
                 </Button>
               ) : null}
               {isPublished ? (
-                <Button onClick={() => setClosing(true)}>
+                <Button variant="destructive" onClick={() => setClosing(true)}>
                   <LockIcon aria-hidden="true" />
                   {pt("event.close.btn")}
                 </Button>
@@ -188,51 +312,7 @@ export default function EventOverview() {
           )
         }
       >
-        <dl className="grid gap-4 rounded-lg border border-border bg-card p-4 sm:grid-cols-2 md:p-6">
-          <div>
-            <dt className="text-sm font-bold text-muted-foreground">{pt("event.form.start")}</dt>
-            <dd>{formatDateTime(event.starts_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-bold text-muted-foreground">{pt("event.form.end")}</dt>
-            <dd>{formatDateTime(event.ends_at)}</dd>
-          </div>
-          <div>
-            <dt className="text-sm font-bold text-muted-foreground">{pt("events.col.seats")}</dt>
-            <dd className="tabular-nums">
-              {formatNumber(event.seats_taken)}/{formatNumber(event.capacity)}
-            </dd>
-          </div>
-          <div>
-            <dt className="text-sm font-bold text-muted-foreground">{pt("events.col.price")}</dt>
-            <dd>{event.price_idr === 0 ? pt("common.free") : formatRupiah(event.price_idr)}</dd>
-          </div>
-          <div className="sm:col-span-2">
-            <dt className="text-sm font-bold text-muted-foreground">{pt("event.form.slug")}</dt>
-            <dd className="flex flex-wrap items-center gap-2">
-              <span className="break-all">/events/{event.slug}</span>
-              {isPublished || event.status === "closed" ? (
-                <a
-                  href={`/events/${event.slug}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-sm font-bold text-primary underline"
-                >
-                  {pt("event.publicPage")}
-                  <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
-                </a>
-              ) : null}
-            </dd>
-          </div>
-          {event.summary ? (
-            <div className="sm:col-span-2">
-              <dt className="text-sm font-bold text-muted-foreground">
-                {pt("event.form.summary")}
-              </dt>
-              <dd>{event.summary}</dd>
-            </div>
-          ) : null}
-        </dl>
+        <EventFacts event={event} />
         {locked ? <Alert tone="info" title={pt("event.locked")} /> : null}
         {event.status === "closed" && closeInfo.data ? (
           <Alert
@@ -245,10 +325,9 @@ export default function EventOverview() {
           />
         ) : null}
         {!locked ? (
-          <div className="flex flex-col gap-2">
+          <div className="flex flex-col items-start gap-2">
             <Button
-              variant="outline"
-              className="w-fit"
+              variant="destructive"
               disabled={!cancellable}
               onClick={() => setCancelling(true)}
             >
@@ -305,7 +384,11 @@ export default function EventOverview() {
         }
       />
 
-      <ConfirmDialog
+      {/*
+       * Tutup event: dialog informatif (role dialog, fokus awal tidak dipaksa ke Batal) dengan
+       * konfirmasi rust padat, selaras tombol pemicunya; menutup event tidak bisa diurungkan.
+       */}
+      <Dialog
         open={closing}
         onOpenChange={setClosing}
         title={pt("event.close.title", { event: event.title })}
@@ -314,18 +397,23 @@ export default function EventOverview() {
             ? pt("event.close.auto", { waktu: formatDateTime(closeInfo.data.auto_close_at) })
             : undefined
         }
-        confirmLabel={pt("event.close.btn")}
-        loading={close.isPending}
-        confirmDisabled={!closeInfo.data}
-        onConfirm={async () => {
-          try {
-            await close.mutateAsync();
-            toast(pt("event.close.done"));
-            setClosing(false);
-          } catch (err) {
-            toast(errorMessage(err), "danger");
-          }
-        }}
+        footer={
+          <>
+            <Button variant="secondary" onClick={() => setClosing(false)}>
+              {t("btn.cancel")}
+            </Button>
+            <Button
+              variant="destructive-solid"
+              onClick={() => void confirmClose()}
+              loading={close.isPending}
+              loadingText={t("loading.processing")}
+              disabled={!closeInfo.data}
+            >
+              <LockIcon aria-hidden="true" />
+              {pt("event.close.btn")}
+            </Button>
+          </>
+        }
       >
         {closeInfo.isPending ? (
           <LoadingBlock rows={1} />
@@ -334,7 +422,7 @@ export default function EventOverview() {
         ) : (
           <CloseSummary info={closeInfo.data} onPreview={() => void openPreview(orgId, event.id)} />
         )}
-      </ConfirmDialog>
+      </Dialog>
     </div>
   );
 }

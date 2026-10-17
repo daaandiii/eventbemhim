@@ -78,7 +78,7 @@ Kolom "Celah" bernilai `celah: tim` atau `celah: user` bila pemenuhan bergantung
 
 ## D. Status final G4 (17 Okt 2026)
 
-Dasar: `metrics.json` (commit `151230c`, artefak `docs/laporan/build/artifacts-g4/`), `klaim.yaml` (19 klaim, `check:claims` LULUS), `artifacts/dod.json` 07:31 WIB (D1 sampai D7 PASS), `check:report` LULUS (19 halaman, PDF 2,71 MB), `check:format` LULUS, `check:refs` LULUS, PPTX 15 slide 2,59 MB. Nilai angka di bawah adalah salinan dari berkas tersebut pada saat render; sumber kebenaran tetap `metrics.json`. Status: Terpenuhi, Sebagian, atau Celah (menunggu manusia).
+Dasar: `metrics.json` (artefak `docs/laporan/build/artifacts-b/`: uji Go, cakupan, dan *end-to-end* API dari salinan G4 pada commit `151230c`, Vitest dan Playwright dari kode arah B "Teal Berani"; `source_commit` mencatat HEAD saat diukur), `klaim.yaml` (19 klaim, `check:claims` LULUS), `artifacts/dod.json` 07:31 WIB (D1 sampai D7 PASS), `check:report` LULUS (19 halaman, PDF 2,73 MB), `check:format` LULUS, `check:refs` LULUS, PPTX 15 slide 2,63 MB. Nilai angka di bawah adalah salinan dari berkas tersebut pada saat render; sumber kebenaran tetap `metrics.json`. Status: Terpenuhi, Sebagian, atau Celah (menunggu manusia).
 
 | # | Status | Bukti saat ini |
 |---|---|---|
@@ -111,10 +111,10 @@ Dasar: `metrics.json` (commit `151230c`, artefak `docs/laporan/build/artifacts-g
 | F2 | Terpenuhi | `check:format` LULUS (A4, margin 4/3/3/3 cm, TNR 12, spasi 1,5) |
 | F3 | Terpenuhi | `check:refs` LULUS: 12 entri IEEE, 7 URL 200 dengan kutipan ditemukan, 5 materi kuliah luring |
 | F4 | Terpenuhi | 7 berkas `.drawio` di `docs/diagrams/` |
-| F5 | Terpenuhi; celah: user | `Tugas_Kelompok3_Gate3Integrators.pdf` 2,71 MB dan `.pptx` 2,59 MB; versi placeholder di `final/identitas-contoh/` |
+| F5 | Terpenuhi; celah: user | `Tugas_Kelompok3_Gate3Integrators.pdf` 2,73 MB dan `.pptx` 2,63 MB; versi placeholder di `final/identitas-contoh/` |
 | F6 | Celah: user | akses dosen ke repo |
 | F7 | Terpenuhi; celah: tim | tanpa "saya/kami/kita"; uji naskah menolak tanda pisah panjang dan titik tengah |
-| G1 | Terpenuhi | 399 dari 399 uji otomatis lulus (unit Go 226, integrasi 44 dengan 1 uji *flaky* lulus saat diulang, Vitest 109, Playwright 20); cakupan unit 27,4%, gabungan 54,3% |
+| G1 | Terpenuhi | 417 dari 417 uji otomatis lulus (unit Go 226, integrasi 44 dengan 1 uji *flaky* lulus saat diulang, Vitest 127, Playwright 20); cakupan unit 27,4%, gabungan 54,3% |
 | G2 | Sebagian | kalimat "di luar kewajiban minimum" di 4.2 (SSE, kirim ulang DLQ, `/verify`, ekspor dan hapus data) berklaim `implemented`; bukan tabel tersendiri |
 | W1.1-W1.3 | Terpenuhi | api + worker + postgres; absensi + absensi-db; Playwright peserta dan panitia 20 dari 20 |
 | W1.4 | Terpenuhi; celah: user | URL repo di Lampiran |

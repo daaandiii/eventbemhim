@@ -34,6 +34,9 @@ export const panelCopy = {
   "kpi.eventsActive": "Event aktif",
   "kpi.ofCapacity": "dari {n} kursi",
   "kpi.ofConfirmed": "dari {n} peserta lunas",
+  "kpi.registrantsContext": "Semua status",
+  "kpi.ofRegistrants": "{persen} dari pendaftar",
+  "kpi.netContext": "Pemasukan dikurangi pengeluaran",
   "live.on": "Langsung",
   "live.off": "Koneksi langsung terputus. Data diperbarui tiap 15 detik.",
   "live.polling": "Diperbarui otomatis tiap 15 detik.",
@@ -48,8 +51,10 @@ export const panelCopy = {
   "funnel.checked_in": "Hadir",
   "funnel.certificate_issued": "Sertifikat",
   "funnel.caption": "Jumlah kumulatif pendaftar per tahap",
+  "funnel.base": "Basis {n} pendaftar",
   "chart.data": "Lihat data",
   "upcoming.title": "Event terdekat",
+  "upcoming.active": "{n} event aktif",
 
   // Event
   "events.title": "Event",

@@ -30,7 +30,7 @@ export function OTPInput({ value, onChange, length = 6, className, ...props }: O
         }
       }}
       className={cn(
-        "h-14 w-full rounded-md border border-input bg-card px-3 text-center text-2xl font-bold tracking-[0.4em] tabular-nums text-foreground",
+        "h-14 w-full rounded-lg border border-input bg-card px-3 text-center font-mono text-2xl font-bold tracking-[0.4em] text-foreground tabular-nums",
         "focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
         "aria-invalid:border-2 aria-invalid:border-destructive",
         className,

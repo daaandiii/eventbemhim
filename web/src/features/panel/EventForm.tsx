@@ -5,6 +5,7 @@ import { Checkbox, Field, Input } from "@/components/ui/input";
 import { pt } from "@/copy/panel";
 import { SLUG_RE, slugify } from "@/features/panel/format";
 import type { EventInput, OrgEvent, Signatory } from "@/features/panel/types";
+import { FormError } from "@/features/panel/ui";
 import { datetimeLocalToIso, isoToDatetimeLocal } from "@/lib/idfmt";
 
 export type EventFormValues = {
@@ -150,14 +151,7 @@ export function EventForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {formError ? (
-        <p
-          role="alert"
-          className="rounded-lg bg-destructive-subtle p-3 text-sm font-bold text-destructive"
-        >
-          {formError}
-        </p>
-      ) : null}
+      {formError ? <FormError>{formError}</FormError> : null}
       {text("title", pt("event.form.title"))}
       {text("slug", pt("event.form.slug"), { help: pt("event.form.slugHelp") })}
       {text("summary", pt("event.form.summary"), { optional: true })}
@@ -168,7 +162,7 @@ export function EventForm({
             rows={4}
             value={values.description}
             onChange={(ev) => set("description", ev.target.value)}
-            className="rounded-md border border-input bg-card px-3 py-2 text-base"
+            className="min-h-28 w-full rounded-md border border-input bg-card px-4 py-3 text-base text-foreground focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           />
         )}
       </Field>
@@ -194,8 +188,10 @@ export function EventForm({
         optional: true,
         help: pt("event.form.certTitleHelp"),
       })}
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-bold">{pt("event.form.signatories")}</legend>
+      <fieldset className="flex flex-col gap-3 rounded-2xl bg-background p-4">
+        <legend className="float-left w-full font-display text-base font-bold">
+          {pt("event.form.signatories")}
+        </legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {text("sig1Name", pt("event.form.signatoryName", { n: 1 }), { optional: true })}
           {text("sig1Title", pt("event.form.signatoryTitle", { n: 1 }), { optional: true })}
@@ -213,8 +209,8 @@ export function EventForm({
         checked={values.allowMinors}
         onChange={(ev) => set("allowMinors", ev.target.checked)}
       />
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-        <Button type="button" variant="outline" onClick={onCancel}>
+      <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
+        <Button type="button" variant="secondary" onClick={onCancel}>
           {pt("common.back")}
         </Button>
         <Button type="submit" loading={pending}>

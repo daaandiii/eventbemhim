@@ -3,9 +3,9 @@
     "deskripsi": "Dibangkitkan docs/tools/metrics.mjs dari artefak mesin. Jangan disunting manual.",
     "null_berarti": "artefak belum ada; laporan menulis \"belum diukur\""
   },
-  "measured_at": "2026-10-17T00:35:46.871Z",
-  "source_commit": "151230c7070bd41ad831c4f6f0f3bcac567092c1",
-  "artifacts_dir": "docs/laporan/build/artifacts-g4",
+  "measured_at": "2026-10-17T05:31:12.351Z",
+  "source_commit": "eec4afb54ff367b9f7991c92685d87fababa09ed",
+  "artifacts_dir": "docs/laporan/build/artifacts-b",
   "sumber": [
     "cover-absensi.out",
     "cover-backend.out",
@@ -34,8 +34,8 @@
     "go_coverage_pct_backend": 26.6,
     "go_coverage_pct_absensi": 32.2,
     "go_coverage_pct_with_integration": 54.3,
-    "web_tests_total": 109,
-    "web_tests_passed": 109,
+    "web_tests_total": 127,
+    "web_tests_passed": 127,
     "playwright_total": 20,
     "playwright_passed": 20,
     "e2e_total": 20,
@@ -44,16 +44,14 @@
     "security_tests_passed": 10,
     "go_flaky_tests": 1,
     "go_integration_flaky": 1,
-    "tests_total_all": 399,
-    "tests_passed_all": 399,
+    "tests_total_all": 417,
+    "tests_passed_all": 417,
     "openapi_ops_core": 80,
     "openapi_ops_absensi": 13,
     "openapi_ops_total": 93,
     "openapi_report_ops": 12
   },
-  "flaky_lulus_saat_diulang": [
-    "TestDLQPeekAndRequeue"
-  ],
+  "flaky_lulus_saat_diulang": ["TestDLQPeekAndRequeue"],
   "tests": {
     "TestRunUnknownCommand": "pass",
     "TestRunHelp": "pass",

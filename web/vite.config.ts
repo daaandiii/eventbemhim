@@ -9,8 +9,8 @@ import { defineConfig, type Plugin } from "vite";
 const gateway = "http://127.0.0.1:3017";
 
 /**
- * Preload hanya Atkinson Hyperlegible Next 400 latin (MASTER §3). Nama berkas berhash baru
- * diketahui setelah bundle jadi, jadi tag disisipkan di transformIndexHtml tahap build.
+ * Preload hanya font isi Plus Jakarta Sans 400 latin (arah desain B, MASTER §3). Nama berkas
+ * berhash baru diketahui setelah bundle jadi, jadi tag disisipkan di transformIndexHtml tahap build.
  */
 function preloadBodyFont(): Plugin {
   return {
@@ -22,7 +22,7 @@ function preloadBodyFont(): Plugin {
         const asset = Object.values(ctx.bundle ?? {}).find(
           (file) =>
             file.type === "asset" &&
-            /atkinson-hyperlegible-next-latin-400-normal[^/]*\.woff2$/.test(file.fileName),
+            /plus-jakarta-sans-latin-400-normal[^/]*\.woff2$/.test(file.fileName),
         );
         if (!asset) return [];
         return [

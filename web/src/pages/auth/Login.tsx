@@ -11,7 +11,7 @@ import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput } from "@/components/ui/input";
 import { t } from "@/copy/id";
-import { AuthCard, isEmail, safeNext } from "@/pages/auth/AuthCard";
+import { AuthCard, authLinkClass, isEmail, safeNext } from "@/pages/auth/AuthCard";
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -68,8 +68,31 @@ export default function Login() {
     return <Navigate to={next} replace />;
   }
 
+  const footer = (
+    <ul className="flex flex-col text-sm">
+      <li>
+        <Link to="/lupa-password" className={authLinkClass}>
+          {t("auth.login.forgot")}
+        </Link>
+      </li>
+      <li>
+        <Link
+          to={`/register${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}
+          className={authLinkClass}
+        >
+          {t("auth.login.noAccount")}
+        </Link>
+      </li>
+      <li>
+        <Link to="/privasi" className={authLinkClass}>
+          {t("auth.login.privacy")}
+        </Link>
+      </li>
+    </ul>
+  );
+
   return (
-    <AuthCard title={t("auth.login.title")}>
+    <AuthCard title={t("auth.login.title")} footer={footer}>
       {params.get("verified") ? (
         <Alert tone="success" icon={CheckCircleIcon} title={t("auth.verify.success")} />
       ) : null}
@@ -89,10 +112,10 @@ export default function Login() {
         </Alert>
       ) : null}
       <GoogleButton returnTo={next} disabled={inApp} />
-      <div className="flex items-center gap-3 text-sm text-muted-foreground">
-        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+      <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+        <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
         {t("auth.or")}
-        <span aria-hidden="true" className="h-px flex-1 bg-border" />
+        <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
       </div>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field label={t("auth.login.email")} error={errors.email}>
@@ -136,32 +159,6 @@ export default function Login() {
           {t("auth.login.submit")}
         </Button>
       </form>
-      <ul className="flex flex-col gap-1 text-sm">
-        <li>
-          <Link
-            to="/lupa-password"
-            className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-[3px]"
-          >
-            {t("auth.login.forgot")}
-          </Link>
-        </li>
-        <li>
-          <Link
-            to={`/register${params.get("next") ? `?next=${encodeURIComponent(next)}` : ""}`}
-            className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-[3px]"
-          >
-            {t("auth.login.noAccount")}
-          </Link>
-        </li>
-        <li>
-          <Link
-            to="/privasi"
-            className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-[3px]"
-          >
-            {t("auth.login.privacy")}
-          </Link>
-        </li>
-      </ul>
     </AuthCard>
   );
 }

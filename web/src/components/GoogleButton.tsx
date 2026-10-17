@@ -27,35 +27,56 @@ function GoogleG() {
 
 /**
  * Masuk dengan Google: navigasi penuh ke /api/v1/auth/google/login (server menyetel cookie
- * OAuth lalu redirect ke Google). Dinonaktifkan di in-app browser.
+ * OAuth lalu redirect ke Google). Dinonaktifkan di in-app browser. Pil 48px; tone inverse
+ * untuk permukaan teal/ink (garis putih, logo G tetap di lingkaran putih).
  */
 export function GoogleButton({
   returnTo = "/app",
   disabled = false,
+  tone = "default",
+  className,
 }: {
   returnTo?: string;
   disabled?: boolean;
+  tone?: "default" | "inverse";
+  className?: string;
 }) {
   // Server hanya menerima return_to berawalan /app, /panel, atau /events.
   const target = /^\/(app|panel|events)(\/|$|\?)/.test(returnTo) ? returnTo : "/app";
   const href = `/api/v1/auth/google/login?return_to=${encodeURIComponent(target)}`;
-  const cls =
-    "inline-flex h-11 w-full items-center justify-center gap-3 rounded-md border border-input bg-card px-4 text-base font-bold text-foreground transition-colors hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  const cls = cn(
+    "inline-flex h-12 w-full items-center justify-center gap-3 rounded-full border-2 px-5 text-[15px] font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+    tone === "inverse"
+      ? "border-white bg-transparent text-white hover:bg-white/12"
+      : "border-border bg-card text-foreground hover:border-input hover:bg-background",
+    className,
+  );
+  const logo =
+    tone === "inverse" ? (
+      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-white">
+        <GoogleG />
+      </span>
+    ) : (
+      <GoogleG />
+    );
   if (disabled) {
     return (
       <button
         type="button"
         disabled
-        className={cn(cls, "cursor-not-allowed bg-muted text-muted-foreground")}
+        className={cn(
+          cls,
+          "cursor-not-allowed border-transparent bg-muted text-muted-foreground hover:border-transparent hover:bg-muted",
+        )}
       >
-        <GoogleG />
+        {logo}
         {t("auth.google")}
       </button>
     );
   }
   return (
     <a href={href} className={cls}>
-      <GoogleG />
+      {logo}
       {t("auth.google")}
     </a>
   );

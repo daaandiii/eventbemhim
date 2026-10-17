@@ -1,7 +1,6 @@
-import { ArrowUUpLeftIcon } from "@phosphor-icons/react";
+import { ArrowUUpLeftIcon, CheckCircleIcon, CheckIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -12,9 +11,9 @@ import { pt } from "@/copy/panel";
 import { useCompleteRefund, useRefunds } from "@/features/panel/api";
 import { ToneBadge } from "@/features/panel/components";
 import type { Refund } from "@/features/panel/types";
+import { PageHeader, segmentClass, segmentTrackClass, tableButtonClass } from "@/features/panel/ui";
 import { formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { cn } from "@/lib/utils";
 import { useOrgId } from "@/pages/panel/guard";
 
 /** Pengembalian dana: daftar menunggu/selesai, tandai sudah dikembalikan + catatan wajib. */
@@ -48,7 +47,11 @@ export default function Refunds() {
       key: "amount",
       header: pt("refund.col.amount"),
       numeric: true,
-      cell: (r) => formatRupiah(r.amount),
+      cell: (r) => (
+        <span className="font-bold whitespace-nowrap">
+          {formatRupiah(r.amount, { zeroAsFree: false })}
+        </span>
+      ),
     },
     { key: "reason", header: pt("refund.col.reason"), cell: (r) => r.reason },
     {
@@ -56,8 +59,14 @@ export default function Refunds() {
       header: pt("refund.col.status"),
       cell: (r) =>
         r.status === "completed" ? (
-          <div className="flex flex-col gap-1">
-            <ToneBadge tone="success" label={pt("refund.completed")} size="sm" />
+          <div className="flex flex-col items-start gap-1">
+            {/* Selesai = status akhir, gaya netral bergaris putus (kontrak arah B). */}
+            <ToneBadge
+              tone="neutral"
+              label={pt("refund.completed")}
+              icon={CheckCircleIcon}
+              size="sm"
+            />
             {r.completed_at ? (
               <span className="text-xs text-muted-foreground">
                 {pt("refund.completedAt", { waktu: formatDateTime(r.completed_at) })}
@@ -66,7 +75,8 @@ export default function Refunds() {
             {r.note ? <span className="text-xs text-muted-foreground">{r.note}</span> : null}
           </div>
         ) : (
-          <Button size="sm" variant="outline" onClick={() => open(r)}>
+          <Button size="sm" variant="outline" className={tableButtonClass} onClick={() => open(r)}>
+            <CheckIcon aria-hidden="true" />
             {pt("refund.mark")}
           </Button>
         ),
@@ -75,25 +85,22 @@ export default function Refunds() {
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeading>{pt("refund.title")}</PageHeading>
-      <div role="tablist" aria-label={pt("refund.title")} className="flex gap-2">
-        {(["pending", "completed"] as const).map((s) => (
-          <button
-            key={s}
-            type="button"
-            role="tab"
-            aria-selected={status === s}
-            onClick={() => setStatus(s)}
-            className={cn(
-              "min-h-11 rounded-md border px-4 text-sm font-bold",
-              status === s
-                ? "border-primary bg-primary text-primary-foreground"
-                : "border-input bg-card hover:bg-muted",
-            )}
-          >
-            {s === "pending" ? pt("refund.pending") : pt("refund.completed")}
-          </button>
-        ))}
+      <PageHeader title={pt("refund.title")} />
+      <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1">
+        <div role="tablist" aria-label={pt("refund.title")} className={segmentTrackClass}>
+          {(["pending", "completed"] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              role="tab"
+              aria-selected={status === s}
+              onClick={() => setStatus(s)}
+              className={segmentClass(status === s)}
+            >
+              {s === "pending" ? pt("refund.pending") : pt("refund.completed")}
+            </button>
+          ))}
+        </div>
       </div>
       {refunds.isPending ? (
         <LoadingBlock rows={2} />
@@ -117,7 +124,7 @@ export default function Refunds() {
           target
             ? pt("refund.mark.body", {
                 nama: target.participant_name,
-                nominal: formatRupiah(target.amount),
+                nominal: formatRupiah(target.amount, { zeroAsFree: false }),
               })
             : undefined
         }

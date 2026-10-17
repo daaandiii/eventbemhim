@@ -1,9 +1,22 @@
-import { CheckCircleIcon } from "@phosphor-icons/react";
+import {
+  CertificateIcon,
+  CheckIcon,
+  CreditCardIcon,
+  type Icon,
+  ScanIcon,
+  TicketIcon,
+  UserPlusIcon,
+} from "@phosphor-icons/react";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Journey } from "@/api/types";
-import { journeyIcons, toneClass } from "@/components/StatusBadge";
+import { badgeToneClass, journeyBadgeTone, journeyIcons } from "@/components/StatusBadge";
 import { t } from "@/copy/id";
-import { type JourneyView, journeySteps, type StepState } from "@/features/journey/journey";
+import {
+  type JourneyView,
+  journeySteps,
+  type StepKey,
+  type StepState,
+} from "@/features/journey/journey";
 import { cn } from "@/lib/utils";
 
 const stateText: Record<StepState, string> = {
@@ -13,53 +26,78 @@ const stateText: Record<StepState, string> = {
   stopped: t("step.state.stopped"),
 };
 
-/** Stepper journey (MASTER §9.5): vertikal di mobile, horizontal md+, keadaan dibawa teks. */
+const stepIcons: Record<StepKey, Icon> = {
+  register: UserPlusIcon,
+  pay: CreditCardIcon,
+  ticket: TicketIcon,
+  attend: ScanIcon,
+  certificate: CertificateIcon,
+};
+
+/** Garis penghubung ke langkah berikutnya: teal padat (selesai), teal putus (menuju aktif), abu putus. */
+function connectorClass(state: StepState, next: StepState): string {
+  if (state === "done" && next === "done") return "border-solid border-primary";
+  if (state === "done") return "border-dashed border-primary";
+  return "border-dashed border-input/50";
+}
+
+/**
+ * Stepper journey arah B: simpul selesai teal dengan centang, simpul aktif bercincin teal,
+ * simpul belum abu dengan ikon langkah. Horizontal mulai 360px, vertikal di layar sangat sempit.
+ * Keadaan dibawa teks (sr-only) dan aria-current="step", bukan warna saja.
+ */
 export function JourneyStepper({ journey, isFree }: { journey: Journey; isFree: boolean }) {
   const steps = journeySteps(journey.code, isFree);
   const StopIcon = journeyIcons[stoppedIcon(journey)];
   return (
-    <ol aria-label={t("step.label")} className="flex flex-col gap-3 md:flex-row md:gap-0">
+    <ol
+      aria-label={t("step.label")}
+      className="flex flex-col gap-3 min-[360px]:flex-row min-[360px]:gap-0"
+    >
       {steps.map((step, i) => {
-        const last = i === steps.length - 1;
+        const next = steps[i + 1];
+        const StepIcon = stepIcons[step.key];
         return (
           <li
             key={step.key}
             aria-current={step.state === "current" ? "step" : undefined}
-            className="relative flex items-center gap-3 md:flex-1 md:flex-col md:items-start md:gap-2"
+            className="relative flex min-w-0 items-center gap-3 min-[360px]:flex-1 min-[360px]:flex-col min-[360px]:gap-2"
           >
-            <span
-              className={cn(
-                "relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-full",
-                step.state === "done" && "bg-success-subtle text-success",
-                step.state === "current" && "border-2 border-primary bg-card text-primary",
-                step.state === "todo" && "border border-input bg-card text-muted-foreground",
-                step.state === "stopped" && "bg-muted text-muted-foreground",
-              )}
-            >
-              {step.state === "done" ? (
-                <CheckCircleIcon aria-hidden="true" weight="bold" className="size-5" />
-              ) : step.state === "stopped" ? (
-                <StopIcon aria-hidden="true" weight="bold" className="size-5" />
-              ) : (
-                <span aria-hidden="true" className="text-sm font-bold tabular-nums">
-                  {i + 1}
-                </span>
-              )}
-            </span>
-            {!last ? (
+            {next ? (
               <span
                 aria-hidden="true"
                 className={cn(
-                  "absolute top-8 left-[15px] h-3 w-0.5 md:top-[15px] md:left-8 md:h-0.5 md:w-[calc(100%-2rem)]",
-                  step.state === "done" ? "bg-success" : "bg-border",
+                  "absolute top-8 bottom-[-12px] left-[14.5px] border-l-[3px]",
+                  "min-[360px]:top-[14.5px] min-[360px]:right-[calc(-50%+18px)] min-[360px]:bottom-auto min-[360px]:left-[calc(50%+18px)] min-[360px]:border-t-[3px] min-[360px]:border-l-0",
+                  connectorClass(step.state, next.state),
                 )}
               />
             ) : null}
             <span
               className={cn(
-                "text-sm",
-                step.state === "current" ? "font-bold text-foreground" : "text-muted-foreground",
-                step.state === "done" && "text-foreground",
+                "relative z-10 inline-flex size-8 shrink-0 items-center justify-center rounded-full",
+                step.state === "done" && "bg-primary text-primary-foreground",
+                step.state === "current" && "border-[3px] border-primary bg-card text-primary",
+                step.state === "todo" && "bg-muted text-muted-foreground",
+                step.state === "stopped" &&
+                  "border-[1.5px] border-dashed border-neutral-border bg-neutral text-neutral-foreground",
+              )}
+            >
+              {step.state === "done" ? (
+                <CheckIcon aria-hidden="true" weight="bold" className="size-4" />
+              ) : step.state === "stopped" ? (
+                <StopIcon aria-hidden="true" weight="bold" className="size-4" />
+              ) : (
+                <StepIcon aria-hidden="true" weight="bold" className="size-4" />
+              )}
+            </span>
+            <span
+              className={cn(
+                "min-w-0 text-[13px] leading-tight break-words min-[360px]:text-center min-[360px]:text-xs sm:text-[13px]",
+                step.state === "done" && "font-bold text-foreground",
+                step.state === "current" && "font-extrabold text-primary",
+                step.state === "todo" && "font-semibold text-muted-foreground",
+                step.state === "stopped" && "font-semibold text-neutral-foreground",
               )}
             >
               {step.label}
@@ -108,21 +146,18 @@ export function JourneyStatusCard({ view, deadline, updatedAt, action }: StatusC
   }, [view.title, view.help]);
   const seconds = updatedAt ? Math.max(0, Math.round((Date.now() - updatedAt) / 1000)) : null;
   return (
-    <section
-      className="rounded-lg border border-border bg-card p-4 md:p-6"
-      aria-labelledby="status-title"
-    >
-      <div className="flex items-start gap-3">
+    <section className="rounded-3xl bg-card p-5 shadow-card md:p-6" aria-labelledby="status-title">
+      <div className="flex items-start gap-4">
         <span
           className={cn(
-            "inline-flex size-10 shrink-0 items-center justify-center rounded-md",
-            toneClass[view.tone],
+            "inline-flex size-12 shrink-0 items-center justify-center rounded-md",
+            badgeToneClass[journeyBadgeTone(view)],
           )}
         >
-          <Icon aria-hidden="true" className="size-6" />
+          <Icon aria-hidden="true" weight="bold" className="size-6" />
         </span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h2 id="status-title" className="text-lg font-bold leading-7">
+          <h2 id="status-title" className="font-display text-xl leading-7 font-bold">
             {view.title}
           </h2>
           <p className="text-base text-muted-foreground">{view.help}</p>
@@ -134,7 +169,7 @@ export function JourneyStatusCard({ view, deadline, updatedAt, action }: StatusC
           ) : null}
         </div>
       </div>
-      {action ? <div className="mt-4">{action}</div> : null}
+      {action ? <div className="mt-5">{action}</div> : null}
       <p className="sr-only" aria-live="polite">
         {announce}
       </p>

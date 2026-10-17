@@ -4,26 +4,39 @@ import { Slot } from "radix-ui";
 import type * as React from "react";
 import { cn } from "@/lib/utils";
 
-/** Tombol (MASTER §9.1): sm 36px, md 44px (default), lg 52px; radius md, tanpa pill. */
-const buttonVariants = cva(
-  "inline-flex shrink-0 items-center justify-center gap-2 rounded-md border border-transparent font-bold whitespace-nowrap transition-colors duration-[120ms] ease-(--ease-out) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:bg-muted aria-disabled:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
+/**
+ * Tombol arah B: bentuk pil, semua ukuran minimal 44px (sm 44, md 48, lg 56).
+ * primary = lime dengan teks ink (CTA utama: Lihat event, Daftar, Buat event, Bayar).
+ * teal = teal padat (alternatif utama di konteks terang). secondary = putih bergaris.
+ * outline = garis teal. destructive = teks rust bergaris; destructive-solid = rust padat untuk
+ * konfirmasi akhir. inverse dan inverse-outline untuk permukaan teal/ink (pakai surface-inverse).
+ */
+const buttonVariantsRaw = cva(
+  "inline-flex shrink-0 items-center justify-center gap-2 rounded-full border-2 border-transparent font-bold whitespace-nowrap transition-colors duration-150 ease-(--ease-out) select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:pointer-events-none disabled:border-transparent disabled:bg-muted disabled:text-muted-foreground aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-muted aria-disabled:text-muted-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0",
   {
     variants: {
       variant: {
         primary:
-          "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-strong",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-border",
-        outline: "border-input bg-card text-foreground hover:bg-muted",
-        ghost: "bg-transparent text-foreground hover:bg-accent",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive-hover",
-        link: "h-auto min-h-6 px-0 text-primary underline underline-offset-[3px] hover:decoration-2",
+          "bg-spark font-extrabold text-spark-foreground hover:bg-spark-hover active:bg-spark-hover",
+        teal: "bg-primary text-primary-foreground hover:bg-primary-hover active:bg-primary-strong",
+        secondary:
+          "border-border bg-card text-foreground hover:border-input hover:bg-background active:bg-muted",
+        outline: "border-primary bg-card text-primary hover:bg-accent active:bg-muted",
+        ghost: "bg-transparent text-foreground hover:bg-muted active:bg-accent",
+        destructive:
+          "border-border bg-card text-destructive hover:border-destructive hover:bg-destructive-subtle",
+        "destructive-solid":
+          "bg-destructive text-destructive-foreground hover:bg-destructive-hover active:bg-destructive-hover",
+        inverse: "bg-card text-foreground hover:bg-muted active:bg-accent",
+        "inverse-outline": "border-white bg-transparent text-white hover:bg-white/12",
+        link: "rounded-md border-0 px-0 text-primary underline decoration-2 underline-offset-4 hover:text-primary-hover",
       },
       size: {
-        sm: "h-9 px-3 text-sm [&_svg]:size-4",
-        md: "h-11 px-4 text-base [&_svg]:size-5",
-        lg: "h-13 px-5 text-base [&_svg]:size-5",
-        icon: "size-11 [&_svg]:size-5",
-        "icon-sm": "size-9 [&_svg]:size-4",
+        sm: "h-11 px-4 text-sm [&_svg]:size-4",
+        md: "h-12 px-5 text-[15px] [&_svg]:size-5",
+        lg: "h-14 px-7 text-base [&_svg]:size-5",
+        icon: "size-12 [&_svg]:size-5",
+        "icon-sm": "size-11 [&_svg]:size-5",
       },
       block: {
         true: "w-full",
@@ -31,13 +44,23 @@ const buttonVariants = cva(
         false: "",
       },
     },
-    compoundVariants: [{ variant: "link", className: "h-auto px-0" }],
+    compoundVariants: [{ variant: "link", className: "h-auto min-h-11 px-0" }],
     defaultVariants: { variant: "primary", size: "md", block: false },
   },
 );
 
+type ButtonVariantProps = VariantProps<typeof buttonVariantsRaw>;
+
+/**
+ * Kelas tombol yang sudah digabung (cn), aman dipakai langsung pada Link/a tanpa kelas
+ * bertabrakan, mis. className={buttonVariants({ variant: "outline" })}.
+ */
+function buttonVariants(props?: Parameters<typeof buttonVariantsRaw>[0]): string {
+  return cn(buttonVariantsRaw(props));
+}
+
 export type ButtonProps = React.ComponentProps<"button"> &
-  VariantProps<typeof buttonVariants> & {
+  ButtonVariantProps & {
     asChild?: boolean;
     /** Spinner + label proses; klik diblok, lebar tetap, aria-busy. */
     loading?: boolean;

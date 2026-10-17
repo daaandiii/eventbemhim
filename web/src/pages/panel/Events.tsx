@@ -1,7 +1,6 @@
 import { CalendarIcon, PlusIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
@@ -12,8 +11,10 @@ import { useCreateEvent, useOrgEvents } from "@/features/panel/api";
 import { EventStatusBadge } from "@/features/panel/components";
 import { EventForm } from "@/features/panel/EventForm";
 import type { EventStatus, OrgEvent } from "@/features/panel/types";
+import { fieldLabelClass, PageHeader, selectClass, tableLinkClass } from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import { panelPath, useOrgId } from "@/pages/panel/guard";
 
 const STATUSES: (EventStatus | "")[] = ["", "draft", "published", "closed", "cancelled"];
@@ -34,10 +35,7 @@ export default function Events() {
       header: pt("events.col.title"),
       primary: true,
       cell: (e) => (
-        <Link
-          to={panelPath(orgId, `events/${e.id}`)}
-          className="font-bold text-primary hover:underline"
-        >
+        <Link to={panelPath(orgId, `events/${e.id}`)} className={tableLinkClass}>
           {e.title}
         </Link>
       ),
@@ -68,19 +66,21 @@ export default function Events() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageHeading>{pt("events.title")}</PageHeading>
-        <Button onClick={() => setCreating(true)}>
-          <PlusIcon aria-hidden="true" />
-          {pt("events.new")}
-        </Button>
-      </div>
-      <label className="flex max-w-xs flex-col gap-1.5 text-sm font-bold">
+      <PageHeader
+        title={pt("events.title")}
+        actions={
+          <Button onClick={() => setCreating(true)}>
+            <PlusIcon aria-hidden="true" weight="bold" />
+            {pt("events.new")}
+          </Button>
+        }
+      />
+      <label className={cn(fieldLabelClass, "max-w-xs")}>
         {pt("events.filter")}
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value as EventStatus | "")}
-          className="h-11 rounded-md border border-input bg-card px-3 text-base font-normal"
+          className={selectClass}
         >
           {STATUSES.map((s) => (
             <option key={s || "all"} value={s}>

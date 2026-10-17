@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
 
-/** Empty state (MASTER §9.12): ikon 32px, judul 18/700, isi, satu aksi. */
+/** Empty state arah B: ubin ikon tint teal, judul Bricolage, isi, satu aksi. */
 export function EmptyState({
   icon: IconCmp = MagnifyingGlassIcon,
   title,
@@ -22,21 +22,28 @@ export function EmptyState({
   return (
     <div
       className={cn(
-        "flex flex-col items-start gap-3 rounded-lg border border-border bg-card p-6",
+        "flex flex-col items-start gap-3 rounded-3xl bg-card p-6 shadow-card md:p-7",
         className,
       )}
     >
-      <IconCmp aria-hidden="true" className="size-8 text-muted-foreground" />
-      {title ? <p className="text-lg font-bold">{title}</p> : null}
+      <span
+        aria-hidden="true"
+        className="inline-flex size-14 items-center justify-center rounded-lg bg-muted text-primary"
+      >
+        <IconCmp weight="bold" className="size-7" />
+      </span>
+      {title ? (
+        <p className="font-display text-xl leading-7 font-bold tracking-[-0.015em]">{title}</p>
+      ) : null}
       <p className="max-w-[68ch] text-base text-muted-foreground">{body}</p>
       {action}
     </div>
   );
 }
 
-/** Skeleton statis warna muted (tanpa shimmer). */
+/** Skeleton statis tint teal (tanpa shimmer, aman untuk reduced motion). */
 export function Skeleton({ className }: { className?: string }) {
-  return <div aria-hidden="true" className={cn("rounded-md bg-muted", className)} />;
+  return <div aria-hidden="true" className={cn("rounded-2xl bg-muted", className)} />;
 }
 
 /** Placeholder daftar yang sedang dimuat; mengumumkan "Memuat…" ke pembaca layar. */
@@ -69,7 +76,7 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-start gap-3 rounded-lg bg-destructive-subtle p-4 text-destructive",
+        "flex flex-col items-start gap-3 rounded-2xl bg-destructive-subtle p-4 text-destructive md:p-5",
         className,
       )}
     >
@@ -79,7 +86,7 @@ export function ErrorState({
       </p>
       {ref ? <p className="text-sm">{ref}</p> : null}
       {onRetry ? (
-        <Button variant="outline" onClick={onRetry}>
+        <Button variant="secondary" onClick={onRetry}>
           {t("btn.retry")}
         </Button>
       ) : null}
@@ -87,7 +94,10 @@ export function ErrorState({
   );
 }
 
-/** Banner inline (MASTER §9.10): tone dibawa latar + ikon + judul, tanpa garis kiri. */
+/**
+ * Banner inline: tone dibawa latar + ikon + judul, tanpa garis kiri. Judul berwarna tone
+ * (kontras minimal 5,82:1), isi berwarna ink.
+ */
 export function Alert({
   tone,
   icon: IconCmp = WarningCircleIcon,
@@ -104,11 +114,11 @@ export function Alert({
   const toneCls = {
     info: "bg-info-subtle text-info",
     success: "bg-success-subtle text-success",
-    warning: "bg-warning-subtle text-warning-strong",
+    warning: "bg-warning-subtle text-warning",
     danger: "bg-destructive-subtle text-destructive",
   }[tone];
   return (
-    <div className={cn("flex items-start gap-3 rounded-lg px-4 py-3", toneCls, className)}>
+    <div className={cn("flex items-start gap-3 rounded-2xl px-4 py-3.5", toneCls, className)}>
       <IconCmp aria-hidden="true" weight="bold" className="mt-0.5 size-5 shrink-0" />
       <div className="flex flex-col gap-1">
         {title ? <p className="text-base font-bold">{title}</p> : null}

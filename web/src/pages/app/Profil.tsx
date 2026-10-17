@@ -1,4 +1,15 @@
-import { CheckCircleIcon, DownloadSimpleIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  CheckCircleIcon,
+  DownloadSimpleIcon,
+  GoogleLogoIcon,
+  type Icon,
+  IdentificationCardIcon,
+  ScalesIcon,
+  ShieldCheckIcon,
+  SignOutIcon,
+  TrashIcon,
+  UserIcon,
+} from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
@@ -7,7 +18,6 @@ import { qk, useMe } from "@/api/queries";
 import type { Consent, Me } from "@/api/types";
 import { logout, setUser } from "@/auth/store";
 import { GoogleButton } from "@/components/GoogleButton";
-import { PageHeading } from "@/components/PageHeading";
 import { Alert, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -16,14 +26,14 @@ import { toast } from "@/components/ui/toast";
 import { t } from "@/copy/id";
 import { formatDateShort } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { AppPage } from "@/pages/app/AppPage";
 
 /** Profil: data diri, akun Google tertaut, hak atas data (unduh, hapus), persetujuan. */
 export default function Profil() {
   usePageTitle(t("profile.title"));
   const { data: me, isPending, isError, error, refetch } = useMe();
   return (
-    <div className="flex flex-col gap-8">
-      <PageHeading>{t("profile.title")}</PageHeading>
+    <AppPage title={t("profile.title")} meta={me ? <Identity me={me} /> : undefined}>
       {isPending ? (
         <LoadingBlock rows={3} />
       ) : isError || !me ? (
@@ -34,24 +44,79 @@ export default function Profil() {
           <GoogleSection me={me} />
           <Consents me={me} />
           <DataRights me={me} />
-          <section className="flex flex-col gap-2">
+          <section className="flex flex-col items-start gap-2">
             <LogoutAll />
           </section>
         </>
       )}
+    </AppPage>
+  );
+}
+
+/** Inisial dua kata pertama nama (avatar inisial, bukan foto). */
+export function initials(name: string): string {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part.charAt(0).toUpperCase())
+    .join("");
+}
+
+/**
+ * Identitas di pita teal: ubin putih berinisial (selaras ubin logo di header), nama putih,
+ * email ink-muted (5,30:1). Avatar dekoratif; nama dan email tetap teks.
+ */
+function Identity({ me }: { me: Me }) {
+  const letters = initials(me.full_name);
+  return (
+    <div className="flex min-w-0 items-center gap-3.5 pt-1">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-14 shrink-0 items-center justify-center rounded-2xl bg-card font-display text-xl font-extrabold text-primary-strong"
+      >
+        {letters || <UserIcon weight="bold" className="size-7" />}
+      </span>
+      <div className="min-w-0">
+        <p className="text-lg leading-6 font-bold break-words text-primary-foreground">
+          {me.full_name}
+        </p>
+        <p className="text-sm leading-5 break-all text-ink-muted">{me.email}</p>
+      </div>
     </div>
   );
 }
 
-function Card({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+function Card({
+  id,
+  title,
+  icon: IconCmp,
+  children,
+}: {
+  id: string;
+  title: string;
+  icon: Icon;
+  children: React.ReactNode;
+}) {
   return (
     <section
       aria-labelledby={id}
-      className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 md:p-6"
+      className="surface-default flex flex-col gap-5 rounded-3xl bg-card p-5 text-card-foreground shadow-card md:p-6"
     >
-      <h2 id={id} className="font-display text-2xl font-bold">
-        {title}
-      </h2>
+      <div className="flex items-center gap-3">
+        <span
+          aria-hidden="true"
+          className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-muted text-primary"
+        >
+          <IconCmp weight="bold" className="size-5" />
+        </span>
+        <h2
+          id={id}
+          className="font-display text-xl leading-7 font-extrabold tracking-[-0.015em] md:text-2xl md:leading-8"
+        >
+          {title}
+        </h2>
+      </div>
       {children}
     </section>
   );
@@ -86,7 +151,7 @@ function PersonalData({ me }: { me: Me }) {
     if (Object.keys(next).length === 0) mutation.mutate();
   };
   return (
-    <Card id="data-diri" title={t("profile.data")}>
+    <Card id="data-diri" title={t("profile.data")} icon={IdentificationCardIcon}>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field label={t("profile.name")} help={t("auth.register.nameHelp")} error={errors.name}>
           {(props) => (
@@ -115,7 +180,7 @@ function PersonalData({ me }: { me: Me }) {
         <Button
           type="submit"
           block="mobile"
-          className="w-fit"
+          className="sm:self-start"
           loading={mutation.isPending}
           loadingText={t("btn.saving")}
         >
@@ -128,10 +193,10 @@ function PersonalData({ me }: { me: Me }) {
 
 function GoogleSection({ me }: { me: Me }) {
   return (
-    <Card id="google" title={t("profile.google")}>
+    <Card id="google" title={t("profile.google")} icon={GoogleLogoIcon}>
       {me.google_linked ? (
-        <p className="flex items-center gap-2 text-base">
-          <CheckCircleIcon aria-hidden="true" weight="bold" className="size-5 text-success" />
+        <p className="flex items-center gap-3 rounded-2xl bg-accent px-4 py-3 text-base font-semibold text-accent-foreground">
+          <CheckCircleIcon aria-hidden="true" weight="bold" className="size-5 shrink-0" />
           {t("profile.googleLinkedShort")}
         </p>
       ) : (
@@ -172,8 +237,8 @@ function ConsentRow({ consent }: { consent: Consent }) {
   });
   const granted = consent.status === "granted";
   return (
-    <li className="flex flex-col gap-2 border-t border-border pt-3 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
-      <div>
+    <li className="flex flex-col gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
         <p className="font-bold first-letter:uppercase">{purpose}</p>
         <p className="text-sm text-muted-foreground">
           {granted
@@ -187,7 +252,12 @@ function ConsentRow({ consent }: { consent: Consent }) {
         </p>
       </div>
       {granted ? (
-        <Button variant="outline" size="md" onClick={() => setOpen(true)}>
+        <Button
+          variant="secondary"
+          size="md"
+          className="self-start sm:self-auto"
+          onClick={() => setOpen(true)}
+        >
           {t("consents.withdraw")}
         </Button>
       ) : null}
@@ -207,11 +277,11 @@ function ConsentRow({ consent }: { consent: Consent }) {
 
 function Consents({ me }: { me: Me }) {
   return (
-    <Card id="persetujuan" title={t("consents.title")}>
+    <Card id="persetujuan" title={t("consents.title")} icon={ShieldCheckIcon}>
       {me.consents.length === 0 ? (
         <p className="text-base text-muted-foreground">{t("consents.empty")}</p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-4">
           {me.consents.map((c) => (
             <ConsentRow key={c.purpose} consent={c} />
           ))}
@@ -257,13 +327,14 @@ function DataRights({ me }: { me: Me }) {
   };
 
   return (
-    <Card id="hak-data" title={t("rights.title")}>
-      <div className="flex flex-col gap-2">
+    <Card id="hak-data" title={t("rights.title")} icon={ScalesIcon}>
+      <div className="flex flex-col items-start gap-3">
         <p className="text-base text-muted-foreground">{t("rights.exportBody")}</p>
-        {exportError ? <Alert tone="danger" title={errorMessage(exportError)} /> : null}
+        {exportError ? (
+          <Alert tone="danger" title={errorMessage(exportError)} className="w-full" />
+        ) : null}
         <Button
-          variant="outline"
-          className="w-fit"
+          variant="secondary"
           onClick={doExport}
           loading={exporting}
           loadingText={t("btn.downloading")}
@@ -272,13 +343,10 @@ function DataRights({ me }: { me: Me }) {
           {t("rights.export")}
         </Button>
       </div>
-      <div className="flex flex-col gap-2 border-t border-border pt-4">
+      <div className="flex flex-col items-start gap-3 border-t border-border pt-5">
         <p className="text-base text-muted-foreground">{t("rights.erase.relogin")}</p>
-        <Button
-          variant="outline"
-          className="w-fit text-destructive"
-          onClick={() => setEraseOpen(true)}
-        >
+        {/* Aksi berisiko: teks rust bergaris; konfirmasi akhir rust padat di dialog. */}
+        <Button variant="destructive" onClick={() => setEraseOpen(true)}>
           <TrashIcon aria-hidden="true" />
           {t("rights.erase")}
         </Button>
@@ -342,11 +410,12 @@ function LogoutAll() {
   });
   return (
     <Button
-      variant="ghost"
-      className="w-fit"
+      variant="secondary"
       loading={mutation.isPending}
+      loadingText={t("auth.logoutAll")}
       onClick={() => mutation.mutate()}
     >
+      <SignOutIcon aria-hidden="true" />
       {t("auth.logoutAll")}
     </Button>
   );

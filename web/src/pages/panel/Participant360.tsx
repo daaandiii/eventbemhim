@@ -1,13 +1,14 @@
-import { ArrowLeftIcon, ClockCounterClockwiseIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, ClockCounterClockwiseIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { useNavigate, useParams } from "react-router";
 import { PageHeading } from "@/components/PageHeading";
+import { Perforation } from "@/components/Perforation";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { JourneyBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import { useParticipant360 } from "@/features/panel/api";
-import { Section, SourceBadge } from "@/features/panel/components";
+import { SourceBadge } from "@/features/panel/components";
 import {
   entryMethodLabel,
   paymentStatusLabel,
@@ -15,29 +16,38 @@ import {
   ticketStatusLabel,
 } from "@/features/panel/format";
 import type { P360Registration, TimelineItem } from "@/features/panel/types";
+import { Card, Section } from "@/features/panel/ui";
 import { formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import { useOrgId } from "@/pages/panel/guard";
 
+const dtClass = "text-[13px] leading-5 font-semibold text-muted-foreground";
+const ddClass = "mt-0.5 font-semibold text-foreground";
+
+/** Kartu status satu pendaftaran, bermotif tiket: event + journey, perforasi, rincian sumber. */
 function StatusCard({ item }: { item: P360Registration }) {
   const reg = item.registration;
   const pay = item.payments[0];
   return (
-    <article className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 md:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-2">
-        <h3 className="font-bold">{reg.event.title}</h3>
+    <article className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-card">
+      <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3 md:px-6">
+        <h3 className="font-display text-lg leading-6 font-bold tracking-[-0.01em]">
+          {reg.event.title}
+        </h3>
         <JourneyBadge journey={reg.journey} size="sm" />
       </div>
-      <dl className="grid gap-3 text-sm sm:grid-cols-2">
+      <Perforation />
+      <dl className="grid gap-x-5 gap-y-3 px-5 pt-3 pb-5 text-sm sm:grid-cols-2 md:px-6 md:pb-6">
         <div>
-          <dt className="font-bold text-muted-foreground">{pt("p360.registration")}</dt>
-          <dd>
+          <dt className={dtClass}>{pt("p360.registration")}</dt>
+          <dd className={ddClass}>
             {regStatusLabel(reg.status)}, {formatDateTime(reg.created_at)}
           </dd>
         </div>
         <div>
-          <dt className="font-bold text-muted-foreground">{pt("p360.payment")}</dt>
-          <dd>
+          <dt className={dtClass}>{pt("p360.payment")}</dt>
+          <dd className={ddClass}>
             {pay
               ? `${paymentStatusLabel(pay.status)} ${pay.method}, ${formatRupiah(pay.total_idr)}${
                   pay.simulated ? ` (${t("status.payment.simulated")})` : ""
@@ -48,8 +58,8 @@ function StatusCard({ item }: { item: P360Registration }) {
           </dd>
         </div>
         <div>
-          <dt className="font-bold text-muted-foreground">{pt("p360.ticket")}</dt>
-          <dd>
+          <dt className={dtClass}>{pt("p360.ticket")}</dt>
+          <dd className={ddClass}>
             {reg.ticket
               ? pt("p360.ticketLine", {
                   status: ticketStatusLabel(reg.ticket.status),
@@ -59,8 +69,8 @@ function StatusCard({ item }: { item: P360Registration }) {
           </dd>
         </div>
         <div>
-          <dt className="font-bold text-muted-foreground">{pt("p360.attendance")}</dt>
-          <dd>
+          <dt className={dtClass}>{pt("p360.attendance")}</dt>
+          <dd className={ddClass}>
             {item.attendance
               ? pt("p360.attendanceVia", {
                   waktu: formatDateTime(item.attendance.scanned_at),
@@ -70,8 +80,8 @@ function StatusCard({ item }: { item: P360Registration }) {
           </dd>
         </div>
         <div className="sm:col-span-2">
-          <dt className="font-bold text-muted-foreground">{pt("p360.certificate")}</dt>
-          <dd>
+          <dt className={dtClass}>{pt("p360.certificate")}</dt>
+          <dd className={ddClass}>
             {reg.certificate
               ? `${reg.certificate.serial || reg.certificate.id}, ${
                   reg.certificate.revoked_at
@@ -90,38 +100,48 @@ function StatusCard({ item }: { item: P360Registration }) {
 /** Timeline audit dengan badge source_system dan request_id/correlation_id. */
 export function Timeline({ items }: { items: TimelineItem[] }) {
   if (items.length === 0)
-    return <EmptyState icon={ClockCounterClockwiseIcon} body={pt("p360.timelineEmpty")} />;
+    return (
+      <EmptyState
+        icon={ClockCounterClockwiseIcon}
+        body={pt("p360.timelineEmpty")}
+        className="rounded-none bg-transparent p-0 shadow-none md:p-0"
+      />
+    );
   return (
-    <ol className="flex flex-col gap-0 border-l-2 border-border pl-4">
+    <ol className="flex flex-col">
       {items.map((it, i) => (
-        <li key={`${it.audit_seq ?? i}-${it.action}`} className="relative flex flex-col gap-1 pb-5">
-          <span
-            aria-hidden="true"
-            className="absolute top-1.5 -left-[23px] size-3 rounded-full border-2 border-card bg-primary"
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-bold">{it.title}</span>
-            <SourceBadge source={it.source_system} />
-          </div>
-          <span className="text-sm text-muted-foreground">
-            {formatDateTime(it.at)}, <code className="font-mono">{it.action}</code>
+        <li key={`${it.audit_seq ?? i}-${it.action}`} className="flex gap-4">
+          {/* Rel timeline: titik teal bercincin tint, garis sampai item berikutnya. */}
+          <span aria-hidden="true" className="flex w-3 shrink-0 flex-col items-center">
+            <span className="mt-1.5 size-3 shrink-0 rounded-full bg-primary ring-4 ring-accent" />
+            {i < items.length - 1 ? <span className="mt-2 w-0.5 flex-1 bg-border" /> : null}
           </span>
-          {it.request_id || it.correlation_id ? (
-            <span className="flex flex-col text-xs text-muted-foreground sm:flex-row sm:gap-4">
-              {it.request_id ? (
-                <span>
-                  {pt("p360.requestId")}:{" "}
-                  <code className="font-mono break-all">{it.request_id}</code>
-                </span>
-              ) : null}
-              {it.correlation_id ? (
-                <span>
-                  {pt("p360.correlationId")}:{" "}
-                  <code className="font-mono break-all">{it.correlation_id}</code>
-                </span>
-              ) : null}
+          <div className={cn("flex min-w-0 flex-col gap-1", i < items.length - 1 && "pb-6")}>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-bold">{it.title}</span>
+              <SourceBadge source={it.source_system} />
+            </div>
+            <span className="text-sm text-muted-foreground">
+              {formatDateTime(it.at)},{" "}
+              <code className="font-mono text-[13px] text-meta">{it.action}</code>
             </span>
-          ) : null}
+            {it.request_id || it.correlation_id ? (
+              <span className="flex flex-col text-xs text-muted-foreground sm:flex-row sm:gap-4">
+                {it.request_id ? (
+                  <span>
+                    {pt("p360.requestId")}:{" "}
+                    <code className="font-mono break-all">{it.request_id}</code>
+                  </span>
+                ) : null}
+                {it.correlation_id ? (
+                  <span>
+                    {pt("p360.correlationId")}:{" "}
+                    <code className="font-mono break-all">{it.correlation_id}</code>
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
+          </div>
         </li>
       ))}
     </ol>
@@ -137,7 +157,7 @@ export default function Participant360() {
   usePageTitle(pt("p360.title"));
   return (
     <div className="flex flex-col gap-6">
-      <Button variant="link" className="w-fit" onClick={() => navigate(-1)}>
+      <Button variant="link" className="-my-1 w-fit" onClick={() => navigate(-1)}>
         <ArrowLeftIcon aria-hidden="true" />
         {pt("common.back")}
       </Button>
@@ -153,15 +173,23 @@ export default function Participant360() {
         </>
       ) : (
         <>
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-2">
+            <p className="text-[13px] leading-5 font-bold text-primary">{pt("p360.title")}</p>
             <PageHeading>{data.data.user.full_name}</PageHeading>
-            <p className="font-mono text-sm text-muted-foreground">
+            <p className="font-mono text-sm text-meta">
               {data.data.user.email_masked}
               {data.data.user.npm_masked ? `, ${pt("p360.npm")} ${data.data.user.npm_masked}` : ""}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {pt("p360.generated", { waktu: formatDateTime(data.data.generated_at) })}{" "}
-              {pt("p360.auditNote")}
+            <p className="flex max-w-[68ch] items-start gap-2 text-sm text-muted-foreground">
+              <ShieldCheckIcon
+                aria-hidden="true"
+                weight="bold"
+                className="mt-0.5 size-4 shrink-0"
+              />
+              <span>
+                {pt("p360.generated", { waktu: formatDateTime(data.data.generated_at) })}{" "}
+                {pt("p360.auditNote")}
+              </span>
             </p>
           </div>
           <Section title={pt("p360.status")}>
@@ -171,9 +199,9 @@ export default function Participant360() {
               ))}
             </div>
           </Section>
-          <Section title={pt("p360.timeline")}>
+          <Card title={pt("p360.timeline")}>
             <Timeline items={data.data.timeline} />
-          </Section>
+          </Card>
         </>
       )}
     </div>

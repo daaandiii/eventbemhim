@@ -7,7 +7,7 @@ import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { t } from "@/copy/id";
-import { AuthCard, isEmail } from "@/pages/auth/AuthCard";
+import { AuthCard, authLinkClass, isEmail } from "@/pages/auth/AuthCard";
 
 /** /lupa-password: minta kode atur ulang. Respons selalu generik (tidak membocorkan akun). */
 export default function LupaPassword() {
@@ -29,7 +29,14 @@ export default function LupaPassword() {
   };
 
   return (
-    <AuthCard title={t("auth.forgot.title")}>
+    <AuthCard
+      title={t("auth.forgot.title")}
+      footer={
+        <Link to="/login" className={`${authLinkClass} text-sm`}>
+          {t("btn.back")}
+        </Link>
+      }
+    >
       {mutation.isSuccess ? (
         <>
           <Alert
@@ -71,12 +78,6 @@ export default function LupaPassword() {
           </form>
         </>
       )}
-      <Link
-        to="/login"
-        className="inline-flex min-h-11 items-center text-sm font-bold text-primary underline underline-offset-[3px]"
-      >
-        {t("btn.back")}
-      </Link>
     </AuthCard>
   );
 }

@@ -8,11 +8,14 @@ import { EventCard } from "@/components/EventCard";
 import { isInAppBrowser } from "@/components/GoogleButton";
 import { JourneyStepper } from "@/components/JourneyStepper";
 import { KpiCard } from "@/components/KpiCard";
+import { Wordmark } from "@/components/Logo";
+import { Perforation } from "@/components/Perforation";
 import { SandboxBanner } from "@/components/SandboxBanner";
-import { StatusBadge } from "@/components/StatusBadge";
+import { JourneyBadge, StatusBadge } from "@/components/StatusBadge";
 import { TicketCard } from "@/components/TicketCard";
 import { Button } from "@/components/ui/button";
 import { OTPInput } from "@/components/ui/otp-input";
+import { formatRupiah } from "@/lib/idfmt";
 
 const issued: Journey = {
   code: "ticket_issued",
@@ -86,7 +89,9 @@ describe("komponen inti", () => {
     const svg = qr.querySelector("svg");
     expect(svg).not.toBeNull();
     expect(Number(svg?.getAttribute("height"))).toBeGreaterThanOrEqual(240);
-    expect(screen.getByText("7KQ2 9MXA")).toHaveClass("font-code");
+    expect(screen.getByText("7KQ2 9MXA")).toHaveClass("font-mono");
+    expect(screen.getByText("Kode tiket")).toBeInTheDocument();
+    expect(screen.getByText("Atas nama")).toBeInTheDocument();
 
     rerender(
       <TicketCard
@@ -103,38 +108,102 @@ describe("komponen inti", () => {
     expect(screen.getByText("Sudah hadir pukul 09.12 WIB")).toBeInTheDocument();
   });
 
-  it("EventCard: satu tautan, harga Rupiah, chip Data contoh untuk seed", () => {
-    const event: EventSummary = {
-      id: "e1",
-      org: { id: "o1", slug: "demo-bem", name: "BEM Contoh" },
-      slug: "demo-seminar",
-      title: "Seminar Contoh",
-      status: "published",
-      starts_at: "2026-10-24T02:00:00Z",
-      ends_at: "2026-10-24T05:00:00Z",
-      timezone: "Asia/Jakarta",
-      capacity: 100,
-      seats_available: 8,
-      price_idr: 25000,
-      is_free: false,
-    } as EventSummary;
+  const seedEvent: EventSummary = {
+    id: "e1",
+    org: { id: "o1", slug: "demo-bem", name: "BEM Contoh" },
+    slug: "demo-seminar",
+    title: "Seminar Contoh",
+    status: "published",
+    starts_at: "2026-10-24T02:00:00Z",
+    ends_at: "2026-10-24T05:00:00Z",
+    timezone: "Asia/Jakarta",
+    capacity: 100,
+    seats_available: 8,
+    price_idr: 25000,
+    is_free: false,
+  } as EventSummary;
+  const beforeEvent = new Date("2026-10-20T00:00:00Z");
+
+  it("EventCard: satu tautan Daftar bernama event, harga Rupiah, chip Data contoh", () => {
     render(
       <MemoryRouter>
-        <EventCard event={event} />
+        <EventCard event={seedEvent} now={beforeEvent} />
       </MemoryRouter>,
     );
     const links = screen.getAllByRole("link");
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute("href", "/events/demo-seminar");
+    expect(links[0]).toHaveAccessibleName("Daftar Seminar Contoh");
+    expect(links[0]).toHaveTextContent("Daftar");
+    expect(screen.getByRole("heading", { level: 3, name: "Seminar Contoh" })).toBeInTheDocument();
     expect(screen.getByText("Rp25.000")).toBeInTheDocument();
     expect(screen.getByText("Data contoh")).toBeInTheDocument();
     expect(screen.getByText("Sisa 8 kursi")).toBeInTheDocument();
+    expect(screen.queryByText("Sedang berlangsung")).toBeNull();
   });
 
-  it("KpiCard menampilkan angka berformat dan konteks", () => {
-    render(<KpiCard label="Pendaftar" value={1250} context="dari 2.000 kursi" progress={0.6} />);
+  it("EventCard: Sedang berlangsung saat event berjalan, Lihat detail saat kuota penuh", () => {
+    const { rerender } = render(
+      <MemoryRouter>
+        <EventCard event={seedEvent} now={new Date("2026-10-24T03:00:00Z")} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Sedang berlangsung")).toBeInTheDocument();
+    rerender(
+      <MemoryRouter>
+        <EventCard event={{ ...seedEvent, seats_available: 0 }} now={beforeEvent} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Kuota penuh")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAccessibleName("Lihat detail Seminar Contoh");
+    rerender(
+      <MemoryRouter>
+        <EventCard event={seedEvent} now={new Date("2026-10-25T00:00:00Z")} />
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Selesai")).toBeInTheDocument();
+    expect(screen.getByRole("link")).toHaveAccessibleName("Lihat detail Seminar Contoh");
+  });
+
+  it("KpiCard menampilkan angka berformat dan konteks di semua varian", () => {
+    const { rerender } = render(
+      <KpiCard label="Pendaftar" value={1250} context="dari 2.000 kursi" progress={0.6} />,
+    );
     expect(screen.getByText("1.250")).toBeInTheDocument();
     expect(screen.getByText("dari 2.000 kursi")).toBeInTheDocument();
+    rerender(<KpiCard label="Hadir" value={87} variant="teal" demo />);
+    expect(screen.getByText("87")).toBeInTheDocument();
+    expect(screen.getByText("Data contoh")).toBeInTheDocument();
+    rerender(
+      <KpiCard
+        label="Saldo bersih"
+        value={3175000}
+        variant="ink"
+        format={(n) => formatRupiah(n)}
+      />,
+    );
+    expect(screen.getByText("Rp3.175.000")).toHaveClass("text-spark");
+  });
+
+  it("JourneyBadge memetakan status ke gaya B: siap dipindai lime, hadir teal", () => {
+    const { rerender } = render(<JourneyBadge journey={{ ...issued, flags: ["ready_to_scan"] }} />);
+    expect(screen.getByText("Tiket siap dipindai").parentElement).toHaveClass("bg-spark");
+    rerender(<JourneyBadge journey={{ ...issued, code: "checked_in" }} />);
+    expect(screen.getByText("Sudah hadir").parentElement).toHaveClass("bg-primary");
+    rerender(<JourneyBadge journey={{ ...issued, code: "expired" }} />);
+    expect(screen.getByText("Pembayaran kedaluwarsa").parentElement).toHaveClass("border-dashed");
+  });
+
+  it("Perforation dekoratif dan Wordmark membaca EventBEMHIM", () => {
+    const { container } = render(
+      <>
+        <Perforation />
+        <Wordmark tone="inverse" />
+      </>,
+    );
+    expect(container.firstElementChild).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("BEMHIM")).toHaveClass("text-spark");
+    expect(container.textContent).toContain("EventBEMHIM");
   });
 
   it("SandboxBanner berperan note dengan label", () => {

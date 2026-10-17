@@ -11,7 +11,6 @@ import {
 } from "@phosphor-icons/react";
 import { useState } from "react";
 import { errorMessage } from "@/api/client";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -20,8 +19,16 @@ import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { type CopyKey, t } from "@/copy/id";
 import type { Tone } from "@/features/journey/journey";
+import {
+  cardTitleClass,
+  Disclosure,
+  PageHeader,
+  sectionTitleClass,
+  tableButtonClass,
+} from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRelative } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import {
   type DlqMessage,
   type FlowCheck,
@@ -83,7 +90,7 @@ export function flowView(count: number): { tone: Tone; icon: Icon; label: string
 
 function SectionTitle({ children, id }: { children: string; id: string }) {
   return (
-    <h2 id={id} className="font-display text-xl font-bold md:text-[22px]">
+    <h2 id={id} className={sectionTitleClass}>
       {children}
     </h2>
   );
@@ -96,7 +103,7 @@ function HealthSection() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SectionTitle id="admin-health">{t("admin.health")}</SectionTitle>
         <Button
-          variant="outline"
+          variant="secondary"
           size="sm"
           loading={health.isFetching}
           loadingText={t("btn.refreshing")}
@@ -126,18 +133,20 @@ function HealthSection() {
               {t("admin.lastCheck", { relatif: formatRelative(health.data.checked_at) })}
             </span>
           </div>
-          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {health.data.checks.map((check) => {
               const view = healthTone[check.status] ?? healthTone.degraded;
               const nameKey = healthNames[check.name];
               return (
                 <li
                   key={check.name}
-                  className="flex flex-col gap-2 rounded-lg border border-border bg-card p-4"
+                  className="flex flex-col items-start gap-3 rounded-3xl bg-card p-5 shadow-card"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <p className="font-bold">{nameKey ? t(nameKey) : check.name}</p>
-                    <span className="text-sm tabular-nums text-muted-foreground">
+                  <div className="flex w-full items-start justify-between gap-2">
+                    <p className="font-display text-lg leading-6 font-bold">
+                      {nameKey ? t(nameKey) : check.name}
+                    </p>
+                    <span className="pt-0.5 font-mono text-[13px] whitespace-nowrap text-muted-foreground tabular-nums">
                       {t("admin.health.latency", { n: formatNumber(check.latency_ms) })}
                     </span>
                   </div>
@@ -177,18 +186,18 @@ function ConfigList({
   const yesNo = (v: boolean | null) =>
     v === null ? t("admin.config.unknown") : v ? t("admin.config.yes") : t("admin.config.no");
   return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <h3 className="font-bold">{t("admin.config.title")}</h3>
-      <dl className="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
-        <dt className="text-muted-foreground">{t("admin.config.mail")}</dt>
+    <div className="rounded-3xl bg-card p-5 shadow-card md:p-6">
+      <h3 className={cardTitleClass}>{t("admin.config.title")}</h3>
+      <dl className="mt-4 grid gap-x-6 gap-y-2.5 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="font-semibold text-muted-foreground">{t("admin.config.mail")}</dt>
         <dd>
-          <span className="font-mono">{mail}</span>
+          <span className="font-mono font-medium">{mail}</span>
           {mailKey ? <span className="text-muted-foreground"> ({t(mailKey)})</span> : null}
         </dd>
-        <dt className="text-muted-foreground">{t("admin.config.tripayVerify")}</dt>
-        <dd className="font-mono">{tripayVerify}</dd>
-        <dt className="text-muted-foreground">{t("admin.config.dbPriv")}</dt>
-        <dd>{yesNo(dbLeastPrivilege)}</dd>
+        <dt className="font-semibold text-muted-foreground">{t("admin.config.tripayVerify")}</dt>
+        <dd className="font-mono font-medium">{tripayVerify}</dd>
+        <dt className="font-semibold text-muted-foreground">{t("admin.config.dbPriv")}</dt>
+        <dd className="font-semibold">{yesNo(dbLeastPrivilege)}</dd>
       </dl>
     </div>
   );
@@ -202,7 +211,7 @@ function DlqMessageCard({
   onRetry: (message: DlqMessage) => void;
 }) {
   return (
-    <li className="flex flex-col gap-2 rounded-lg border border-border bg-background p-3">
+    <li className="flex flex-col gap-2 rounded-2xl bg-background p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="flex flex-col">
           <span className="font-mono text-sm font-bold break-all">{message.type || "-"}</span>
@@ -228,14 +237,11 @@ function DlqMessageCard({
           {message.death_reason}
         </p>
       ) : null}
-      <details>
-        <summary className="cursor-pointer text-sm font-bold text-primary">
-          {t("admin.dlq.payload")}
-        </summary>
-        <pre className="mt-2 max-h-64 overflow-auto rounded-md bg-muted p-3 font-mono text-[13px] leading-5 whitespace-pre-wrap break-all">
+      <Disclosure summary={t("admin.dlq.payload")}>
+        <pre className="mb-1 max-h-64 overflow-auto rounded-md bg-card p-3 font-mono text-[13px] leading-5 whitespace-pre-wrap break-all">
           {JSON.stringify(message.payload ?? {}, null, 2)}
         </pre>
-      </details>
+      </Disclosure>
       <p className="font-mono text-[13px] text-muted-foreground break-all">
         {message.message_id}
         {message.correlation_id ? ` (${t("p360.correlationId")}: ${message.correlation_id})` : ""}
@@ -274,6 +280,7 @@ function DlqDialog({ queue, onClose }: { queue: string | null; onClose: () => vo
         }}
         title={t("admin.dlq.title", { queue: queue ?? "" })}
         description={t("admin.dlq.lead")}
+        size="form"
       >
         {peek.isPending ? (
           <LoadingBlock rows={2} />
@@ -284,7 +291,7 @@ function DlqDialog({ queue, onClose }: { queue: string | null; onClose: () => vo
         ) : (
           <div className="flex flex-col gap-3">
             <Button
-              variant="outline"
+              variant="teal"
               className="self-start"
               onClick={() => setConfirm({ ids: null, count: messages.length })}
             >
@@ -370,6 +377,7 @@ function QueuesSection() {
           <Button
             variant="outline"
             size="sm"
+            className={tableButtonClass}
             aria-label={`${t("admin.dlq.peek")} ${q.name}`}
             disabled={q.messages === 0}
             onClick={() => setPeek(q.original_queue ?? null)}
@@ -428,43 +436,54 @@ function FlowsSection() {
         <ErrorState error={flows.error} onRetry={() => void flows.refetch()} />
       ) : (
         <>
-          <ul className="flex flex-col divide-y divide-border rounded-lg border border-border bg-card">
+          <ul className="flex flex-col divide-y divide-border rounded-3xl bg-card px-5 shadow-card md:px-6">
             {flows.data.flows.map((flow: FlowCheck) => {
               const view = flowView(flow.count);
               return (
                 <li
                   key={flow.key}
-                  className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+                  className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                 >
-                  <span>{flow.label}</span>
+                  <span className="font-semibold">{flow.label}</span>
                   <StatusBadge tone={view.tone} icon={view.icon} label={view.label} />
                 </li>
               );
             })}
           </ul>
-          <div className="rounded-lg border border-border bg-card p-4">
-            <h3 className="flex items-center gap-2 font-bold">
-              <EnvelopeSimpleIcon aria-hidden="true" className="size-5" />
+          <div className="rounded-3xl bg-card p-5 shadow-card md:p-6">
+            <h3 className={cn(cardTitleClass, "flex items-center gap-2.5")}>
+              <span
+                aria-hidden="true"
+                className="inline-flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-primary"
+              >
+                <EnvelopeSimpleIcon weight="bold" className="size-5" />
+              </span>
               {t("admin.emails.title")}
             </h3>
             {Object.keys(flows.data.emails_24h).length === 0 ? (
-              <p className="mt-2 text-sm text-muted-foreground">{t("admin.emails.none")}</p>
+              <p className="mt-3 text-sm text-muted-foreground">{t("admin.emails.none")}</p>
             ) : (
-              <dl className="mt-3 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-sm">
+              <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
                 {Object.entries(flows.data.emails_24h).map(([status, n]) => {
                   const key = emailStatus[status];
                   return (
                     <div key={status} className="contents">
-                      <dt className="text-muted-foreground">{key ? t(key) : status}</dt>
-                      <dd className="tabular-nums">{formatNumber(n)}</dd>
+                      <dt className="font-semibold text-muted-foreground">
+                        {key ? t(key) : status}
+                      </dt>
+                      <dd className="font-display text-base font-extrabold tabular-nums">
+                        {formatNumber(n)}
+                      </dd>
                     </div>
                   );
                 })}
               </dl>
             )}
-            <p className="mt-3 text-sm text-muted-foreground">
+            <p className="mt-4 text-sm text-muted-foreground">
               {t("admin.config.mail")}:{" "}
-              <span className="font-mono">{flows.data.config.mail_delivery}</span>
+              <span className="font-mono font-medium text-foreground">
+                {flows.data.config.mail_delivery}
+              </span>
             </p>
           </div>
         </>
@@ -478,10 +497,7 @@ export default function IntegrasiPage() {
   usePageTitle(t("admin.integration.title"));
   return (
     <div className="flex flex-col gap-10">
-      <div className="flex flex-col gap-2">
-        <PageHeading>{t("admin.integration.title")}</PageHeading>
-        <p className="max-w-[68ch] text-muted-foreground">{t("admin.integration.lead")}</p>
-      </div>
+      <PageHeader title={t("admin.integration.title")} lead={t("admin.integration.lead")} />
       <HealthSection />
       <QueuesSection />
       <FlowsSection />

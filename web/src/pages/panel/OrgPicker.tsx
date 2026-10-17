@@ -1,9 +1,9 @@
-import { ArrowRightIcon, BuildingsIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon, BuildingsIcon, ShieldCheckIcon } from "@phosphor-icons/react";
 import { Link, Navigate } from "react-router";
-import { PageHeading } from "@/components/PageHeading";
 import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { pt } from "@/copy/panel";
 import { useAdminOrgs, usePanelMe } from "@/features/panel/api";
+import { PageHeader } from "@/features/panel/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { RequireAuth } from "@/pages/panel/guard";
 
@@ -33,31 +33,40 @@ function Picker() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <PageHeading>{pt("org.picker.title")}</PageHeading>
-        <p className="text-base text-muted-foreground">{pt("org.picker.body")}</p>
-      </div>
-      {isAdmin ? <Alert tone="info" title={pt("org.picker.adminNote")} /> : null}
+      <PageHeader title={pt("org.picker.title")} lead={pt("org.picker.body")} />
+      {isAdmin ? (
+        <Alert tone="info" icon={ShieldCheckIcon} title={pt("org.picker.adminNote")} />
+      ) : null}
       {options.length === 0 ? (
         <EmptyState icon={BuildingsIcon} body={pt("org.picker.empty")} />
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul className="grid gap-4 sm:grid-cols-2">
           {options.map((o) => (
             <li key={o.id}>
               <Link
                 to={`/panel/${o.id}`}
-                className="flex min-h-16 items-center justify-between gap-3 rounded-lg border border-border bg-card p-4 font-bold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex min-h-20 items-center justify-between gap-4 rounded-3xl bg-card p-4 shadow-card transition-shadow duration-150 hover:shadow-raised md:p-5"
               >
-                <span className="flex items-center gap-3">
-                  <BuildingsIcon aria-hidden="true" className="size-6 text-primary" />
-                  <span className="flex flex-col">
-                    <span>{o.name}</span>
-                    <span className="text-sm font-normal text-muted-foreground">{o.slug}</span>
+                <span className="flex min-w-0 items-center gap-3.5">
+                  <span
+                    aria-hidden="true"
+                    className="inline-flex size-12 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground"
+                  >
+                    <BuildingsIcon weight="bold" className="size-6" />
+                  </span>
+                  <span className="flex min-w-0 flex-col">
+                    {/* Nama org dibiarkan membungkus: nama berawalan sama tetap bisa dibedakan. */}
+                    <span className="font-display text-lg leading-6 font-bold break-words">
+                      {o.name}
+                    </span>
+                    <span className="truncate font-mono text-[13px] text-muted-foreground">
+                      {o.slug}
+                    </span>
                   </span>
                 </span>
-                <span className="inline-flex items-center gap-1 text-sm text-primary">
+                <span className="inline-flex shrink-0 items-center gap-1.5 text-sm font-bold text-primary group-hover:underline">
                   {pt("org.picker.open")}
-                  <ArrowRightIcon aria-hidden="true" className="size-4" />
+                  <ArrowRightIcon aria-hidden="true" weight="bold" className="size-4" />
                 </span>
               </Link>
             </li>
@@ -72,7 +81,7 @@ function Picker() {
 export default function OrgPicker() {
   return (
     <RequireAuth>
-      <div className="mx-auto w-full max-w-[56rem] px-4 py-8 sm:px-6">
+      <div className="mx-auto w-full max-w-[56rem] px-4 py-8 sm:px-6 md:py-10">
         <Picker />
       </div>
     </RequireAuth>

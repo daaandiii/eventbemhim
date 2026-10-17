@@ -47,12 +47,15 @@ describe("label status", () => {
     expect(eventStatusView("cancelled").tone).toBe("danger");
     expect(deviceStatusView("pending_enroll").label).toBe("Menunggu dipasang");
     expect(scanResultView("VALID")).toEqual({ tone: "success", label: "Valid" });
-    expect(scanResultView("DUPLIKAT")).toEqual({ tone: "warning", label: "Sudah dipakai" });
+    // Arah B: SUDAH DIPAKAI memakai rust (danger), sama dengan kontrak token.
+    expect(scanResultView("DUPLIKAT")).toEqual({ tone: "danger", label: "Sudah dipakai" });
     expect(scanResultView("ANEH").label).toBe("ANEH");
     expect(sourceView("absensi").label).toBe("Absensi");
     expect(sourceView("tripay").label).toBe("Tripay");
-    expect(sourceView("worker-certificates").label).toBe("Sistem");
+    expect(sourceView("worker-certificates")).toEqual({ kind: "worker", label: "Sistem" });
     expect(sourceView("core").label).toBe("Core");
+    expect(sourceView("api").kind).toBe("core");
+    expect(sourceView("lain")).toEqual({ kind: "other", label: "lain" });
     expect(ledgerKindLabel("sponsor")).toBe("Sponsor");
     expect(ledgerKindLabel("expense", true)).toBe("Pembalik");
   });

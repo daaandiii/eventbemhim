@@ -1,6 +1,5 @@
 import { ListMagnifyingGlassIcon } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { PageHeading } from "@/components/PageHeading";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
@@ -10,6 +9,7 @@ import { useOrgAudit, useOrgEvents } from "@/features/panel/api";
 import { SourceBadge } from "@/features/panel/components";
 import { normalizeAction } from "@/features/panel/format";
 import type { AuditFilter, AuditItem } from "@/features/panel/types";
+import { Disclosure, PageHeader, selectClass } from "@/features/panel/ui";
 import { formatDateTime } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useOrgId } from "@/pages/panel/guard";
@@ -21,10 +21,11 @@ function Details({ value }: { value: unknown }) {
   const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   if (!text || text === "{}" || text === "null") return null;
   return (
-    <details className="text-xs">
-      <summary className="cursor-pointer font-bold text-primary">{pt("audit.details")}</summary>
-      <pre className="mt-1 max-w-[28rem] overflow-x-auto rounded-md bg-muted p-2">{text}</pre>
-    </details>
+    <Disclosure summary={pt("audit.details")}>
+      <pre className="mt-1 mb-2 max-w-[28rem] overflow-x-auto rounded-md bg-muted p-3 font-mono text-xs leading-5 text-foreground">
+        {text}
+      </pre>
+    </Disclosure>
   );
 }
 
@@ -48,7 +49,12 @@ export default function Audit() {
   };
 
   const columns: Column<AuditItem>[] = [
-    { key: "seq", header: pt("audit.col.seq"), numeric: true, cell: (r) => `#${r.seq}` },
+    {
+      key: "seq",
+      header: pt("audit.col.seq"),
+      numeric: true,
+      cell: (r) => <span className="font-mono text-[13px] text-meta">#{r.seq}</span>,
+    },
     { key: "time", header: pt("audit.col.time"), cell: (r) => `${formatDateTime(r.ts)}` },
     {
       key: "action",
@@ -96,11 +102,11 @@ export default function Audit() {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-2">
-        <PageHeading>{pt("audit.title")}</PageHeading>
-        <p className="text-base text-muted-foreground">{pt("audit.body")}</p>
-      </div>
-      <form onSubmit={apply} className="grid gap-4 md:grid-cols-[1fr_12rem_1fr_auto] md:items-end">
+      <PageHeader title={pt("audit.title")} lead={pt("audit.body")} />
+      <form
+        onSubmit={apply}
+        className="grid gap-4 rounded-3xl bg-card p-4 shadow-card md:grid-cols-[1fr_12rem_1fr_auto] md:items-end md:p-5"
+      >
         <Field label={pt("audit.filter.action")} help={pt("audit.filter.actionHelp")}>
           {(p) => (
             <Input
@@ -116,7 +122,7 @@ export default function Audit() {
               {...p}
               value={draft.source_system ?? ""}
               onChange={(e) => setDraft((d) => ({ ...d, source_system: e.target.value }))}
-              className="h-11 rounded-md border border-input bg-card px-3 text-base"
+              className={selectClass}
             >
               {SOURCES.map((s) => (
                 <option key={s || "all"} value={s}>
@@ -132,7 +138,7 @@ export default function Audit() {
               {...p}
               value={draft.event_id ?? ""}
               onChange={(e) => setDraft((d) => ({ ...d, event_id: e.target.value }))}
-              className="h-11 rounded-md border border-input bg-card px-3 text-base"
+              className={selectClass}
             >
               <option value="">{pt("audit.filter.all")}</option>
               {(events.data?.items ?? []).map((ev) => (
@@ -143,7 +149,8 @@ export default function Audit() {
             </select>
           )}
         </Field>
-        <Button type="submit" variant="outline" className="md:mb-[26px]">
+        {/* Sejajar dengan kotak input: teks bantu di bawah field aksi setinggi 20px + jarak 6px. */}
+        <Button type="submit" variant="secondary" className="md:mb-[26px]">
           {pt("audit.apply")}
         </Button>
       </form>
@@ -163,7 +170,7 @@ export default function Audit() {
           />
           {audit.hasNextPage ? (
             <Button
-              variant="outline"
+              variant="secondary"
               className="w-fit"
               loading={audit.isFetchingNextPage}
               onClick={() => void audit.fetchNextPage()}

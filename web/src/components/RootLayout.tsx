@@ -2,23 +2,25 @@ import { ListIcon } from "@phosphor-icons/react";
 import { useEffect, useRef } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { logout, useAuth } from "@/auth/store";
-import { Logo } from "@/components/Logo";
+import { Logo, Wordmark } from "@/components/Logo";
 import { SandboxBanner } from "@/components/SandboxBanner";
 import { Toaster } from "@/components/ui/toast";
 import { config } from "@/config";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
 
+/** Tautan navigasi di header teal: teks putih, pil; aktif = latar terang + garis bawah lime. */
 function navClass({ isActive }: { isActive: boolean }): string {
   return cn(
-    "inline-flex min-h-11 items-center rounded-md px-2 text-sm font-bold whitespace-nowrap transition-colors hover:bg-accent sm:px-3",
-    isActive ? "text-primary underline underline-offset-4" : "text-foreground",
+    "inline-flex min-h-11 items-center rounded-full px-2 text-sm font-semibold whitespace-nowrap text-primary-foreground transition-colors hover:bg-white/12 sm:px-2.5 md:px-3.5 md:text-[15px]",
+    isActive && "bg-white/12 underline decoration-spark decoration-2 underline-offset-[6px]",
   );
 }
 
 /**
- * Menu ringkas di bawah sm: Panel, Admin, dan Keluar disembunyikan dari baris header di HP,
- * jadi disediakan lewat <details> (aksesibel bawaan, tanpa JS tambahan). Tertutup saat dipilih.
+ * Menu ringkas di bawah md: Panel, Admin, dan Keluar disembunyikan dari baris header di HP dan
+ * tablet sempit, jadi disediakan lewat <details> (aksesibel bawaan, tanpa JS tambahan).
+ * Tertutup saat dipilih.
  */
 function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean }) {
   const ref = useRef<HTMLDetailsElement>(null);
@@ -26,20 +28,20 @@ function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean
     if (ref.current) ref.current.open = false;
   };
   const item =
-    "flex min-h-11 w-full items-center rounded-md px-3 text-left text-sm font-bold text-foreground hover:bg-accent";
+    "flex min-h-11 w-full items-center rounded-md px-3 text-left text-[15px] font-semibold text-foreground hover:bg-muted";
   return (
-    <li className="relative sm:hidden">
+    <li className="relative md:hidden">
       <details ref={ref}>
         <summary
           aria-label={t("nav.more")}
           className={cn(
             navClass({ isActive: false }),
-            "cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+            "min-w-11 cursor-pointer list-none justify-center [&::-webkit-details-marker]:hidden",
           )}
         >
-          <ListIcon aria-hidden="true" weight="bold" className="size-5" />
+          <ListIcon aria-hidden="true" weight="bold" className="size-6" />
         </summary>
-        <ul className="absolute top-full right-0 z-50 mt-2 flex w-52 flex-col rounded-lg border border-border bg-card p-1 shadow-(--shadow-3)">
+        <ul className="surface-default absolute top-full right-0 z-50 mt-2 flex w-56 flex-col gap-0.5 rounded-2xl bg-card p-1.5 text-card-foreground shadow-overlay">
           {hasPanel ? (
             <li>
               <NavLink to="/panel" onClick={close} className={item}>
@@ -72,19 +74,30 @@ function MobileMenu({ hasPanel, isAdmin }: { hasPanel: boolean; isAdmin: boolean
   );
 }
 
+/** Header teal arah B: ubin logo putih, wordmark (BEMHIM lime), navigasi pil putih. */
 function SiteHeader() {
   const { status, user } = useAuth();
   const authed = status === "authenticated";
   const hasPanel = Boolean(user?.memberships?.length);
   return (
-    <header className="border-b border-border bg-card">
-      <div className="mx-auto flex h-14 w-full max-w-[72rem] items-center justify-between gap-2 px-4 sm:px-6 md:h-16 lg:px-8">
-        <Link to="/" className="flex min-h-11 shrink-0 items-center gap-2 rounded-md">
-          <Logo size={32} />
-          <span className="font-display text-lg font-bold text-foreground">EventBEMHIM</span>
+    <header className="surface-inverse bg-primary text-primary-foreground">
+      <div className="mx-auto flex min-h-16 w-full max-w-[72rem] items-center justify-between gap-2 px-4 py-2 sm:px-6 md:min-h-[76px] lg:px-8">
+        <Link
+          to="/"
+          className="flex min-h-11 min-w-11 shrink-0 items-center gap-2.5 rounded-lg sm:gap-3"
+        >
+          <Logo size={34} tile className="max-sm:p-1" />
+          {/* Di HP sangat sempit wordmark hanya untuk pembaca layar agar navigasi tidak meluber. */}
+          <Wordmark
+            tone="inverse"
+            className={cn(
+              "text-[17px] sm:text-xl md:text-[23px]",
+              authed ? "max-[399px]:sr-only" : "max-[359px]:sr-only",
+            )}
+          />
         </Link>
         <nav aria-label={t("nav.main")}>
-          <ul className="flex items-center gap-0.5 sm:gap-1">
+          <ul className="flex items-center gap-0.5 md:gap-1">
             <li>
               <NavLink to="/events" className={navClass}>
                 {t("nav.events")}
@@ -98,24 +111,24 @@ function SiteHeader() {
                   </NavLink>
                 </li>
                 {hasPanel ? (
-                  <li className="hidden sm:block">
+                  <li className="hidden md:block">
                     <NavLink to="/panel" className={navClass}>
                       {t("nav.panel")}
                     </NavLink>
                   </li>
                 ) : null}
                 {user?.is_admin ? (
-                  <li className="hidden sm:block">
+                  <li className="hidden md:block">
                     <NavLink to="/admin" className={navClass}>
                       {t("nav.admin")}
                     </NavLink>
                   </li>
                 ) : null}
-                <li className="hidden sm:block">
+                <li className="hidden md:block">
                   <button
                     type="button"
                     onClick={() => void logout()}
-                    className={navClass({ isActive: false })}
+                    className={cn(navClass({ isActive: false }), "md:ml-1")}
                   >
                     {t("nav.logout")}
                   </button>
@@ -124,7 +137,15 @@ function SiteHeader() {
               </>
             ) : (
               <li>
-                <NavLink to="/login" className={navClass}>
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    cn(
+                      "ml-1 inline-flex h-11 items-center rounded-full border-2 border-white px-4 text-sm font-bold whitespace-nowrap text-white transition-colors hover:bg-white/12 sm:ml-2 sm:px-5 md:text-[15px]",
+                      isActive && "bg-white text-primary-strong hover:bg-white",
+                    )
+                  }
+                >
                   {t("nav.login")}
                 </NavLink>
               </li>
@@ -136,29 +157,37 @@ function SiteHeader() {
   );
 }
 
+/** Footer ink arah B: logo, wordmark, tagline, tautan lime bergaris bawah, catatan pengendali data. */
 function SiteFooter() {
+  const link =
+    "inline-flex min-h-11 items-center text-[15px] font-bold text-spark underline decoration-2 underline-offset-[5px] hover:text-white";
   return (
-    <footer className="mt-auto border-t border-border bg-card pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-3 px-4 py-6 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between sm:px-6 lg:px-8">
-        <p>{t("footer.controller", { PDP_CONTROLLER_NAME: config.pdpControllerName })}</p>
-        <ul className="flex flex-wrap gap-x-4">
-          <li>
-            <Link
-              to="/privasi"
-              className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4"
-            >
-              {t("footer.privacy")}
-            </Link>
-          </li>
-          <li>
-            <Link
-              to="/privasi#prototipe"
-              className="inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-4"
-            >
-              {t("footer.about")}
-            </Link>
-          </li>
-        </ul>
+    <footer className="surface-inverse mt-auto bg-ink pb-[env(safe-area-inset-bottom)] text-ink-foreground">
+      <div className="mx-auto w-full max-w-[72rem] px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col gap-4 pt-7 pb-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <Logo size={38} tile />
+            <div className="min-w-0">
+              <Wordmark tone="inverse" className="text-xl" />
+              <p className="mt-1 text-sm text-ink-muted">{t("home.title")}</p>
+            </div>
+          </div>
+          <ul className="flex flex-wrap gap-x-6">
+            <li>
+              <Link to="/privasi" className={link}>
+                {t("footer.privacy")}
+              </Link>
+            </li>
+            <li>
+              <Link to="/privasi#prototipe" className={link}>
+                {t("footer.about")}
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <div className="border-t border-white/15 pt-4 pb-6 text-[13px] leading-5 text-ink-subtle">
+          <p>{t("footer.controller", { PDP_CONTROLLER_NAME: config.pdpControllerName })}</p>
+        </div>
       </div>
     </footer>
   );
@@ -193,7 +222,7 @@ export function RootLayout() {
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       <a
         href="#konten"
-        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-50 focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-primary-foreground"
+        className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-4 focus:z-50 focus:inline-flex focus:min-h-11 focus:items-center focus:rounded-full focus:bg-spark focus:px-5 focus:font-extrabold focus:text-spark-foreground focus:outline-2 focus:outline-offset-2 focus:outline-white"
       >
         {t("nav.skip")}
       </a>

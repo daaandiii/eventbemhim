@@ -3,15 +3,18 @@ import * as React from "react";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
 
-/** Input dasar (MASTER §9.2): 44px, teks 16px agar iOS tidak zoom, border input 3,48:1. */
+/**
+ * Input dasar arah B: 48px (sejajar tombol md), radius md 14px, teks 16px agar iOS tidak zoom,
+ * garis input 3,55:1 terhadap putih, fokus garis teal + cincin.
+ */
 export function Input({ className, ...props }: React.ComponentProps<"input">) {
   return (
     <input
       data-slot="input"
       className={cn(
-        "h-11 w-full min-w-0 rounded-md border border-input bg-card px-3 text-base text-foreground placeholder:text-muted-foreground",
+        "h-12 w-full min-w-0 rounded-md border border-input bg-card px-4 text-base text-foreground placeholder:text-muted-foreground",
         "focus-visible:border-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-        "disabled:bg-muted disabled:text-muted-foreground read-only:bg-muted read-only:border-border",
+        "disabled:bg-muted disabled:text-muted-foreground read-only:border-border read-only:bg-muted",
         "aria-invalid:border-2 aria-invalid:border-destructive",
         className,
       )}
@@ -75,13 +78,13 @@ export function PasswordInput(props: Omit<React.ComponentProps<"input">, "type">
   const [visible, setVisible] = React.useState(false);
   return (
     <div className="relative">
-      <Input {...props} type={visible ? "text" : "password"} className="pr-28" />
+      <Input {...props} type={visible ? "text" : "password"} className="pr-32" />
       <button
         type="button"
         aria-pressed={visible}
         aria-controls={props.id}
         onClick={() => setVisible((v) => !v)}
-        className="absolute inset-y-1 right-1 rounded-md px-3 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+        className="absolute inset-y-0.5 right-0.5 min-h-11 rounded-[12px] px-3.5 text-sm font-bold text-primary hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
       >
         {visible ? t("btn.hidePassword") : t("btn.showPassword")}
       </button>
@@ -133,7 +136,7 @@ export const ErrorSummary = React.forwardRef<
       ref={ref}
       tabIndex={-1}
       role="alert"
-      className="rounded-lg bg-destructive-subtle p-4 text-sm text-destructive"
+      className="rounded-2xl bg-destructive-subtle p-4 text-sm text-destructive"
     >
       <p className="flex items-center gap-2 font-bold">
         <WarningCircleIcon aria-hidden="true" weight="bold" className="size-5" />

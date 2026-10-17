@@ -2,64 +2,112 @@
 @import "tw-animate-css";
 /* Varian kustom shadcn (salinan shadcn@4.22.0 dist/tailwind.css, paket shadcn tidak dipasang). */
 @import "./styles/shadcn.css";
-/* Font self-host (Fontsource, subset latin). Atkinson Mono hanya diimpor di chunk tiket/VA. */
-@import "@fontsource/atkinson-hyperlegible-next/latin-400.css";
-@import "@fontsource/atkinson-hyperlegible-next/latin-700.css";
+/*
+ * Font self-host (Fontsource 5.3.0, subset latin), arah B "Teal Berani":
+ * Plus Jakarta Sans = isi, label, tombol; Bricolage Grotesque = judul, angka KPI, tanggal,
+ * wordmark; JetBrains Mono = kode tiket dan jam pindai. Berkas woff2 hanya diunduh peramban
+ * saat glyph-nya benar-benar dipakai.
+ */
+@import "@fontsource/plus-jakarta-sans/latin-400.css";
+@import "@fontsource/plus-jakarta-sans/latin-500.css";
+@import "@fontsource/plus-jakarta-sans/latin-600.css";
+@import "@fontsource/plus-jakarta-sans/latin-700.css";
+@import "@fontsource/plus-jakarta-sans/latin-800.css";
 @import "@fontsource/bricolage-grotesque/latin-700.css";
 @import "@fontsource/bricolage-grotesque/latin-800.css";
+@import "@fontsource/jetbrains-mono/latin-500.css";
+@import "@fontsource/jetbrains-mono/latin-700.css";
 
 /*
- * Token desain docs/design/MASTER.md §2 dan §14 (PLAN §7). Nilai hex, bukan oklch bawaan shadcn.
- * Tanpa dark mode: blok .dark dan varian dark sengaja tidak ada.
+ * Token desain arah B "Teal Berani". Nilai hex, tanpa dark mode (blok .dark sengaja tidak ada).
+ * Kontras teks terukur (WCAG):
+ *   ink di background 14,0 | muted-foreground di background 5,99 | muted-foreground di muted 5,54
+ *   putih di primary 6,93 | ink-muted di primary 5,30 | spark di primary 5,43 (hanya latar gelap)
+ *   ink di spark 11,98 | ink di spark-hover 10,56 | ink-muted di ink 11,7 | ink-subtle di ink 8,25
+ *   warning di warning-subtle 7,18 | primary di accent 5,82 | neutral-foreground di neutral 6,00
+ *   putih di destructive 8,64 | destructive di destructive-subtle 7,40 | success di putih 7,36
+ * Aturan: spark (lime) TIDAK PERNAH jadi warna teks di latar terang; teks di atas spark selalu ink.
  */
 :root {
   color-scheme: light;
-  --radius: 0.625rem;
-  --background: #f4f6f6;
-  --foreground: #0e1b1d;
-  --card: #fcfdfd;
-  --card-foreground: #0e1b1d;
-  --popover: #fcfdfd;
-  --popover-foreground: #0e1b1d;
+  --radius: 1.25rem;
+
+  --background: #f2f6f5;
+  --foreground: #0f2a22;
+  --card: #ffffff;
+  --card-foreground: #0f2a22;
+  --popover: #ffffff;
+  --popover-foreground: #0f2a22;
+
+  /* Teal: warna merek, permukaan tegas (header, hero, KPI teal), tautan, cincin fokus. */
   --primary: #0a6370;
-  --primary-foreground: #fcfdfd;
+  --primary-foreground: #ffffff;
   --primary-hover: #08525d;
   --primary-strong: #07464f;
-  --secondary: #e9eeee;
-  --secondary-foreground: #0e1b1d;
-  --muted: #e9eeee;
-  --muted-foreground: #4b5b5e;
-  --accent: #e3f0f1;
+
+  /* Spark (lime): CTA utama dan sorotan. Hanya sebagai latar atau teks di latar gelap. */
+  --spark: #d4f06a;
+  --spark-foreground: #0f2a22;
+  --spark-hover: #c6e352;
+
+  /* Ink: bilah sandbox, footer, KPI ink, chip "Sedang berlangsung". */
+  --ink: #0f2a22;
+  --ink-foreground: #ffffff;
+  --ink-muted: #cfe6e3;
+  --ink-subtle: #a9c4bf;
+
+  /* Tint teal untuk permukaan sekunder. */
+  --secondary: #e3efed;
+  --secondary-foreground: #0f2a22;
+  --muted: #e3efed;
+  --muted-foreground: #4d625c;
+  --accent: #ddefec;
   --accent-foreground: #07464f;
-  --destructive: #b42318;
-  --destructive-foreground: #fcfdfd;
-  --destructive-hover: #921c13;
-  --destructive-subtle: #fdecea;
-  --success: #3a7a0c;
-  --success-subtle: #edf5e4;
-  --warning: #8a5300;
-  --warning-subtle: #fdf0d5;
-  --warning-strong: #5c3800;
+  --meta: #33463f;
+
+  /* Status. Badge sukses (VALID, Siap dipindai) memakai spark; success di bawah untuk teks. */
+  --success: #3f5f0a;
+  --success-foreground: #ffffff;
+  --success-subtle: #eef6cf;
+  --warning: #6b4a00;
+  --warning-foreground: #ffffff;
+  --warning-subtle: #fff1cc;
+  --warning-strong: #563b00;
   --info: #0a6370;
-  --info-subtle: #e6f2f3;
-  --border: #dce3e4;
+  --info-subtle: #ddefec;
+  /* Rust: SUDAH DIPAKAI, galat, aksi berisiko. Teks putih di atasnya. */
+  --destructive: #8a2b0b;
+  --destructive-foreground: #ffffff;
+  --destructive-hover: #6e2209;
+  --destructive-subtle: #fbeae3;
+  /* Netral bergaris putus: Kedaluwarsa, Selesai, Dibatalkan. */
+  --neutral: #ecefee;
+  --neutral-foreground: #555b59;
+  --neutral-border: #8c9592;
+
+  --border: #d5e3e0;
   --input: #7a8b8f;
-  --ring: #058a9e;
-  --qr-dark: #0e1b1d;
+  --ring: #0a6370;
+  /* Cincin fokus di permukaan teal/ink (lihat utilitas surface-inverse). */
+  --ring-inverse: #ffffff;
+
+  --qr-dark: #0f2a22;
   --qr-light: #ffffff;
   --chart-1: #6fb9c3;
   --chart-2: #3c9daa;
   --chart-3: #13808f;
   --chart-4: #0a6370;
   --chart-5: #07464f;
-  --sidebar: #fcfdfd;
-  --sidebar-foreground: #0e1b1d;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #0f2a22;
   --sidebar-primary: #0a6370;
-  --sidebar-primary-foreground: #fcfdfd;
-  --sidebar-accent: #e3f0f1;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ddefec;
   --sidebar-accent-foreground: #07464f;
-  --sidebar-border: #dce3e4;
-  --sidebar-ring: #058a9e;
+  --sidebar-border: #d5e3e0;
+  --sidebar-ring: #0a6370;
+
   /* Palet scanner (MASTER §11), dipakai oleh UI absensi; disimpan agar token tetap satu sumber. */
   --sc-chrome: #0b1416;
   --sc-valid: #2f6b0a;
@@ -80,26 +128,45 @@
   --color-primary-foreground: var(--primary-foreground);
   --color-primary-hover: var(--primary-hover);
   --color-primary-strong: var(--primary-strong);
+  --color-spark: var(--spark);
+  --color-spark-foreground: var(--spark-foreground);
+  --color-spark-hover: var(--spark-hover);
+  --color-ink: var(--ink);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-subtle: var(--ink-subtle);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--secondary-foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
-  --color-destructive-hover: var(--destructive-hover);
-  --color-destructive-subtle: var(--destructive-subtle);
+  --color-meta: var(--meta);
   --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
   --color-success-subtle: var(--success-subtle);
   --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-warning-subtle: var(--warning-subtle);
   --color-warning-strong: var(--warning-strong);
   --color-info: var(--info);
   --color-info-subtle: var(--info-subtle);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-hover: var(--destructive-hover);
+  --color-destructive-subtle: var(--destructive-subtle);
+  /* Alias kontrak "danger/rust" untuk destructive. */
+  --color-rust: var(--destructive);
+  --color-rust-foreground: var(--destructive-foreground);
+  --color-danger: var(--destructive);
+  --color-danger-foreground: var(--destructive-foreground);
+  --color-neutral: var(--neutral);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-neutral-border: var(--neutral-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-ring-inverse: var(--ring-inverse);
   --color-qr-dark: var(--qr-dark);
   --color-qr-light: var(--qr-light);
   --color-chart-1: var(--chart-1);
@@ -115,21 +182,34 @@
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+
+  /*
+   * Skala radius monoton dari --radius (20px): sm 10, md 14, lg 20, xl 22, 2xl 24, 3xl 28,
+   * 4xl 32 (bawaan). Kartu besar rounded-3xl, kartu biasa rounded-2xl, tombol dan chip
+   * rounded-full.
+   */
+  --radius-sm: calc(var(--radius) * 0.5);
+  --radius-md: calc(var(--radius) * 0.7);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 4px);
+  --radius-3xl: calc(var(--radius) + 8px);
+
   --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
   --font-sans:
-    "Atkinson Hyperlegible Next", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
-    sans-serif;
+    "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-heading: var(--font-display);
-  --font-code:
-    "Atkinson Hyperlegible Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --shadow-1: 0 1px 2px rgb(14 27 29 / 0.06);
-  --shadow-2: 0 8px 24px -8px rgb(14 27 29 / 0.18), 0 2px 4px rgb(14 27 29 / 0.06);
-  --shadow-3: 0 24px 48px -12px rgb(14 27 29 / 0.28);
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  /* Alias lama untuk kelas font-code; isinya sama dengan font-mono. */
+  --font-code: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Bayangan bernuansa ink, lembut (tanpa garis tepi kartu). */
+  --shadow-1: 0 1px 2px rgb(15 42 34 / 0.06);
+  --shadow-2: 0 1px 2px rgb(15 42 34 / 0.06), 0 12px 32px rgb(15 42 34 / 0.07);
+  --shadow-3: 0 24px 48px -12px rgb(15 42 34 / 0.3);
+  --shadow-card: 0 1px 2px rgb(15 42 34 / 0.06), 0 12px 32px rgb(15 42 34 / 0.07);
+  --shadow-raised: 0 2px 4px rgb(15 42 34 / 0.05), 0 20px 44px rgb(15 42 34 / 0.12);
+  --shadow-overlay: 0 24px 48px -12px rgb(15 42 34 / 0.3);
   --ease-out: cubic-bezier(0.2, 0, 0, 1);
   --ease-in: cubic-bezier(0.4, 0, 1, 1);
 }
@@ -155,6 +235,19 @@
     @apply bg-background text-foreground;
   }
 
+  /* Judul memakai Bricolage (arah B); kelas utilitas di halaman tetap bisa menimpanya. */
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.015em;
+  }
+
+  ::selection {
+    background-color: var(--spark);
+    color: var(--spark-foreground);
+  }
+
   :focus-visible {
     outline: 2px solid var(--ring);
     outline-offset: 2px;
@@ -164,6 +257,19 @@
   h1:focus {
     outline: none;
   }
+}
+
+/*
+ * Pasang pada wadah ber-latar teal atau ink (header, hero, footer, KPI gelap): cincin fokus
+ * di dalamnya menjadi putih (6,93:1 di teal, 15:1 di ink). Wadah terang di dalamnya
+ * (kartu putih) memakai surface-default agar cincin kembali teal.
+ */
+@utility surface-inverse {
+  --ring: var(--ring-inverse);
+}
+
+@utility surface-default {
+  --ring: var(--primary);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -1,11 +1,11 @@
 # MICROCOPY Eventbemhim
 
-Sumber tunggal salinan UI Bahasa Indonesia. Diturunkan ke `web/src/copy/id.ts` (kunci = jalur bertitik di kolom "Kunci") dan formatter `idfmt`. UI scanner absensi memakai §18. Variabel ditulis `{nama}`. Komponen tidak boleh menulis teks sendiri.
+Sumber tunggal salinan UI Bahasa Indonesia. Diturunkan ke `web/src/copy/id.ts` (kunci = jalur bertitik di kolom "Kunci") dan formatter `idfmt`; salinan panel dan admin ada di `web/src/copy/panel.ts`, halaman privasi di `web/src/copy/privasi.ts`. Redesain arah B "Teal Berani" (2026-10-17) menambah modul salinan per wilayah yang tercatat di §6a, §12a, dan §16a: `web/src/components/copy.ts` (fungsi `ct`), `web/src/pages/app/copy.ts` (fungsi `at`), `homeCopy` di `web/src/pages/Beranda.tsx`, dan `eventsCopy` di `web/src/pages/Events.tsx`. UI scanner absensi memakai §18. Variabel ditulis `{nama}`. Komponen tidak boleh menulis teks sendiri.
 
 ## 1. Suara dan aturan
 
 - Sapaan "Anda" (A kapital). Kalimat aktif, pendek, satu gagasan per kalimat.
-- Sentence case untuk judul, tombol, dan label. Tanpa huruf kapital semua, kecuali judul hasil scanner yang dikapitalkan lewat CSS.
+- Sentence case untuk judul, tombol, dan label. Tanpa huruf kapital semua, kecuali judul hasil pindai (layar scanner dan badge hasil pindai di panel) yang dikapitalkan lewat CSS; teks DOM tetap sentence case.
 - Tanpa em-dash (U+2014), tanpa pemisah titik tengah (U+00B7) antara dua frasa, tanpa emoji, tanpa tanda seru di pesan galat.
 - Tanpa jargon teknis di UI peserta ("error 500", "token", "webhook", "callback"). Istilah teknis boleh di panel admin.
 - Pesan galat: apa yang terjadi, lalu apa yang bisa dilakukan. Tidak menyalahkan pengguna.
@@ -160,6 +160,29 @@ Bulan singkat: Jan, Feb, Mar, Apr, Mei, Jun, Jul, Agu, Sep, Okt, Nov, Des. Hari 
 | event.about | Tentang event |
 | event.posterAlt | Poster {judul} |
 | event.regCloses | Pendaftaran ditutup {tanggal_jam} |
+
+### 6a. Tambahan arah B: beranda, daftar event, kartu event
+
+| Kunci | Teks | Modul |
+|---|---|---|
+| homeCopy.eyebrow | Portal event kampus | `pages/Beranda.tsx` |
+| homeCopy.ctaEvents | Lihat event | `pages/Beranda.tsx` |
+| homeCopy.payWith | Bayar lewat | `pages/Beranda.tsx` |
+| homeCopy.flowNote | Lima langkah dalam satu akun | `pages/Beranda.tsx` |
+| homeCopy.stepTicket | Tiket QR terbit di akun Anda. | `pages/Beranda.tsx` |
+| homeCopy.nearestLead | Pilih event, daftar, lalu simpan tiket QR Anda. | `pages/Beranda.tsx` |
+| homeCopy.pastTitle | Sudah selesai | `pages/Beranda.tsx` |
+| homeCopy.sampleTicket | Contoh tiket | `pages/Beranda.tsx` |
+| eventsCopy.lead | Seminar, workshop, lomba, dan kegiatan lain dari BEM dan HIMA UNIPI. | `pages/Events.tsx` |
+| card.live | Sedang berlangsung | `components/copy.ts` |
+| card.ended | Selesai | `components/copy.ts` |
+| card.price | Harga tiket | `components/copy.ts` |
+| card.register | Daftar | `components/copy.ts` |
+| card.registerLabel | Daftar {judul} | `components/copy.ts` |
+| card.view | Lihat detail | `components/copy.ts` |
+| card.viewLabel | Lihat detail {judul} | `components/copy.ts` |
+
+`card.registerLabel` dan `card.viewLabel` adalah `aria-label` tautan CTA kartu event agar nama event ikut terbaca.
 
 ## 7. Akun dan autentikasi
 
@@ -371,6 +394,16 @@ Pemberitahuan tambahan:
 | activity.passwordReset | Kata sandi diganti |
 | activity.exported | Data Anda diunduh |
 
+### 12a. Tambahan arah B: tiket dan perjalanan peserta
+
+| Kunci | Teks | Modul |
+|---|---|---|
+| ticket.date | Tanggal | `components/copy.ts` |
+| journey.heading | Perjalanan Anda | `pages/app/copy.ts` |
+| journey.next | Berikutnya: {langkah} | `pages/app/copy.ts` |
+| journey.done | Semua langkah selesai | `pages/app/copy.ts` |
+| ticket.seeAll | Lihat semua tiket | `pages/app/copy.ts` |
+
 ## 13. Profil dan hak atas data
 
 | Kunci | Teks |
@@ -500,6 +533,18 @@ Pemberitahuan tambahan:
 | audit.verify | Verifikasi rantai audit |
 | audit.ok | Rantai audit utuh. {n} entri diperiksa. |
 | audit.broken | Rantai audit putus di entri #{id}. |
+
+### 16a. Tambahan arah B: dashboard panitia
+
+Kunci di `web/src/copy/panel.ts`.
+
+| Kunci | Teks |
+|---|---|
+| kpi.registrantsContext | Semua status |
+| kpi.ofRegistrants | {persen} dari pendaftar |
+| kpi.netContext | Pemasukan dikurangi pengeluaran |
+| funnel.base | Basis {n} pendaftar |
+| upcoming.active | {n} event aktif |
 
 ## 17. Admin
 

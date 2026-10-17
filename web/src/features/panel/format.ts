@@ -114,10 +114,14 @@ export function deviceStatusView(status: DeviceStatus | string): { tone: Tone; l
   }
 }
 
+/**
+ * Tone hasil pindai (arah B): VALID lime + teks ink, SUDAH DIPAKAI rust + teks putih, sama
+ * dengan kosakata layar pemindai. Ikon per hasil ada di ScanResultBadge.
+ */
 const SCAN_TONE: Record<ScanResult, Tone> = {
   VALID: "success",
   ALREADY_RECORDED: "neutral",
-  DUPLIKAT: "warning",
+  DUPLIKAT: "danger",
   SALAH_EVENT: "danger",
   DICABUT: "danger",
   BELUM_DIBUKA: "warning",
@@ -151,23 +155,28 @@ export function entryMethodLabel(method: string): string {
   }
 }
 
-/** Badge sumber sistem pada timeline/audit (core|absensi|tripay|worker|panel). */
-export function sourceView(source: string): { tone: Tone; label: string } {
+export type SourceKind = "core" | "absensi" | "tripay" | "panel" | "worker" | "other";
+
+/**
+ * Sumber sistem pada timeline/audit (core|absensi|tripay|worker|panel). Sumber adalah kategori,
+ * bukan status, jadi badge-nya dibedakan lewat ikon per kind, bukan warna status.
+ */
+export function sourceView(source: string): { kind: SourceKind; label: string } {
   switch (source) {
     case "absensi":
-      return { tone: "info", label: pt("source.absensi") };
+      return { kind: "absensi", label: pt("source.absensi") };
     case "tripay":
-      return { tone: "warning", label: pt("source.tripay") };
+      return { kind: "tripay", label: pt("source.tripay") };
     case "panel":
-      return { tone: "neutral", label: pt("source.panel") };
+      return { kind: "panel", label: pt("source.panel") };
     case "core":
     case "api":
-      return { tone: "success", label: pt("source.core") };
+      return { kind: "core", label: pt("source.core") };
     default:
       if (source.startsWith("worker") || source === "smtp") {
-        return { tone: "neutral", label: pt("source.worker") };
+        return { kind: "worker", label: pt("source.worker") };
       }
-      return { tone: "neutral", label: source };
+      return { kind: "other", label: source };
   }
 }
 

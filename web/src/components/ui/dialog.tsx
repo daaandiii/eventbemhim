@@ -5,12 +5,15 @@ import { Button } from "@/components/ui/button";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
 
-/** Dialog Radix (MASTER §9.9): maks 28rem konfirmasi / 40rem form, fokus terkunci, Esc menutup. */
+/**
+ * Dialog Radix arah B: kartu putih radius 3xl, latar ink transparan, maks 28rem konfirmasi /
+ * 40rem form, fokus terkunci, Esc menutup. surface-default menjaga cincin fokus teal.
+ */
 
 const overlayClass =
-  "fixed inset-0 z-50 bg-[rgb(14_27_29/0.48)] data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0";
+  "fixed inset-0 z-50 bg-ink/55 data-open:animate-in data-open:fade-in-0 data-closed:animate-out data-closed:fade-out-0";
 const contentClass =
-  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-6 text-card-foreground shadow-(--shadow-3) duration-[240ms] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0";
+  "surface-default fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-32px)] w-[calc(100vw-32px)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-3xl bg-card p-6 text-card-foreground shadow-overlay duration-[240ms] data-open:animate-in data-open:fade-in-0 data-open:zoom-in-[0.98] data-closed:animate-out data-closed:fade-out-0 md:p-7";
 
 type BaseProps = {
   open: boolean;
@@ -39,11 +42,16 @@ export function Dialog({
           className={cn(contentClass, size === "form" ? "max-w-[40rem]" : "max-w-[28rem]")}
         >
           <div className="flex items-start justify-between gap-4">
-            <DialogPrimitive.Title className="font-display text-xl font-bold md:text-[22px]">
+            <DialogPrimitive.Title className="pt-2 font-display text-xl leading-7 font-extrabold tracking-[-0.015em] md:text-[22px]">
               {title}
             </DialogPrimitive.Title>
             <DialogPrimitive.Close asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={t("btn.close")}>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("btn.close")}
+                className="-mt-1 -mr-2"
+              >
                 <XIcon aria-hidden="true" />
               </Button>
             </DialogPrimitive.Close>
@@ -105,7 +113,7 @@ export function ConfirmDialog({
         description={description}
         footer={
           <>
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="secondary" onClick={() => onOpenChange(false)}>
               {cancelLabel}
             </Button>
             <Button
@@ -128,7 +136,7 @@ export function ConfirmDialog({
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlayClass} />
         <AlertPrimitive.Content className={cn(contentClass, "max-w-[28rem]")}>
-          <AlertPrimitive.Title className="font-display text-xl font-bold md:text-[22px]">
+          <AlertPrimitive.Title className="font-display text-xl leading-7 font-extrabold tracking-[-0.015em] md:text-[22px]">
             {title}
           </AlertPrimitive.Title>
           <AlertPrimitive.Description className="text-base text-muted-foreground">
@@ -137,10 +145,10 @@ export function ConfirmDialog({
           {children}
           <DialogFooter>
             <AlertPrimitive.Cancel asChild>
-              <Button variant="outline">{cancelLabel}</Button>
+              <Button variant="secondary">{cancelLabel}</Button>
             </AlertPrimitive.Cancel>
             <Button
-              variant="destructive"
+              variant="destructive-solid"
               onClick={onConfirm}
               loading={loading}
               loadingText={t("loading.processing")}

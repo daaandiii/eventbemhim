@@ -2,7 +2,6 @@ import { ArrowLeftIcon, UserMinusIcon, UserPlusIcon } from "@phosphor-icons/reac
 import { type FormEvent, useState } from "react";
 import { Link, useParams } from "react-router";
 import { errorMessage } from "@/api/client";
-import { PageHeading } from "@/components/PageHeading";
 import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
@@ -10,8 +9,10 @@ import { Field, Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/copy/id";
+import { PageHeader, tableButtonClass, textLinkClass } from "@/features/panel/ui";
 import { formatDateShort } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
+import { cn } from "@/lib/utils";
 import {
   type OrgMember,
   useAddMember,
@@ -67,7 +68,12 @@ export default function OrgMembersPage() {
   };
 
   const columns: Column<OrgMember>[] = [
-    { key: "name", header: t("admin.members.col.name"), primary: true, cell: (m) => m.full_name },
+    {
+      key: "name",
+      header: t("admin.members.col.name"),
+      primary: true,
+      cell: (m) => <span className="font-bold">{m.full_name}</span>,
+    },
     { key: "email", header: t("admin.members.col.email"), cell: (m) => m.email },
     {
       key: "added",
@@ -79,8 +85,9 @@ export default function OrgMembersPage() {
       header: t("admin.queue.col.action"),
       cell: (m) => (
         <Button
-          variant="outline"
+          variant="destructive"
           size="sm"
+          className={tableButtonClass}
           aria-label={`${t("admin.members.remove")} ${m.full_name}`}
           onClick={() => setTarget(m)}
         >
@@ -95,21 +102,18 @@ export default function OrgMembersPage() {
 
   return (
     <section className="flex flex-col gap-6">
-      <Link
-        to="/admin/penyelenggara"
-        className="inline-flex min-h-6 items-center gap-1.5 self-start text-sm font-bold text-primary"
-      >
-        <ArrowLeftIcon aria-hidden="true" className="size-4" />
+      <Link to="/admin/penyelenggara" className={cn(textLinkClass, "-my-2 self-start text-sm")}>
+        <ArrowLeftIcon aria-hidden="true" weight="bold" className="size-4" />
         {t("admin.members.back")}
       </Link>
-      <div className="flex flex-col gap-2">
-        <PageHeading>{t("admin.members.title", { org: orgName })}</PageHeading>
-        <p className="max-w-[68ch] text-muted-foreground">{t("admin.members.lead")}</p>
-      </div>
+      <PageHeader
+        title={t("admin.members.title", { org: orgName })}
+        lead={t("admin.members.lead")}
+      />
       <form
         onSubmit={submit}
         noValidate
-        className="flex flex-col gap-3 rounded-lg border border-border bg-card p-4 sm:flex-row sm:items-start"
+        className="flex flex-col gap-3 rounded-3xl bg-card p-4 shadow-card sm:flex-row sm:items-start md:p-5"
       >
         <Field
           label={t("admin.members.email")}
@@ -129,7 +133,7 @@ export default function OrgMembersPage() {
         </Field>
         <Button
           type="submit"
-          className="sm:mt-7"
+          className="sm:mt-[26px]"
           loading={add.isPending}
           loadingText={t("loading.processing")}
         >

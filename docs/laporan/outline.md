@@ -13,13 +13,14 @@ Sumber aturan: docs/PLAN.md §10.4-§10.8. Batas 20 halaman; PDF yang dirender C
 | `klaim.yaml` | klaim, status, label wajib, dan bukti uji |
 | `risiko.yaml` | risiko 4.3; tingkat risiko dihitung dari matriks NIST SP 800-30 Rev. 1 |
 | `referensi.json` | kandidat pustaka; yang disitasi `[@id]` menjadi Daftar Pustaka IEEE (urut kemunculan) |
-| `img/` | logo dan cuplikan `e2e-01-beranda.png` sampai `e2e-06-scanner-valid.png` dari web/e2e `report-shots` |
+| `img/` | logo dan cuplikan `e2e-01-beranda.png` sampai `e2e-06-scanner-valid.png` dari web/e2e `report-shots` (diambil ulang setelah redesain arah B "Teal Berani") |
 | `final/` (gitignored) | `Tugas_Kelompok3_<Nama>.pdf` dan `.docx`; `final/identitas-contoh/` = versi placeholder identitas (`IDENTITAS=contoh`) |
-| `build/artifacts-g4/` (gitignored) | salinan artefak uji yang dibaca `metrics.json` pada render final G4 (lihat `docs/decisions/docs-final-g4.md`) |
+| `build/artifacts-b/` (gitignored) | salinan artefak uji yang dibaca `metrics.json` saat ini: uji Go, cakupan, dan *end-to-end* API dari `artifacts-g4/`, Vitest dan Playwright dari kode arah B (lihat `docs/decisions/b-dokumen.md`) |
+| `build/artifacts-g4/` (gitignored) | salinan artefak uji render final G4 (lihat `docs/decisions/docs-final-g4.md`), dipertahankan sebagai riwayat |
 
 Perintah (dari `docs/tools`): `npm run metrics`, `npm run build:laporan`, `npm run build:slides`, `npm run check:report`, `npm run check:format`, `npm run check:claims`, `npm run check:refs`, `npm test`. Versi placeholder: `IDENTITAS=contoh npm run build:laporan` (dan `build:slides`, `check:report`, `check:format`).
 
-## 2. Anggaran dan status (render final G4 17 Okt 2026, 19 halaman, PDF 2,71 MB)
+## 2. Anggaran dan status (render ulang setelah redesain arah B, 17 Okt 2026, 19 halaman, PDF 2,73 MB)
 
 | Bagian | Anggaran | Hasil | Isi |
 |---|---|---|---|

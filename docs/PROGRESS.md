@@ -16,6 +16,7 @@
 
 ## Sedang berjalan
 
+- 11:50 — Run 11:40 gagal total karena limit mingguan (tanpa perubahan berkas). Diluncurkan ulang di **git worktree `../eventbemhim-prod` (branch `prod-ready`)** agar terisolasi dari uji tampilan: task `waqtvw9oz`, run `wf_f35ba538-388`. Redesain B dilanjutkan (resume, tinggal b-integrasi + b-dokumen): task `wy1knaudz`.
 - 11:40 — **Siap produksi, fase 1 (backend/infra)** berjalan paralel: task `wiju80n0w`, run `wf_f7cfcbe5-293`, 8 jalur (A akun/pagar demo, B pembayaran, C email, D event/sertifikat, E1 peserta, E2 pemindai, F1 backup/deploy/CI, F2 observability) → review 2 lensa → perbaikan. Backlog: `.agent/backlog/prod-readiness.json` (87 butir). Fase 2 (bagian web + BL-84/85/86 + RBAC BL-60) menyusul setelah redesain B di-merge.
 - 11:00 — Redesain tampilan B (Teal Berani) berjalan: task `wgr5ylqnd`, run `wf_cca32f3e-f34`.
 - 07:50 — **G5 tercapai** (tag demo-ready). Penutupan: make dod final, demo-reset data demo, prosedur DONE.
