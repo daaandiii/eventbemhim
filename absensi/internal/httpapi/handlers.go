@@ -35,6 +35,9 @@ type Limits struct {
 	EnrollGlobal *ratelimit.Failures
 	// EnrollTarpit adalah jeda respons gagal saat ambang global terlewati.
 	EnrollTarpit time.Duration
+	// PackRate membatasi unduhan paket offline per perangkat (BL-61): 4
+	// beruntun, lalu 1 per 15 dtk. Pemindai memperbaruinya tiap 3 menit.
+	PackRate *ratelimit.Bucket
 }
 
 // enrollGlobalKey adalah kunci tunggal penghitung kegagalan pemasangan global.
@@ -47,6 +50,7 @@ func DefaultLimits() *Limits {
 		EnrollFailures: ratelimit.NewFailures(10, time.Minute),
 		EnrollGlobal:   ratelimit.NewFailures(30, time.Minute),
 		EnrollTarpit:   time.Second,
+		PackRate:       ratelimit.NewBucket(1.0/15, 4),
 	}
 }
 
@@ -305,6 +309,49 @@ func (a *api) createScan(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, res)
+}
+
+// offlinePack: paket verifikasi offline untuk event perangkat (BL-61).
+// ETag = versi isi paket; If-None-Match yang cocok dibalas 304 tanpa body.
+func (a *api) offlinePack(w http.ResponseWriter, r *http.Request) {
+	dev, _ := r.Context().Value(ctxDevice).(service.Device)
+	if a.limits != nil && a.limits.PackRate != nil {
+		if ok, wait := a.limits.PackRate.Allow(dev.ID, a.now()); !ok {
+			tooMany(w, r, wait, service.CodeRateLimited, "Daftar offline baru saja diunduh. Tunggu sebentar lalu coba lagi.")
+			return
+		}
+	}
+	pack, err := a.svc.OfflinePack(r.Context(), dev)
+	if err != nil {
+		writeError(w, r, a.logger, err)
+		return
+	}
+	w.Header().Set("ETag", `"`+pack.Version+`"`)
+	if etagMatches(r.Header.Get("If-None-Match"), pack.Version) {
+		w.Header().Set("Cache-Control", "no-store")
+		w.WriteHeader(http.StatusNotModified)
+		return
+	}
+	writeJSON(w, http.StatusOK, pack)
+}
+
+// etagMatches melaporkan apakah If-None-Match memuat versi paket. Perbandingan
+// lemah (RFC 9110 §13.1.2): awalan W/ diabaikan karena CDN boleh melemahkan
+// ETag saat mengompresi respons.
+func etagMatches(header, version string) bool {
+	if header == "" || version == "" {
+		return false
+	}
+	for _, part := range strings.Split(header, ",") {
+		tag := strings.TrimSpace(part)
+		if tag == "*" {
+			return true
+		}
+		if strings.Trim(strings.TrimPrefix(tag, "W/"), `"`) == version {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *api) listRecentScans(w http.ResponseWriter, r *http.Request) {

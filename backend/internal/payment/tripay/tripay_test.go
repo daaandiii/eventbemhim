@@ -97,8 +97,9 @@ func TestClientAgainstFake(t *testing.T) {
 	c := fake.Client(2 * time.Second)
 	ctx := context.Background()
 
+	// BRIVA, BCAVA, QRIS, ALFAMART (nonaktif), OVO (wajib nomor HP).
 	chs, err := c.Channels(ctx)
-	if err != nil || len(chs) != 4 {
+	if err != nil || len(chs) != 5 {
 		t.Fatalf("channels: %v %d", err, len(chs))
 	}
 	if _, err := c.Channels(ctx); err != nil {

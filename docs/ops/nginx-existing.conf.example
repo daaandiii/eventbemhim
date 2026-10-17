@@ -2,6 +2,14 @@
 # Alur: Cloudflare (proxied) -> nginx ini (TLS) -> 127.0.0.1:3017 (kontainer gateway).
 # Panduan: docs/ops/deploy.md (bagian 4) dan docs/ops/manual-steps.md (butir 3).
 #
+# PERHATIAN (keputusan 17-10-2026): produksi tetap memakai Cloudflare SSL FLEXIBLE.
+# Cloudflare meminta origin lewat HTTP, sehingga blok "HTTP -> HTTPS" (return 301) di bawah
+# menyebabkan loop redirect. Selama Flexible berlaku: JANGAN memasang blok redirect itu;
+# vhost HTTP yang sudah berjalan di server (port 808) cukup mem-proxy ke 127.0.0.1:3017 tanpa
+# redirect. Contoh ini (TLS di origin + redirect) hanya untuk peralihan ke Full (strict):
+# ubah mode Cloudflare ke Full (strict) LEBIH DULU, baru pasang blok 443 dan redirect.
+# Lihat docs/ops/cloudflare.md bagian 2.
+#
 # Sebelum dipakai:
 #   1. Ganti path sertifikat bila tidak memakai certbot/Let's Encrypt (mis. Cloudflare Origin CA).
 #   2. Cek blok `map $http_upgrade $connection_upgrade` belum ada di config lain:

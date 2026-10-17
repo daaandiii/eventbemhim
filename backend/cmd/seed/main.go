@@ -1,6 +1,6 @@
 // Command seed mengisi data demo lengkap (docs/PLAN.md §10.7):
 // organisasi BEM UNIPI dan HIMA TI, admin dari ADMIN_EMAILS, panitia demo
-// per org, peserta demo terverifikasi, pemberitahuan privasi aktif, empat
+// per org, peserta demo terverifikasi beserta consent-nya, empat
 // event (A berbayar sedang berlangsung berisi 120 registrasi, B gratis,
 // C berbayar sisa 2 kursi, D lampau dengan sertifikat terbit), ledger,
 // 1 tiket belum tersinkron, dan 1 pesan contoh DLQ (lihat demo.go).
@@ -8,18 +8,22 @@
 // dibiarkan (jadwal tidak digeser; make demo-reset untuk jadwal segar).
 // Tidak pernah menghubungi Tripay (provider pembayaran "seed", simulated).
 //
-// Env: DATABASE_URL (role app), AUDIT_HMAC_KEY, ADMIN_EMAILS, DEMO_PASSWORD
-// (wajib, min 12 karakter), DEMO_EVENT_HOURS (opsional, default 8),
-// PUBLIC_BASE_URL (opsional, untuk URL verifikasi di PDF sertifikat).
+// Pagar produksi (guard.go): ditolak kecuali DEMO_MODE=true dan PUBLIC_BASE_URL
+// menunjuk localhost/127.0.0.1 (atau DEMO_HOST_VERIFIED=1 dari scripts/demo
+// setelah memeriksa penanda .demo-host). Pemberitahuan privasi aktif dibuat
+// migrasi 00080; seed hanya meng-upsert baris yang sama (auth.NoticeV1).
+//
+// Env: DEMO_MODE, PUBLIC_BASE_URL, DATABASE_URL (role app), AUDIT_HMAC_KEY,
+// ADMIN_EMAILS, DEMO_PASSWORD (wajib, min 12 karakter), DEMO_EVENT_HOURS
+// (opsional, default 8), DEMO_HOST_VERIFIED (hanya dari scripts/demo).
 // Nilai rahasia tidak pernah dicetak.
 //
-//	docker compose --profile tools run --rm seed
+//	make seed        # scripts/demo/seed.sh --seed-only: pagar host lalu compose run seed
+//	make demo-seed   # seed + gerbang Event A + self-check
 package main
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -33,16 +37,15 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/daaandiii/eventbemhim/backend/internal/audit"
+	"github.com/daaandiii/eventbemhim/backend/internal/auth"
 	"github.com/daaandiii/eventbemhim/backend/internal/authn"
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
 	"github.com/daaandiii/eventbemhim/backend/internal/platform"
 )
 
-// NoticeVersion harus sama dengan web/src/config.ts privacyNotice.version.
-const NoticeVersion = "1.0"
-
-// noticeText adalah teks kanonik yang di-hash untuk privacy_notices.sha256.
-const noticeText = "Pemberitahuan Privasi Eventbemhim versi 1.0 (2026-10-17)"
+// notice adalah pemberitahuan privasi yang dirujuk consent demo; barisnya dibuat
+// migrasi 00080 dengan nilai yang sama (versi = web/src/config.ts privacyNotice).
+var notice = auth.NoticeV1
 
 type orgSeed struct{ Slug, Name, ShortCode string }
 
@@ -101,6 +104,9 @@ func main() {
 }
 
 func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
+	if err := demoGuard(get); err != nil {
+		return err
+	}
 	dsn := platform.Secret(strings.TrimSpace(get("DATABASE_URL")))
 	if dsn.IsZero() {
 		return errors.New("variabel wajib hilang: DATABASE_URL")
@@ -134,15 +140,15 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 	for i, a := range admins {
 		users = append(users, userSeed{a, fmt.Sprintf("Admin %d", i+1), "admin", "", false})
 	}
-	sum := sha256.Sum256([]byte(noticeText))
 	now := time.Now().UTC().Truncate(time.Minute)
 	hours := eventHours(get)
 
 	var adminConflicts []string
 	err = d.InTx(ctx, func(tx *db.Tx) error {
+		// Biasanya sudah ada dari migrasi 00080 (DO NOTHING); baris lama tidak diubah.
 		if _, err := tx.Exec(ctx, `INSERT INTO privacy_notices (version, sha256, effective_at)
-			VALUES ($1, $2, now() - interval '1 day') ON CONFLICT (version) DO NOTHING`,
-			NoticeVersion, hex.EncodeToString(sum[:])); err != nil {
+			VALUES ($1, $2, $3) ON CONFLICT (version) DO NOTHING`,
+			notice.Version, notice.SHA256(), notice.EffectiveAt); err != nil {
 			return fmt.Errorf("privacy_notices: %w", err)
 		}
 		orgIDs := map[string]uuid.UUID{}
@@ -193,6 +199,15 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 			userIDs[u.Email] = id
 			tx.Audit(audit.Entry{ActorType: "system", ActorID: "seed", SourceSystem: "seed", Action: "user.seeded",
 				EntityType: "user", EntityID: id.String(), SubjectUserID: &id, Details: map[string]any{"role": u.Role}})
+			// Persetujuan privasi tingkat akun, setara formulir daftar, agar /me akun demo
+			// tidak meminta persetujuan (privacy_consent_required, BL-80). Idempoten dan
+			// tidak menimpa penarikan yang sudah ada.
+			if _, err := tx.Exec(ctx, `INSERT INTO consents (user_id, purpose, granted, notice_version)
+				SELECT $1::uuid, 'privacy_notice', true, $2
+				WHERE NOT EXISTS (SELECT 1 FROM consents WHERE user_id = $1::uuid AND purpose = 'privacy_notice' AND event_id IS NULL)`,
+				id.String(), notice.Version); err != nil {
+				return fmt.Errorf("consents akun: %w", err)
+			}
 			if u.OrgSlug != "" {
 				org := orgIDs[u.OrgSlug]
 				if _, err := tx.Exec(ctx, `INSERT INTO org_members (org_id, user_id) VALUES ($1, $2)

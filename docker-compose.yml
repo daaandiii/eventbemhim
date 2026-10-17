@@ -1,6 +1,12 @@
 # Eventbemhim: compose produksi-lokal (PLAN §3.1, §8.3).
-# Satu-satunya port yang dipublish: gateway ${GATEWAY_BIND:-127.0.0.1}:3017 -> 8080.
+# Satu-satunya port yang dipublish: gateway ${GATEWAY_BIND:-127.0.0.1}:${GATEWAY_PORT:-3017} -> 8080.
+# Jaringan masuk (BL-77): `edge` = ingress, hanya gateway (proxy depan di host ikut di sini);
+# `upstream` (internal) = gateway -> web/api/absensi, IP gateway tetap (proxy tepercaya api/absensi).
 # Rahasia diteruskan EKSPLISIT per service (tanpa env_file bersama). Validasi: `docker compose config -q`.
+# Stack demo terpisah di host yang sama (BL-38): checkout lain dengan .env sendiri berisi
+# COMPOSE_PROJECT_NAME=eventbemhim-demo, GATEWAY_PORT, EDGE_SUBNET, dan UPSTREAM_NET yang berbeda;
+# lihat deploy/demo/README.md. Nama image ikut nama project (${COMPOSE_PROJECT_NAME}/<service>:local),
+# sehingga build stack demo tidak pernah menimpa image produksi (eventbemhim/<service>:local).
 name: eventbemhim
 
 x-logging: &logging
@@ -22,19 +28,30 @@ services:
     <<: *hardened
     build:
       context: ./gateway
-    image: eventbemhim/gateway:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/gateway:local
     restart: unless-stopped
     environment:
       TZ: UTC
-      # IP proxy tepercaya (nginx existing terlihat sebagai gateway jaringan edge, .1).
+      # Proxy depan tepercaya untuk X-Real-IP/X-Forwarded-Proto (satu IP atau CIDR). Koneksi
+      # dari nginx host lewat port 3017 terlihat sebagai IP .1 jaringan edge. Produksi wajib
+      # mengisinya eksplisit di .env (docker-compose.prod.yml).
       GW_TRUSTED_PROXY: ${GW_TRUSTED_PROXY:-172.30.17.1}
     ports:
-      - "${GATEWAY_BIND:-127.0.0.1}:3017:8080"
+      - "${GATEWAY_BIND:-127.0.0.1}:${GATEWAY_PORT:-3017}:8080"
+    # Sama dengan worker_rlimit_nofile di gateway/nginx.conf (2 x 4096 koneksi, BL-39).
+    ulimits:
+      nofile:
+        soft: 8192
+        hard: 8192
     tmpfs:
       - /tmp:size=16m,mode=1777
       - /var/cache/nginx:size=4m,mode=1777
       - /etc/nginx/conf.d:size=1m,mode=1777
-    networks: [edge]
+    networks:
+      edge: {}
+      upstream:
+        # Tetap, di luar ip_range dinamis: satu-satunya proxy yang dipercaya api dan absensi.
+        ipv4_address: ${UPSTREAM_NET:-172.30.18}.2
     mem_limit: 64m
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/gw-healthz"]
@@ -53,14 +70,14 @@ services:
         VITE_PDP_CONTROLLER_NAME: ${PDP_CONTROLLER_NAME:-}
         VITE_PDP_CONTACT_EMAIL: ${PDP_CONTACT_EMAIL:-}
         VITE_CERT_OFFICIAL: ${CERT_OFFICIAL:-false}
-    image: eventbemhim/web:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/web:local
     restart: unless-stopped
     environment:
       TZ: UTC
     tmpfs:
       - /tmp:size=16m,mode=1777
       - /var/cache/nginx:size=4m,mode=1777
-    networks: [edge]
+    networks: [upstream]
     mem_limit: 64m
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
@@ -76,11 +93,15 @@ services:
     build:
       context: ./backend
       target: api
-    image: eventbemhim/api:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/api:local
     restart: unless-stopped
     environment:
       TZ: UTC
       HTTP_ADDR: ":8080"
+      # Batas lunak GC ~80% mem_limit, juga di luar overlay produksi (BL-39): login, register,
+      # dan reset sandi memakai argon2id 64 MiB per hash. Tanpa batas ini target heap GC bisa
+      # melewati 256m saat dua hash berjalan bersamaan. Gateway membatasi maks. 2 hash bersamaan.
+      GOMEMLIMIT: 200MiB
       APP_NAME: ${APP_NAME:-Eventbemhim}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3017}
       DEMO_MODE: ${DEMO_MODE:-false}
@@ -96,19 +117,41 @@ services:
       OAUTH_COOKIE_KEY: ${OAUTH_COOKIE_KEY:?OAUTH_COOKIE_KEY wajib diisi}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Akun dan pagar abuse (jalur A): batas per jaringan pengunjung per jam (0 = tanpa batas),
+      # Turnstile aktif hanya bila kedua kunci terisi, sesi admin dibatasi sejak login.
+      AUTH_RATE_REGISTER_PER_HOUR: ${AUTH_RATE_REGISTER_PER_HOUR:-60}
+      AUTH_RATE_FORGOT_PER_HOUR: ${AUTH_RATE_FORGOT_PER_HOUR:-30}
+      AUTH_RATE_RESEND_PER_HOUR: ${AUTH_RATE_RESEND_PER_HOUR:-30}
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+      ADMIN_REFRESH_TTL: ${ADMIN_REFRESH_TTL:-12h}
+      ADMIN_REQUIRE_GOOGLE: ${ADMIN_REQUIRE_GOOGLE:-false}
+      # true = klien tanpa confirm_early ikut ditolak saat menutup event sebelum ends_at (jalur D).
+      CERT_EARLY_CLOSE_STRICT: ${CERT_EARLY_CLOSE_STRICT:-false}
       TRIPAY_BASE_URL: ${TRIPAY_BASE_URL:-https://tripay.co.id/api-sandbox}
       TRIPAY_MERCHANT_CODE: ${TRIPAY_MERCHANT_CODE:-}
       TRIPAY_API_KEY: ${TRIPAY_API_KEY:-}
       TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
+      # Proxy tepercaya X-Forwarded-For = hanya IP gateway di jaringan upstream (BL-77): IP klien
+      # untuk audit, rate limit /verify, dan allowlist callback Tripay. Bukan subnet jaringan edge.
+      EDGE_SUBNET: ${UPSTREAM_NET:-172.30.18}.2/32
       TRIPAY_CALLBACK_VERIFY: ${TRIPAY_CALLBACK_VERIFY:-detail}
       TRIPAY_CALLBACK_IP_ALLOWLIST: ${TRIPAY_CALLBACK_IP_ALLOWLIST:-}
       TRIPAY_CALLBACK_URL: ${TRIPAY_CALLBACK_URL:-}
       PAYMENT_CHANNELS_ALLOWLIST: ${PAYMENT_CHANNELS_ALLOWLIST:-}
       PAYMENT_EXPIRY_MINUTES: ${PAYMENT_EXPIRY_MINUTES:-}
       PAYMENT_EXPIRY_SHORT_MINUTES: ${PAYMENT_EXPIRY_SHORT_MINUTES:-}
+      # Kosong = bawaan aplikasi (3 attempt, tahan kursi 180 menit, rekonsiliasi jam 5 WIB, 3 hari).
+      # api membaca jadwal rekonsiliasi untuk cek kesehatan payment_review dan tombol "jalankan".
+      PAYMENT_MAX_ATTEMPTS: ${PAYMENT_MAX_ATTEMPTS:-}
+      PAYMENT_MAX_HOLD_MINUTES: ${PAYMENT_MAX_HOLD_MINUTES:-}
+      PAYMENT_RECONCILE_HOUR: ${PAYMENT_RECONCILE_HOUR:-}
+      PAYMENT_RECONCILE_DAYS: ${PAYMENT_RECONCILE_DAYS:-}
       ABSENSI_BASE_URL: http://absensi:8080
       ABSENSI_API_KEY: ${ABSENSI_API_KEY:?ABSENSI_API_KEY wajib diisi}
       ABSENSI_WEBHOOK_SECRET: ${ABSENSI_WEBHOOK_SECRET:?ABSENSI_WEBHOOK_SECRET wajib diisi}
+      # /api/readyz membaca waktu putaran monitor dari /metrics internal worker (jaringan core).
+      MONITOR_METRICS_URL: http://worker:8081/metrics
       # Panel Integrasi: antrean/DLQ lewat management API (user monitor) + requeue lewat AMQP.
       AMQP_URL: "amqp://eventbem_app:${RABBITMQ_APP_PASSWORD:?RABBITMQ_APP_PASSWORD wajib diisi}@rabbitmq:5672/eventbem"
       RABBITMQ_MGMT_URL: http://rabbitmq:15672
@@ -116,9 +159,13 @@ services:
       MAIL_DELIVERY: ${MAIL_DELIVERY:-log}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Eventbemhim}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-}
-      # Hanya untuk cek koneksi di panel kesehatan (tanpa kredensial SMTP).
+      # Hanya untuk cek koneksi dan ringkasan cek "email" di panel kesehatan (tanpa kredensial SMTP).
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_MODE: ${SMTP_MODE:-auto}
+      MAIL_SMTP_RECIPIENT_ALLOWLIST: ${MAIL_SMTP_RECIPIENT_ALLOWLIST:-}
+      MAIL_SMTP_MAX_SENDS: ${MAIL_SMTP_MAX_SENDS:-0}
+      MAIL_GLOBAL_PER_HOUR: ${MAIL_GLOBAL_PER_HOUR:-200}
+      MAIL_PER_RECIPIENT_24H: ${MAIL_PER_RECIPIENT_24H:-10}
     tmpfs:
       - /tmp:size=16m,mode=1777
     depends_on:
@@ -126,7 +173,7 @@ services:
         condition: service_healthy
       migrate:
         condition: service_completed_successfully
-    networks: [edge, core, partner, egress]
+    networks: [upstream, core, partner, egress]
     mem_limit: 256m
     healthcheck:
       test: ["CMD", "/app/api", "healthcheck"]
@@ -141,7 +188,7 @@ services:
     build:
       context: ./backend
       target: worker
-    image: eventbemhim/worker:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/worker:local
     restart: unless-stopped
     environment:
       TZ: UTC
@@ -165,6 +212,10 @@ services:
       TRIPAY_MERCHANT_CODE: ${TRIPAY_MERCHANT_CODE:-}
       TRIPAY_API_KEY: ${TRIPAY_API_KEY:-}
       TRIPAY_PRIVATE_KEY: ${TRIPAY_PRIVATE_KEY:-}
+      # Sweeper (perpanjangan tahan kursi) dan rekonsiliasi harian Tripay; kosong = bawaan aplikasi.
+      PAYMENT_MAX_HOLD_MINUTES: ${PAYMENT_MAX_HOLD_MINUTES:-}
+      PAYMENT_RECONCILE_HOUR: ${PAYMENT_RECONCILE_HOUR:-}
+      PAYMENT_RECONCILE_DAYS: ${PAYMENT_RECONCILE_DAYS:-}
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY wajib diisi}
       # notify membuka code_enc OTP (AES-GCM turunan AUTH_CODE_KEY) untuk email verifikasi/reset.
       AUTH_CODE_KEY: ${AUTH_CODE_KEY:?AUTH_CODE_KEY wajib diisi}
@@ -178,6 +229,16 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_SMTP_RECIPIENT_ALLOWLIST: ${MAIL_SMTP_RECIPIENT_ALLOWLIST:-}
       MAIL_SMTP_MAX_SENDS: ${MAIL_SMTP_MAX_SENDS:-0}
+      MAIL_GLOBAL_PER_HOUR: ${MAIL_GLOBAL_PER_HOUR:-200}
+      MAIL_PER_RECIPIENT_24H: ${MAIL_PER_RECIPIENT_24H:-10}
+      MAIL_PAYMENT_PENDING: ${MAIL_PAYMENT_PENDING:-on}
+      MAIL_PAYMENT_REMINDER_MINUTES: ${MAIL_PAYMENT_REMINDER_MINUTES:-30}
+      MAIL_EVENT_REMINDERS: ${MAIL_EVENT_REMINDERS:-on}
+      # Alert monitor invarian: webhook generik (Discord/Slack/ntfy) dan email admin di luar kuota.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
+      ALERT_WEBHOOK_FORMAT: ${ALERT_WEBHOOK_FORMAT:-auto}
+      ALERT_EMAILS: ${ALERT_EMAILS:-}
+      MONITOR_AUDIT_INTERVAL: ${MONITOR_AUDIT_INTERVAL:-10m}
     tmpfs:
       - /tmp:size=16m,mode=1777
     depends_on:
@@ -204,7 +265,7 @@ services:
     <<: *hardened
     build:
       context: ./absensi
-    image: eventbemhim/absensi:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/absensi:local
     restart: unless-stopped
     environment:
       TZ: UTC
@@ -215,7 +276,8 @@ services:
       # kredensial superuser absensi-db tidak pernah masuk ke kontainer ini.
       ABSENSI_DATABASE_URL: "postgres://absensi_app:${ABSENSI_DB_APP_PASSWORD:?ABSENSI_DB_APP_PASSWORD wajib diisi}@absensi-db:5432/absensi?sslmode=disable"
       ABSENSI_MIGRATE_DATABASE_URL: "postgres://absensi_owner:${ABSENSI_DB_OWNER_PASSWORD:?ABSENSI_DB_OWNER_PASSWORD wajib diisi}@absensi-db:5432/absensi?sslmode=disable"
-      EDGE_SUBNET: ${EDGE_SUBNET:-172.30.17.0/24}
+      # X-Real-IP (rate limit enroll per IP) hanya dipercaya dari IP gateway di jaringan upstream.
+      EDGE_SUBNET: ${UPSTREAM_NET:-172.30.18}.2/32
       ABSENSI_API_KEY: ${ABSENSI_API_KEY:?ABSENSI_API_KEY wajib diisi}
       ABSENSI_WEBHOOK_SECRET: ${ABSENSI_WEBHOOK_SECRET:?ABSENSI_WEBHOOK_SECRET wajib diisi}
       CORE_WEBHOOK_URL: http://api:8080/api/v1/webhooks/absensi
@@ -226,7 +288,7 @@ services:
         condition: service_healthy
       absensi-db-init:
         condition: service_completed_successfully
-    networks: [edge, partner, absensi_db]
+    networks: [upstream, partner, absensi_db]
     mem_limit: 128m
     healthcheck:
       test: ["CMD", "/app/absensi", "healthcheck"]
@@ -362,7 +424,7 @@ services:
     build:
       context: ./backend
       target: api
-    image: eventbemhim/api:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/api:local
     restart: "no"
     command: ["/app/api", "migrate", "up"]
     environment:
@@ -384,7 +446,7 @@ services:
     build:
       context: ./backend
       target: worker
-    image: eventbemhim/worker:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/worker:local
     restart: "no"
     command: ["/app/worker", "rabbit-init"]
     environment:
@@ -413,7 +475,7 @@ services:
     build:
       context: ./backend
       target: api
-    image: eventbemhim/api:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/api:local
     restart: "no"
     command: ["/app/api", "mailtest"]
     environment:
@@ -421,6 +483,10 @@ services:
       APP_NAME: ${APP_NAME:-Eventbemhim}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:3017}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      PDP_CONTROLLER_NAME: ${PDP_CONTROLLER_NAME:-}
+      PDP_CONTACT_EMAIL: ${PDP_CONTACT_EMAIL:-}
+      # Menentukan mode kaki email uji (sandbox/produksi).
+      TRIPAY_BASE_URL: ${TRIPAY_BASE_URL:-https://tripay.co.id/api-sandbox}
       DATABASE_URL: "postgres://eventbem_app:${EVENTBEM_APP_PASSWORD:?EVENTBEM_APP_PASSWORD wajib diisi}@postgres:5432/eventbem?sslmode=disable"
       MAIL_DELIVERY: smtp
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Eventbemhim}
@@ -431,6 +497,8 @@ services:
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       MAIL_SMTP_RECIPIENT_ALLOWLIST: ${MAIL_SMTP_RECIPIENT_ALLOWLIST:-}
       MAIL_SMTP_MAX_SENDS: ${MAIL_SMTP_MAX_SENDS:-0}
+      MAIL_GLOBAL_PER_HOUR: ${MAIL_GLOBAL_PER_HOUR:-200}
+      MAIL_PER_RECIPIENT_24H: ${MAIL_PER_RECIPIENT_24H:-10}
     tmpfs:
       - /tmp:size=8m,mode=1777
     networks: [core, egress]
@@ -445,7 +513,7 @@ services:
     build:
       context: ./backend
       target: api
-    image: eventbemhim/api:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/api:local
     restart: "no"
     entrypoint: ["/app/seed"]
     environment:
@@ -454,6 +522,9 @@ services:
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY wajib diisi}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # Pagar seed (BL-19): hanya jalan bila DEMO_MODE=true DAN host lokal/.demo-host terverifikasi.
+      # DEMO_HOST_VERIFIED sengaja TIDAK diteruskan; hanya scripts/demo yang menyetelnya.
+      DEMO_MODE: ${DEMO_MODE:-false}
       # Lama Event A demo (jam, 1..72) dan basis URL verifikasi di PDF sertifikat (kosong = http://127.0.0.1:3017).
       DEMO_EVENT_HOURS: ${DEMO_EVENT_HOURS:-8}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
@@ -472,7 +543,7 @@ services:
     build:
       context: ./backend
       target: api
-    image: eventbemhim/api:local
+    image: ${COMPOSE_PROJECT_NAME:-eventbemhim}/api:local
     restart: "no"
     entrypoint: ["/app/tripaysim", "-url", "http://api:8080/api/v1/payments/callback/tripay"]
     environment:
@@ -489,11 +560,24 @@ services:
     logging: *logging
 
 networks:
+  # Ingress: hanya gateway (+ proxy depan di host yang di-attach manual). JANGAN mengubah
+  # definisi jaringan ini: compose akan membuat ulang jaringan dan gagal karena proxy depan
+  # masih terhubung, setelah service di jaringan ini terlanjur dihentikan.
   edge:
     driver: bridge
     ipam:
       config:
         - subnet: ${EDGE_SUBNET:-172.30.17.0/24}
+  # gateway -> web/api/absensi. Internal (tanpa rute keluar); alamat dinamis hanya dari
+  # .128-.255 sehingga IP tetap gateway (.2) tidak pernah dipakai kontainer lain.
+  # Ganti UPSTREAM_NET hanya bila /24 ini bentrok dengan jaringan Docker lain di server
+  # (stack demo di host yang sama wajib memakai EDGE_SUBNET dan UPSTREAM_NET sendiri).
+  upstream:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${UPSTREAM_NET:-172.30.18}.0/24
+          ip_range: ${UPSTREAM_NET:-172.30.18}.128/25
   core:
     internal: true
   partner:

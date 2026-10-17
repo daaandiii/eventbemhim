@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/daaandiii/eventbemhim/backend/internal/testutil"
 )
@@ -24,10 +25,12 @@ func TestSeedDoesNotHijackPreRegisteredAdmin(t *testing.T) {
 		t.Fatalf("siapkan akun penyerang: %v", err)
 	}
 	env := map[string]string{
-		"DATABASE_URL":   pg.AppDSN,
-		"DEMO_PASSWORD":  "sandi-demo-panjang-sekali",
-		"AUDIT_HMAC_KEY": "k1:" + strings.Repeat("ab", 32),
-		"ADMIN_EMAILS":   victim,
+		"DEMO_MODE":       "true",
+		"PUBLIC_BASE_URL": "http://127.0.0.1:3017",
+		"DATABASE_URL":    pg.AppDSN,
+		"DEMO_PASSWORD":   "sandi-demo-panjang-sekali",
+		"AUDIT_HMAC_KEY":  "k1:" + strings.Repeat("ab", 32),
+		"ADMIN_EMAILS":    victim,
 	}
 	err := run(ctx, func(k string) string { return env[k] }, slog.New(slog.NewTextHandler(io.Discard, nil)))
 	if err == nil || !strings.Contains(err.Error(), "belum terverifikasi") {
@@ -54,10 +57,12 @@ func TestSeedDemoDataComplete(t *testing.T) {
 	pg := testutil.Start(t)
 	ctx := context.Background()
 	env := map[string]string{
-		"DATABASE_URL":   pg.AppDSN,
-		"DEMO_PASSWORD":  "sandi-demo-panjang-sekali",
-		"AUDIT_HMAC_KEY": "k1:" + strings.Repeat("cd", 32),
-		"ADMIN_EMAILS":   "admin@example.com",
+		"DEMO_MODE":       "true",
+		"PUBLIC_BASE_URL": "http://127.0.0.1:3017",
+		"DATABASE_URL":    pg.AppDSN,
+		"DEMO_PASSWORD":   "sandi-demo-panjang-sekali",
+		"AUDIT_HMAC_KEY":  "k1:" + strings.Repeat("cd", 32),
+		"ADMIN_EMAILS":    "admin@example.com",
 	}
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	type snapshot map[string]int64
@@ -91,6 +96,14 @@ func TestSeedDemoDataComplete(t *testing.T) {
 			"audit_seed":     `SELECT count(*) FROM audit_log WHERE source_system = 'seed'`,
 			"non_example":    `SELECT count(*) FROM users WHERE email NOT LIKE '%@example.com'`,
 			"users":          `SELECT count(*) FROM users`,
+			// Baris notice dari migrasi 00080 tidak berubah; consent demo merujuknya.
+			"notices": `SELECT count(*) FROM privacy_notices`,
+			"notice_v1": `SELECT count(*) FROM privacy_notices WHERE version = '` + notice.Version + `' AND sha256 = '` + notice.SHA256() +
+				`' AND effective_at = '` + notice.EffectiveAt.Format(time.RFC3339) + `'`,
+			"consents_v1": `SELECT count(*) FROM consents WHERE notice_version = '` + notice.Version + `'`,
+			// Persetujuan tingkat akun untuk akun demo inti (GET /me tidak meminta persetujuan).
+			"demo_account_consent": `SELECT count(*) FROM consents c JOIN users u ON u.id = c.user_id
+				WHERE u.email = 'peserta@example.com' AND c.purpose = 'privacy_notice' AND c.event_id IS NULL AND c.granted`,
 		}
 		for k, sql := range q {
 			var n int64
@@ -110,7 +123,10 @@ func TestSeedDemoDataComplete(t *testing.T) {
 		"a_paid": 95, "a_payments": 120, "a_non_seed_pay": 0, "a_net": expectedEventANet(25000), "a_income": 95,
 		"a_sponsor": 2, "a_expense": 3, "a_reversal": 1, "a_ongoing": 1, "c_seats": 2,
 		"d_closed": 1, "d_regs": 30, "d_attended": 26, "d_certs": 26, "d_cert_files": 26, "d_demo_cert": 1,
-		"b_unsynced": 1, "dlq_outbox": 1, "non_example": 0,
+		"b_unsynced": 1, "dlq_outbox": 1, "non_example": 0, "notices": 1, "notice_v1": 1, "demo_account_consent": 1,
+	}
+	if first["consents_v1"] == 0 {
+		t.Error("consent demo harus merujuk notice versi 1.0")
 	}
 	for k, v := range want {
 		if first[k] != v {

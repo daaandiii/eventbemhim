@@ -9,6 +9,8 @@ on:
     paths-ignore:
       - "docs/**"
   workflow_dispatch:
+  # Dipanggil workflow release (gerbang tag rilis, BL-81); perilaku push/PR tidak berubah.
+  workflow_call:
 
 permissions:
   contents: read
@@ -77,6 +79,33 @@ jobs:
         run: npx biome check .
       - name: vitest
         run: npx vitest run
+      # Tes JS pemindai absensi (core, sw, offline). Bentuk glob berkas, bukan direktori
+      # (`node --test absensi/web/tests/` gagal di Node 26).
+      - name: tes JS pemindai absensi
+        working-directory: .
+        run: node --test absensi/web/tests/*.test.mjs
+
+  # Skrip operasi (backup, uji restore, deploy + gerbang rilis, pemindaian keamanan): sintaks,
+  # shellcheck, dan uji dengan docker/curl/trivy/npm tiruan (tanpa Docker sungguhan). Jalur gpg
+  # ikut diuji; age dipasang dari apt.
+  ops:
+    name: skrip ops (bash)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: pasang shellcheck dan age
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends shellcheck age
+      - name: bash -n
+        run: for f in scripts/ops/*.sh scripts/ops/tests/*.sh; do bash -n "$f"; done
+      - name: shellcheck
+        run: shellcheck -x -P SCRIPTDIR scripts/ops/*.sh scripts/ops/tests/*.sh
+      - name: uji skrip ops
+        run: bash scripts/ops/tests/run.sh
 
   gitleaks:
     runs-on: ubuntu-24.04

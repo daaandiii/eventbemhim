@@ -252,7 +252,7 @@ func (c *demoCtx) insertRegistration(ctx context.Context, ev eventRow, userID uu
 		return uuid.UUID{}, fmt.Errorf("registrations: %w", err)
 	}
 	if _, err := c.tx.Exec(ctx, `INSERT INTO consents (user_id, purpose, granted, notice_version, event_id, created_at)
-		VALUES ($1::uuid, 'privacy_notice', true, $2, $3::uuid, $4)`, userID.String(), NoticeVersion, ev.ID.String(), created); err != nil {
+		VALUES ($1::uuid, 'privacy_notice', true, $2, $3::uuid, $4)`, userID.String(), notice.Version, ev.ID.String(), created); err != nil {
 		return uuid.UUID{}, fmt.Errorf("consents: %w", err)
 	}
 	c.tx.Audit(seedAudit("registration.seeded", "registration", id.String(), &userID, &ev.OrgID, &ev.ID,

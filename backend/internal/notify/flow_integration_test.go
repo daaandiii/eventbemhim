@@ -155,7 +155,7 @@ func TestTicketToPassToEmailFlow(t *testing.T) {
 
 	// 4. Email tiket siap lewat notify (QR inline, dedupe).
 	cfg := mailer.Config{Delivery: mailer.DeliverySink, FromName: "Eventbemhim", FromAddress: "noreply@kampus.ac.id",
-		AppName: "Eventbemhim", PDPContact: "privasi@kampus.ac.id", PerRecipient24h: 3, GlobalPerHour: 200}
+		AppName: "Eventbemhim", PDPContact: "privasi@kampus.ac.id", PerRecipient24h: 10, GlobalPerHour: 200}
 	cfg.BaseURL, _ = platform.ParseBaseURL("http://localhost:3017")
 	tr := &fakeTransport{}
 	m := mailer.New(cfg, pg.App, log)
@@ -247,13 +247,51 @@ func TestTicketToPassToEmailFlow(t *testing.T) {
 	if r := send(m, mailer.TplVerify, "a@example.com", "rsv"); r.Reason != mailer.ReasonReservedDomain {
 		t.Fatalf("reserved: %+v", r)
 	}
-	for i := range 2 { // verify sebelumnya (langkah 6) sudah 1 terkirim ke alamat ini
-		if r := send(m, mailer.TplReset, "peserta@kampus.ac.id", "thr"+string(rune('a'+i))); r.Status != "sent" {
-			t.Fatalf("throttle %d: %+v", i, r)
+	// Throttle per kelas (BL-28): spam "akun sudah ada" tidak mengunci reset/verify.
+	if r := send(m, mailer.TplAccountExists, "peserta@kampus.ac.id", "ae-1"); r.Status != "sent" {
+		t.Fatalf("account_exists pertama: %+v", r)
+	}
+	if r := send(m, mailer.TplAccountExists, "peserta@kampus.ac.id", "ae-2"); r.Reason != mailer.ReasonThrottled {
+		t.Fatalf("account_exists kedua harus throttled (1/24 jam): %+v", r)
+	}
+	for i := range 3 {
+		if r := send(m, mailer.TplReset, "peserta@kampus.ac.id", "rst-"+string(rune('a'+i))); r.Status != "sent" {
+			t.Fatalf("reset %d: %+v", i, r)
 		}
 	}
-	if r := send(m, mailer.TplAccountExists, "peserta@kampus.ac.id", "thr-z"); r.Reason != mailer.ReasonThrottled {
-		t.Fatalf("mau throttled: %+v", r)
+	if r := send(m, mailer.TplReset, "peserta@kampus.ac.id", "rst-z"); r.Reason != mailer.ReasonThrottled {
+		t.Fatalf("reset ke-4 dalam sejam harus throttled: %+v", r)
+	}
+	for i := range 2 { // verify langkah 6 sudah 1 terkirim ke alamat ini
+		if r := send(m, mailer.TplVerify, "peserta@kampus.ac.id", "vrf-"+string(rune('a'+i))); r.Status != "sent" {
+			t.Fatalf("verify %d: %+v", i, r)
+		}
+	}
+	if r := send(m, mailer.TplVerify, "peserta@kampus.ac.id", "vrf-z"); r.Reason != mailer.ReasonThrottled {
+		t.Fatalf("verify ke-4 dalam sejam harus throttled: %+v", r)
+	}
+	if r := send(m, mailer.TplGoogleLinked, "peserta@kampus.ac.id", "gl-1"); r.Status != "sent" {
+		t.Fatalf("google_linked punya ember sendiri: %+v", r)
+	}
+	// Batas 24 jam (MAIL_PER_RECIPIENT_24H) terpisah dari batas per jam.
+	dayCfg := cfg
+	dayCfg.PerRecipient24h = 4
+	dm := mailer.New(dayCfg, pg.App, log)
+	dm.Transport = tr
+	backdate := func(tpl string) {
+		t.Helper()
+		if _, err := pg.App.Exec(ctx, `UPDATE email_log SET sent_at = sent_at - interval '2 hours', created_at = created_at - interval '2 hours'
+			WHERE template = $1 AND status = 'sent'`, tpl); err != nil {
+			t.Fatal(err)
+		}
+	}
+	backdate(mailer.TplVerify) // 3 verify kini di luar jendela 1 jam, masih di dalam 24 jam
+	if r := send(dm, mailer.TplVerify, "peserta@kampus.ac.id", "vrf-day-1"); r.Status != "sent" {
+		t.Fatalf("verify ke-4 dalam 24 jam: %+v", r)
+	}
+	backdate(mailer.TplVerify)
+	if r := send(dm, mailer.TplVerify, "peserta@kampus.ac.id", "vrf-day-2"); r.Reason != mailer.ReasonThrottled {
+		t.Fatalf("verify ke-5 dalam 24 jam harus throttled: %+v", r)
 	}
 	logCfg := cfg
 	logCfg.Delivery = mailer.DeliveryLog
@@ -273,11 +311,37 @@ func TestTicketToPassToEmailFlow(t *testing.T) {
 	if r := send(sm, mailer.TplMailtest, "admin@kampus.ac.id", "smtp-b"); r.Status != "sent" {
 		t.Fatalf("smtp pertama: %+v", r)
 	}
-	if r := send(sm, mailer.TplCertificateIssued, "admin@kampus.ac.id", "smtp-c"); r.Reason != mailer.ReasonMaxSends {
-		t.Fatalf("max sends: %+v", r)
+	// MAIL_SMTP_MAX_SENDS tercapai: ditunda (bukan dibuang) sampai operator membuka batas.
+	res, err := sm.Send(ctx, mailer.Email{Template: mailer.TplCertificateIssued, To: "admin@kampus.ac.id", DedupeKey: "smtp-c"})
+	var de *mailer.DeferredError
+	if !errors.As(err, &de) || de.Reason != mailer.ReasonMaxSends || de.Wait != mailer.MaxSendsWait || res.Status != mailer.StatusDeferred {
+		t.Fatalf("max sends harus ditunda: %+v err %v", res, err)
+	}
+	if count(t, d, `SELECT count(*) FROM email_log WHERE dedupe_key = 'smtp-c' AND status = 'deferred' AND suppress_reason = 'max_sends'`) != 1 {
+		t.Fatal("email_log smtp-c bukan deferred/max_sends")
 	}
 	if r := send(sm, mailer.TplMailtest, "admin@kampus.ac.id", "smtp-b"); !r.Duplicate {
 		t.Fatalf("dedupe: %+v", r)
+	}
+	// Mode terbuka eksplisit (BL-03): allowlist "*" + MAX_SENDS=0 (tanpa batas).
+	openCfg := smtpCfg
+	openCfg.Allowlist, openCfg.AllowAll, openCfg.MaxSends = nil, true, 0
+	om := mailer.New(openCfg, pg.App, log)
+	om.Transport = tr
+	if r := send(om, mailer.TplCertificateIssued, "admin@kampus.ac.id", "smtp-c"); r.Status != "sent" || r.Duplicate {
+		t.Fatalf("email tertunda harus terkirim setelah batas dibuka: %+v", r)
+	}
+	for i, to := range []string{"siapa@gmail.com", "mhs@student.kampus-lain.ac.id", "x@outlook.com"} {
+		if r := send(om, mailer.TplCertificateIssued, to, "open-"+string(rune('a'+i))); r.Status != "sent" {
+			t.Fatalf("mode terbuka ke %s: %+v", to, r)
+		}
+	}
+	if r := send(om, mailer.TplMailtest, "x@example.com", "open-reserved"); r.Reason != mailer.ReasonReservedDomain {
+		t.Fatalf("domain cadangan tetap suppressed di mode terbuka: %+v", r)
+	}
+	if r := send(mailer.New(func() mailer.Config { c := smtpCfg; c.Allowlist = nil; return c }(), pg.App, log),
+		mailer.TplMailtest, "admin@kampus.ac.id", "closed"); r.Reason != mailer.ReasonNotAllowlisted {
+		t.Fatalf("allowlist kosong tetap gagal-tertutup: %+v", r)
 	}
 
 	// 8. Semua jalur notify dengan ID tak dikenal: SQL valid, tidak ada email.

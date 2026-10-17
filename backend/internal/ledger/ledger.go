@@ -15,7 +15,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
 )
 
-// Arah dan jenis entri (CHECK di 00030).
+// Arah dan jenis entri (CHECK di 00030 dan 00093).
 const (
 	DirIn  = "in"
 	DirOut = "out"
@@ -25,11 +25,22 @@ const (
 	KindSponsor      = "sponsor"
 	KindExpense      = "expense"
 	KindRefund       = "refund"
+	// KindPayout: dana diserahkan ke bendahara org (setor ke bendahara, arah keluar).
+	// Bukan biaya kegiatan; LPJ menghitung neto kegiatan sebelum payout.
+	KindPayout = "payout"
 
 	SourcePayment  = "payment"
 	SourceRefund   = "refund"
 	SourceManual   = "manual"
 	SourceReversal = "reversal"
+)
+
+// Sumber dana payout (ledger_entries.funds_source, 00093).
+const (
+	// FundsMerchant: dari saldo merchant Tripay yang menampung pembayaran online.
+	FundsMerchant = "merchant"
+	// FundsManual: dari uang tunai/transfer yang diterima langsung oleh panitia.
+	FundsManual = "manual"
 )
 
 // Entry adalah satu entri ledger yang akan ditulis.
@@ -45,6 +56,8 @@ type Entry struct {
 	Description     string
 	CreatedBy       string // user id; kosong = sistem
 	OccurredAt      time.Time
+	// FundsSource wajib untuk payout (dan pembaliknya), kosong untuk jenis lain.
+	FundsSource string
 }
 
 // ErrInvalid dikembalikan bila entri tidak valid.
@@ -57,15 +70,25 @@ func nullable(s string) any {
 	return s
 }
 
+// ValidFundsSource melaporkan sumber dana payout yang dikenal.
+func ValidFundsSource(s string) bool { return s == FundsMerchant || s == FundsManual }
+
 func (e Entry) validate() error {
 	switch {
 	case e.OrgID == "", e.Amount <= 0, e.SourceType == "", e.SourceID == "":
 		return ErrInvalid
 	case e.Direction != DirIn && e.Direction != DirOut:
 		return ErrInvalid
+	case e.FundsSource != "" && !ValidFundsSource(e.FundsSource):
+		return ErrInvalid
 	}
 	switch e.Kind {
 	case KindTicketIncome, KindFee, KindSponsor, KindExpense, KindRefund:
+		return nil
+	case KindPayout:
+		if e.FundsSource == "" {
+			return ErrInvalid
+		}
 		return nil
 	}
 	return ErrInvalid
@@ -83,12 +106,12 @@ func Insert(ctx context.Context, tx *db.Tx, e Entry) (id string, inserted bool, 
 		occurred = time.Now()
 	}
 	err = tx.QueryRow(ctx, `INSERT INTO ledger_entries
-		(org_id, event_id, amount, direction, kind, source_type, source_id, reverses_entry_id, description, occurred_at, created_by)
-		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::uuid, $9, $10, $11::uuid)
+		(org_id, event_id, amount, direction, kind, source_type, source_id, reverses_entry_id, description, occurred_at, created_by, funds_source)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8::uuid, $9, $10, $11::uuid, $12)
 		ON CONFLICT DO NOTHING
 		RETURNING id::text`,
 		e.OrgID, nullable(e.EventID), e.Amount, e.Direction, e.Kind, e.SourceType, e.SourceID,
-		nullable(e.ReversesEntryID), e.Description, occurred, nullable(e.CreatedBy)).Scan(&id)
+		nullable(e.ReversesEntryID), e.Description, occurred, nullable(e.CreatedBy), nullable(e.FundsSource)).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return "", false, nil
 	}
@@ -114,6 +137,8 @@ type Stored struct {
 	Description     string    `json:"description"`
 	OccurredAt      time.Time `json:"occurred_at"`
 	CreatedAt       time.Time `json:"created_at"`
+	// FundsSource: sumber dana payout (merchant | manual); kosong untuk jenis lain.
+	FundsSource *string `json:"funds_source,omitempty"`
 }
 
 // Find mencari entri berdasarkan (kind, source_type, source_id).

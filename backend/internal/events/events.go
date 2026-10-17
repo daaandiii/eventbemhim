@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -25,7 +26,10 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/authn"
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
 	"github.com/daaandiii/eventbemhim/backend/internal/deps"
+	"github.com/daaandiii/eventbemhim/backend/internal/events/contact"
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
+	"github.com/daaandiii/eventbemhim/backend/internal/outbox"
+	"github.com/daaandiii/eventbemhim/backend/internal/payment"
 	"github.com/daaandiii/eventbemhim/backend/internal/registration/journey"
 	"github.com/daaandiii/eventbemhim/backend/internal/registration/regview"
 )
@@ -39,12 +43,24 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodPost, "/orgs/{orgID}/events", httpx.OrgMember, h.create)
 	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}", httpx.OrgMember, h.getOrg)
 	r.Handle(http.MethodPatch, "/orgs/{orgID}/events/{eventId}", httpx.OrgMember, h.update)
+	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/cancel", httpx.OrgMember, h.cancelInfo)
+	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/cancel", httpx.OrgMember, h.cancel)
+	r.Handle(http.MethodGet, "/orgs/{orgID}/contact", httpx.OrgMember, h.getOrgContact)
+	r.Handle(http.MethodPut, "/orgs/{orgID}/contact", httpx.OrgMember, h.putOrgContact)
+	// Poster dan pratinjau tautan per event (BL-51).
+	r.Handle(http.MethodGet, "/events/{slug}/og", httpx.Public, h.ogPageHandler)
+	r.Handle(http.MethodGet, "/posters/{posterId}", httpx.Public, h.publicPoster(false))
+	r.Handle(http.MethodGet, "/posters/{posterId}/og", httpx.Public, h.publicPoster(true))
+	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/poster", httpx.OrgMember, h.panelPoster)
+	r.Handle(http.MethodPut, "/orgs/{orgID}/events/{eventId}/poster", httpx.OrgMember, posterUploadLimit(h.uploadPoster))
+	r.Handle(http.MethodDelete, "/orgs/{orgID}/events/{eventId}/poster", httpx.OrgMember, h.deletePoster)
 }
 
 type handler struct {
 	d          deps.Deps
-	slugCol    bool // kolom events.slug ada (migrasi menyusul)
-	summaryCol bool // kolom events.summary ada
+	slugCol    bool   // kolom events.slug ada (migrasi menyusul)
+	summaryCol bool   // kolom events.summary ada
+	prices     pricer // validasi harga milik paket pembayaran (nil: batas bawah saja)
 }
 
 func newHandler(d deps.Deps) *handler {
@@ -52,6 +68,10 @@ func newHandler(d deps.Deps) *handler {
 	if h.d.Clock == nil {
 		h.d.Clock = deps.SystemClock{}
 	}
+	if h.d.Log == nil {
+		h.d.Log = slog.Default()
+	}
+	h.prices = payment.NewService(h.d)
 	if d.DB != nil && d.DB.Pool != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -110,6 +130,8 @@ type EventSummary struct {
 	IsFree               bool       `json:"is_free"`
 	// IsDemo: event dibuat akun demo (users.is_demo pembuat); UI memberi label "Data demo".
 	IsDemo bool `json:"is_demo"`
+	// Poster hasil enkode ulang (BL-51); null bila belum ada.
+	Poster *Poster `json:"poster"`
 }
 
 // ViewerState (skema ViewerState).
@@ -131,16 +153,21 @@ type Event struct {
 	UpdatedAt         time.Time    `json:"updated_at"`
 	ClosedAt          *time.Time   `json:"closed_at"`
 	Viewer            *ViewerState `json:"viewer"`
+	// Terisi setelah event dibatalkan (BL-25). Alasan ditulis panitia untuk
+	// peserta; null untuk event yang dibatalkan tanpa alasan (alur lama).
+	CancelledAt  *time.Time `json:"cancelled_at"`
+	CancelReason *string    `json:"cancel_reason"`
+
+	// Narahubung milik event (kosong = memakai kontak org); Contact adalah
+	// hasil gabungan event → org yang ditampilkan ke peserta (BL-29).
+	ContactName     *string          `json:"contact_name"`
+	ContactWhatsApp *string          `json:"contact_whatsapp"`
+	ContactEmail    *string          `json:"contact_email"`
+	GroupLink       *string          `json:"group_link"`
+	Contact         *contact.Contact `json:"contact"`
+	// Warnings hanya terisi pada respons buat/ubah event (non-blocking).
+	Warnings []Warning `json:"warnings,omitempty"`
 }
-
-// CancelLockRegistrationsSQL mengunci registrasi aktif event (langkah 1 urutan baku).
-const CancelLockRegistrationsSQL = `SELECT id FROM registrations WHERE event_id = $1::uuid
-	AND status IN ('pending_payment', 'confirmed') ORDER BY id FOR UPDATE`
-
-// CancelLockPaymentsSQL mengunci attempt aktif milik registrasi yang sudah dikunci (langkah 2).
-const CancelLockPaymentsSQL = `SELECT p.id FROM payments p JOIN registrations r ON r.id = p.registration_id
-	WHERE r.event_id = $1::uuid AND r.status IN ('pending_payment', 'confirmed')
-	  AND p.status IN ('CREATING', 'UNPAID') ORDER BY p.id FOR UPDATE OF p`
 
 // DefaultCertTitle dipakai bila cert_title kosong.
 const DefaultCertTitle = "Sertifikat Peserta"
@@ -169,10 +196,16 @@ type row struct {
 	CreatedAt         time.Time
 	UpdatedAt         time.Time
 	ClosedAt          *time.Time
+	CancelledAt       *time.Time
+	CancelReason      *string
 	Org               OrgRef
 	Taken             int
 	PublishedAtWasSet bool
 	IsDemo            bool
+	SlugSet           bool           // kolom events.slug terisi (bukan cadangan id)
+	Contact           contact.Fields // kontak milik event
+	OrgContact        contact.Fields // kontak cadangan org
+	Poster            *Poster        // nil bila belum ada poster
 }
 
 func (h *handler) selectSQL() string {
@@ -184,27 +217,35 @@ func (h *handler) selectSQL() string {
 	if h.summaryCol {
 		summary = "e.summary"
 	}
+	slugSet := "false"
+	if h.slugCol {
+		slugSet = "e.slug IS NOT NULL"
+	}
 	return `SELECT e.id::text, e.org_id::text, ` + slug + `, e.title, ` + summary + `, e.description, e.venue, e.status,
 	e.starts_at, e.ends_at, e.timezone, e.registration_opens_at, e.registration_closes_at, e.capacity, e.price_idr,
 	(EXTRACT(EPOCH FROM e.close_grace) / 60)::int, e.cert_title, e.cert_signatories::text, e.requires_npm, e.allow_minors,
-	e.version, e.created_at, e.updated_at, e.closed_at, e.published_at IS NOT NULL,
+	e.version, e.created_at, e.updated_at, e.closed_at, e.cancelled_at, e.cancel_reason, e.published_at IS NOT NULL,
 	o.id::text, o.slug::text, o.name, o.short_code,
 	(SELECT count(*) FROM registrations rr WHERE rr.event_id = e.id AND rr.status IN ('pending_payment', 'confirmed'))::int,
-	COALESCE((SELECT u.is_demo FROM users u WHERE u.id = e.created_by), false)
-FROM events e JOIN organizations o ON o.id = e.org_id`
+	COALESCE((SELECT u.is_demo FROM users u WHERE u.id = e.created_by), false),
+	` + slugSet + `, ` + contact.Columns("e", "o") + `, ` + posterColumns + `
+FROM events e JOIN organizations o ON o.id = e.org_id LEFT JOIN event_posters ep ON ep.event_id = e.id`
 }
 
 func scanRow(rows pgx.Row) (row, error) {
 	var e row
 	var sig string
-	err := rows.Scan(&e.ID, &e.OrgID, &e.Slug, &e.Title, &e.Summary, &e.Description, &e.Venue, &e.Status,
+	var ps posterScan
+	dest := []any{&e.ID, &e.OrgID, &e.Slug, &e.Title, &e.Summary, &e.Description, &e.Venue, &e.Status,
 		&e.StartsAt, &e.EndsAt, &e.Timezone, &e.RegOpens, &e.RegCloses, &e.Capacity, &e.PriceIDR,
 		&e.GraceMin, &e.CertTitle, &sig, &e.RequiresNPM, &e.AllowMinors,
-		&e.Version, &e.CreatedAt, &e.UpdatedAt, &e.ClosedAt, &e.PublishedAtWasSet,
-		&e.Org.ID, &e.Org.Slug, &e.Org.Name, &e.Org.ShortCode, &e.Taken, &e.IsDemo)
-	if err != nil {
+		&e.Version, &e.CreatedAt, &e.UpdatedAt, &e.ClosedAt, &e.CancelledAt, &e.CancelReason, &e.PublishedAtWasSet,
+		&e.Org.ID, &e.Org.Slug, &e.Org.Name, &e.Org.ShortCode, &e.Taken, &e.IsDemo, &e.SlugSet}
+	dest = append(dest, contact.Dest(&e.Contact, &e.OrgContact)...)
+	if err := rows.Scan(append(dest, ps.dest()...)...); err != nil {
 		return row{}, err
 	}
+	e.Poster = ps.poster()
 	_ = json.Unmarshal([]byte(sig), &e.Signatories)
 	if e.Signatories == nil {
 		e.Signatories = []Signatory{}
@@ -238,7 +279,7 @@ func (e row) summary() EventSummary {
 		StartsAt: e.StartsAt.UTC(), EndsAt: e.EndsAt.UTC(), Timezone: e.Timezone,
 		RegistrationOpensAt: utcp(e.RegOpens), RegistrationClosesAt: utcp(e.RegCloses),
 		Capacity: e.Capacity, SeatsTaken: e.Taken, SeatsAvailable: avail, PriceIDR: e.PriceIDR, IsFree: e.PriceIDR == 0,
-		IsDemo: e.IsDemo,
+		IsDemo: e.IsDemo, Poster: e.Poster,
 	}
 }
 
@@ -251,6 +292,9 @@ func (e row) full() Event {
 		EventSummary: e.summary(), CloseGraceMinutes: e.GraceMin, CertTitle: ct, CertSignatories: e.Signatories,
 		RequiresNPM: e.RequiresNPM, AllowMinors: e.AllowMinors, Version: e.Version,
 		CreatedAt: e.CreatedAt.UTC(), UpdatedAt: e.UpdatedAt.UTC(), ClosedAt: utcp(e.ClosedAt),
+		CancelledAt: utcp(e.CancelledAt), CancelReason: e.CancelReason,
+		ContactName: e.Contact.Name, ContactWhatsApp: e.Contact.WhatsApp, ContactEmail: e.Contact.Email,
+		GroupLink: e.Contact.GroupLink, Contact: contact.Resolve(e.Contact, e.OrgContact),
 	}
 }
 
@@ -383,8 +427,9 @@ func (h *handler) queryRows(ctx context.Context, sql string, args ...any) ([]row
 	return out, rows.Err()
 }
 
-// getPublic: GET /events/{slug}; draft tidak terlihat publik. Bearer opsional
-// mengisi viewer (journey pengguna untuk CTA).
+// getPublic: GET /events/{slug}; draft, termasuk draft yang dibatalkan sebelum
+// pernah terbit, tidak terlihat publik. Bearer opsional mengisi viewer
+// (journey pengguna untuk CTA).
 func (h *handler) getPublic(w http.ResponseWriter, r *http.Request) {
 	ref := chi.URLParam(r, "slug")
 	cond, arg, ok := h.refCond(ref)
@@ -392,7 +437,7 @@ func (h *handler) getPublic(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
 		return
 	}
-	e, err := scanRow(h.d.DB.Pool.QueryRow(r.Context(), h.selectSQL()+" WHERE "+cond+" AND e.status <> 'draft'", arg))
+	e, err := scanRow(h.d.DB.Pool.QueryRow(r.Context(), h.selectSQL()+" WHERE "+cond+" AND "+publicVisibleSQL, arg))
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
 		return
@@ -535,6 +580,10 @@ type createReq struct {
 	CertSignatories      []Signatory `json:"cert_signatories"`
 	RequiresNPM          bool        `json:"requires_npm"`
 	AllowMinors          bool        `json:"allow_minors"`
+	ContactName          *string     `json:"contact_name"`
+	ContactWhatsApp      *string     `json:"contact_whatsapp"`
+	ContactEmail         *string     `json:"contact_email"`
+	GroupLink            *string     `json:"group_link"`
 }
 
 // fieldError adalah galat validasi 422.
@@ -599,7 +648,7 @@ func validate(e *row) error {
 			return invalid("INVALID_SIGNATORIES", "Nama dan jabatan penandatangan wajib diisi, maksimal 80 karakter.")
 		}
 	}
-	return nil
+	return normalizeContact(&e.Contact)
 }
 
 func (h *handler) principal(r *http.Request) (*authn.Principal, string) {
@@ -644,7 +693,8 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	e := row{Slug: req.Slug, Title: req.Title, Summary: req.Summary, StartsAt: req.StartsAt.UTC(), EndsAt: req.EndsAt.UTC(),
 		Timezone: req.Timezone, RegOpens: utcp(req.RegistrationOpensAt), RegCloses: utcp(req.RegistrationClosesAt),
 		Capacity: *req.Capacity, PriceIDR: *req.PriceIDR, GraceMin: 120, CertTitle: req.CertTitle,
-		Signatories: req.CertSignatories, RequiresNPM: req.RequiresNPM, AllowMinors: req.AllowMinors}
+		Signatories: req.CertSignatories, RequiresNPM: req.RequiresNPM, AllowMinors: req.AllowMinors,
+		Contact: contact.Fields{Name: req.ContactName, WhatsApp: req.ContactWhatsApp, Email: req.ContactEmail, GroupLink: req.GroupLink}}
 	if req.Description != nil {
 		e.Description = *req.Description
 	}
@@ -663,6 +713,10 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		}
 		return
 	}
+	if err := h.checkNewPrice(r.Context(), e.PriceIDR); err != nil {
+		h.writeFieldErr(w, r, err)
+		return
+	}
 	p, actorType := h.principal(r)
 	if p == nil {
 		httpx.Problem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "Silakan masuk terlebih dahulu.")
@@ -672,10 +726,13 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 	sig, _ := json.Marshal(e.Signatories)
 	err := h.d.DB.InTx(r.Context(), func(tx *db.Tx) error {
 		cols := `id, org_id, title, description, venue, starts_at, ends_at, timezone, registration_opens_at,
-			registration_closes_at, capacity, price_idr, close_grace, cert_title, cert_signatories, requires_npm, allow_minors, created_by`
-		vals := `$1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, make_interval(mins => $13), $14, $15::jsonb, $16, $17, $18::uuid`
+			registration_closes_at, capacity, price_idr, close_grace, cert_title, cert_signatories, requires_npm, allow_minors, created_by,
+			contact_name, contact_whatsapp, contact_email, group_link`
+		vals := `$1::uuid, $2::uuid, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, make_interval(mins => $13), $14, $15::jsonb, $16, $17, $18::uuid,
+			$19, $20, $21, $22`
 		args := []any{eventID.String(), orgID.String(), e.Title, e.Description, e.Venue, e.StartsAt, e.EndsAt, e.Timezone,
-			e.RegOpens, e.RegCloses, e.Capacity, e.PriceIDR, e.GraceMin, e.CertTitle, string(sig), e.RequiresNPM, e.AllowMinors, p.UserID.String()}
+			e.RegOpens, e.RegCloses, e.Capacity, e.PriceIDR, e.GraceMin, e.CertTitle, string(sig), e.RequiresNPM, e.AllowMinors, p.UserID.String(),
+			e.Contact.Name, e.Contact.WhatsApp, e.Contact.Email, e.Contact.GroupLink}
 		if h.slugCol {
 			cols += ", slug"
 			args = append(args, e.Slug)
@@ -708,7 +765,9 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "reload", err)
 		return
 	}
-	httpx.JSON(w, http.StatusCreated, out.full())
+	res := out.full()
+	res.Warnings = priceWarnings(out.PriceIDR)
+	httpx.JSON(w, http.StatusCreated, res)
 }
 
 // optString membedakan field absen (Set=false) dari null.
@@ -773,6 +832,10 @@ type updateReq struct {
 	AllowMinors          *bool        `json:"allow_minors"`
 	Status               *string      `json:"status"`
 	Version              int          `json:"version"`
+	ContactName          optString    `json:"contact_name"`
+	ContactWhatsApp      optString    `json:"contact_whatsapp"`
+	ContactEmail         optString    `json:"contact_email"`
+	GroupLink            optString    `json:"group_link"`
 }
 
 var errVersion = errors.New("version conflict")
@@ -782,7 +845,13 @@ type conflictError struct{ code, detail string }
 func (e *conflictError) Error() string { return e.code }
 
 // update: PATCH /orgs/{orgID}/events/{eventId} dengan versi optimistik.
-// Transisi: draft→published, published→cancelled (hanya bila 0 confirmed).
+// Transisi: draft→published, draft/published→cancelled. Pembatalan lewat PATCH
+// adalah alur lama tanpa alasan: hanya bila belum ada peserta terkonfirmasi
+// (efeknya sama dengan POST .../cancel). Pembatalan dengan peserta terkonfirmasi
+// wajib lewat POST .../cancel beralasan.
+// Setelah terbit: slug terkunci; jadwal/lokasi yang berubah mengemisi outbox
+// event.rescheduled / event.venue_changed {event_id, version}; jendela pass
+// yang bergeser menaikkan versi tiket; respons membawa warnings.
 func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 	orgID, ok1 := orgIDFrom(r)
 	eventID, err := uuid.Parse(chi.URLParam(r, "eventId"))
@@ -817,21 +886,38 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "Silakan masuk terlebih dahulu.")
 		return
 	}
-	scheduleChange := req.StartsAt != nil || req.EndsAt != nil
-	err = h.d.DB.InTx(r.Context(), func(tx *db.Tx) error {
+	// Harga divalidasi sebelum tx (bisa memuat kanal Tripay); hasilnya dipakai
+	// hanya bila harga memang berubah.
+	var priceErr error
+	if req.PriceIDR != nil {
+		priceErr = h.checkNewPrice(r.Context(), *req.PriceIDR)
+	}
+	// Jendela pass gerbang = starts_at - 3 jam s.d. ends_at + close_grace (absensisync).
+	windowChange := req.StartsAt != nil || req.EndsAt != nil || req.CloseGraceMinutes != nil
+	cancelling := newStatus == "cancelled"
+	var (
+		live          bool      // event tetap published sebelum dan sesudah perubahan
+		ticketsBumped int64     // tiket yang versinya dinaikkan (pass disinkron ulang)
+		untilChanged  bool      // akhir jendela gerbang bergeser
+		newUntil      time.Time // akhir jendela gerbang yang baru
+	)
+	txFn := func(tx *db.Tx) error {
 		ctx := r.Context()
+		live, ticketsBumped, untilChanged, newUntil = false, 0, false, time.Time{} // tx bisa diulang
 		// Urutan kunci baku: registrations → payments → tickets → events (sama dengan
-		// callback PAID: lockReg → lockPayment → events). Attempt aktif hanya dikunci
-		// untuk registrasi yang sudah dikunci, sehingga tidak ada siklus dengan PAID.
-		if newStatus == "cancelled" {
-			if _, err := tx.Exec(ctx, CancelLockRegistrationsSQL, eventID.String()); err != nil {
+		// callback PAID: lockReg → lockPayment → events). Pembatalan mengunci cakupan
+		// yang sama dengan POST .../cancel; event org lain ditolak sebelum mengunci.
+		var scope *cancelScope
+		if cancelling {
+			if err := ownsEvent(ctx, tx, orgID, eventID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, CancelLockPaymentsSQL, eventID.String()); err != nil {
+			var err error
+			if scope, err = lockCancelScope(ctx, tx, eventID.String()); err != nil {
 				return err
 			}
 		}
-		if scheduleChange {
+		if windowChange {
 			if _, err := tx.Exec(ctx, `SELECT id FROM tickets WHERE event_id = $1::uuid ORDER BY id FOR UPDATE`, eventID.String()); err != nil {
 				return err
 			}
@@ -845,6 +931,11 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 		}
 		if cur.Status == "closed" || cur.Status == "cancelled" {
 			return &conflictError{"EVENT_LOCKED", "Event yang sudah ditutup atau dibatalkan tidak dapat diubah."}
+		}
+		// Slug terkunci setelah terbit: tautan yang sudah dibagikan tidak boleh mati.
+		// Event lama tanpa slug (URL memakai id) boleh diberi slug; tautan id tetap jalan.
+		if req.Slug != nil && *req.Slug != cur.Slug && cur.PublishedAtWasSet && cur.SlugSet {
+			return &conflictError{"SLUG_LOCKED", "Slug tidak dapat diubah setelah event dipublikasikan karena tautan yang sudah dibagikan akan berhenti berfungsi."}
 		}
 		next := cur
 		changed := []string{}
@@ -930,8 +1021,23 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			set("allow_minors", *req.AllowMinors != cur.AllowMinors)
 			next.AllowMinors = *req.AllowMinors
 		}
+		for _, c := range []struct {
+			in  optString
+			dst **string
+		}{
+			{req.ContactName, &next.Contact.Name}, {req.ContactWhatsApp, &next.Contact.WhatsApp},
+			{req.ContactEmail, &next.Contact.Email}, {req.GroupLink, &next.Contact.GroupLink},
+		} {
+			if c.in.Set {
+				*c.dst = c.in.Val
+			}
+		}
 		if err := validate(&next); err != nil {
 			return err
+		}
+		changed = append(changed, contactChanges(cur.Contact, next.Contact)...)
+		if next.PriceIDR != cur.PriceIDR && priceErr != nil {
+			return priceErr
 		}
 		if next.Capacity < cur.Taken {
 			return &conflictError{"CAPACITY_BELOW_TAKEN", fmt.Sprintf("Kapasitas tidak boleh kurang dari kursi terpakai (%d).", cur.Taken)}
@@ -940,28 +1046,26 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			return &conflictError{"PRICE_LOCKED", "Harga tidak dapat diubah karena sudah ada pendaftar aktif."}
 		}
 		action := "event.updated"
-		cancelledPending := int64(0)
+		var cancelSum CancelSummary
 		if newStatus != "" && newStatus != cur.Status {
 			switch {
 			case cur.Status == "draft" && newStatus == "published":
 				action = "event.published"
 				next.Status = "published"
-			case cur.Status == "published" && newStatus == "cancelled":
-				var confirmed int
-				if err := tx.QueryRow(ctx, `SELECT count(*) FROM registrations WHERE event_id = $1::uuid AND status = 'confirmed'`,
-					eventID.String()).Scan(&confirmed); err != nil {
+			case cancelling && (cur.Status == "draft" || cur.Status == "published"):
+				// Alur lama tanpa alasan (web lama): hanya bila belum ada peserta
+				// terkonfirmasi. Registrasi menunggu bayar ikut batal, attempt aktifnya
+				// superseded, dan PAID tanpa refund (anomali) tetap dicatat sebagai refund.
+				if err := scope.verify(ctx, tx, eventID.String()); err != nil {
 					return err
 				}
-				if confirmed > 0 {
-					return &conflictError{"EVENT_HAS_CONFIRMED", "Event tidak dapat dibatalkan karena sudah ada peserta terkonfirmasi."}
+				if scope.count("confirmed") > 0 {
+					return &conflictError{"EVENT_HAS_CONFIRMED", "Event sudah punya peserta terkonfirmasi. Batalkan lewat dialog " +
+						"Batalkan event dengan alasan pembatalan agar peserta diberi tahu dan pembayaran dicatat sebagai pengecualian pengembalian dana."}
 				}
-				tag, err := tx.Exec(ctx, `UPDATE registrations SET status = 'cancelled', cancel_reason = 'event_cancelled',
-					cancelled_at = now(), hold_until = NULL, updated_at = now()
-					WHERE event_id = $1::uuid AND status = 'pending_payment'`, eventID.String())
-				if err != nil {
+				if cancelSum, err = applyCancel(ctx, tx, scope, orgID, eventID, cancelActor{UserID: p.UserID.String(), IsAdmin: p.IsAdmin}); err != nil {
 					return err
 				}
-				cancelledPending = tag.RowsAffected()
 				action = "event.cancelled"
 				next.Status = "cancelled"
 			default:
@@ -971,7 +1075,8 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 		sig, _ := json.Marshal(next.Signatories)
 		args := []any{eventID.String(), orgID.String(), next.Title, next.Description, next.Venue, next.StartsAt, next.EndsAt,
 			next.Timezone, next.RegOpens, next.RegCloses, next.Capacity, next.PriceIDR, next.GraceMin, next.CertTitle,
-			string(sig), next.RequiresNPM, next.AllowMinors, next.Status}
+			string(sig), next.RequiresNPM, next.AllowMinors, next.Status,
+			next.Contact.Name, next.Contact.WhatsApp, next.Contact.Email, next.Contact.GroupLink}
 		extra := ""
 		if h.slugCol && req.Slug != nil {
 			args = append(args, next.Slug)
@@ -981,32 +1086,77 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			args = append(args, next.Summary)
 			extra += ", summary = $" + strconv.Itoa(len(args))
 		}
-		if _, err := tx.Exec(ctx, `UPDATE events SET title = $3, description = $4, venue = $5, starts_at = $6, ends_at = $7,
+		var newVersion int
+		if err := tx.QueryRow(ctx, `UPDATE events SET title = $3, description = $4, venue = $5, starts_at = $6, ends_at = $7,
 			timezone = $8, registration_opens_at = $9, registration_closes_at = $10, capacity = $11, price_idr = $12,
 			close_grace = make_interval(mins => $13), cert_title = $14, cert_signatories = $15::jsonb, requires_npm = $16,
 			allow_minors = $17, status = $18,
 			published_at = CASE WHEN $18 = 'published' AND published_at IS NULL THEN now() ELSE published_at END,
 			cancelled_at = CASE WHEN $18 = 'cancelled' THEN now() ELSE cancelled_at END,
+			contact_name = $19, contact_whatsapp = $20, contact_email = $21, group_link = $22,
 			version = version + 1, updated_at = now()`+extra+`
-			WHERE id = $1::uuid AND org_id = $2::uuid`, args...); err != nil {
+			WHERE id = $1::uuid AND org_id = $2::uuid RETURNING version`, args...).Scan(&newVersion); err != nil {
 			return err
 		}
-		if !next.StartsAt.Equal(cur.StartsAt) || !next.EndsAt.Equal(cur.EndsAt) {
-			// Jadwal berubah: naikkan versi tiket agar pass mitra disinkron ulang (sweeper absensi-sync).
-			if _, err := tx.Exec(ctx, `UPDATE tickets SET version = version + 1, updated_at = now()
-				WHERE event_id = $1::uuid AND status <> 'void'`, eventID.String()); err != nil {
+		curUntil, nextUntil := gateWindowUntil(cur.EndsAt, cur.GraceMin), gateWindowUntil(next.EndsAt, next.GraceMin)
+		if !next.StartsAt.Equal(cur.StartsAt) || !nextUntil.Equal(curUntil) {
+			// Jendela pass berubah: naikkan versi tiket agar sweeper absensi-sync
+			// mengirim ulang pass (PUT berversi) dengan valid_from/valid_until baru.
+			tag, err := tx.Exec(ctx, `UPDATE tickets SET version = version + 1, updated_at = now()
+				WHERE event_id = $1::uuid AND status <> 'void'`, eventID.String())
+			if err != nil {
+				return err
+			}
+			ticketsBumped = tag.RowsAffected()
+		}
+		live = cur.Status == "published" && next.Status == "published"
+		untilChanged, newUntil = !nextUntil.Equal(curUntil), nextUntil
+		// Outbox untuk notifikasi peserta (consumer milik jalur notifikasi). Payload
+		// membawa versi event agar consumer bisa dedupe per versi.
+		evID := eventID.String()
+		var emitted []string
+		emit := func(typ string, payload map[string]any) error {
+			emitted = append(emitted, typ)
+			return tx.Emit(outbox.Event{Type: typ, AggregateType: "event", AggregateID: evID, CorrelationID: evID, Payload: payload})
+		}
+		if live && (minuteChanged(cur.StartsAt, next.StartsAt) || minuteChanged(cur.EndsAt, next.EndsAt)) {
+			if err := emit(outbox.EventRescheduled, map[string]any{"event_id": evID, "version": newVersion}); err != nil {
+				return err
+			}
+		}
+		if live && next.Venue != cur.Venue {
+			if err := emit(outbox.EventVenueChanged, map[string]any{"event_id": evID, "version": newVersion}); err != nil {
+				return err
+			}
+		}
+		if action == "event.cancelled" {
+			if err := emit(outbox.EventCancelled, map[string]any{"event_id": evID}); err != nil {
 				return err
 			}
 		}
 		oid := orgID
 		details := map[string]any{"fields": changed, "from_version": cur.Version}
 		if action == "event.cancelled" {
-			details["pending_cancelled"] = cancelledPending
+			for k, v := range cancelSum.auditDetails() {
+				details[k] = v
+			}
+			details["from_status"] = cur.Status
+		}
+		if ticketsBumped > 0 {
+			details["tickets_resync"] = ticketsBumped
+		}
+		if len(emitted) > 0 {
+			details["outbox"] = emitted
 		}
 		tx.Audit(audit.Entry{ActorType: actorType, ActorID: p.UserID.String(), SourceSystem: "panel",
 			Action: action, EntityType: "event", EntityID: eventID.String(), OrgID: &oid, EventID: &eventID, Details: details})
 		return nil
-	})
+	}
+	if cancelling {
+		err = retryCancel(func() error { return h.d.DB.InTx(r.Context(), txFn) })
+	} else {
+		err = h.d.DB.InTx(r.Context(), txFn)
+	}
 	if err != nil {
 		var ce *conflictError
 		switch {
@@ -1018,6 +1168,8 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			httpx.Problem(w, r, http.StatusConflict, ce.code, ce.detail)
 		case isUnique(err):
 			httpx.Problem(w, r, http.StatusConflict, "SLUG_TAKEN", "Slug sudah dipakai event lain.")
+		case cancelling && (errors.Is(err, errCancelStale) || isDeadlock(err)):
+			httpx.Problem(w, r, http.StatusConflict, "CANCEL_BUSY", cancelBusyDetail)
 		default:
 			if !h.writeFieldErr(w, r, err) {
 				h.internalError(w, r, "update", err)
@@ -1030,5 +1182,14 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "reload", err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, out.full())
+	res := out.full()
+	res.Warnings = priceWarnings(out.PriceIDR)
+	if live && ticketsBumped > 0 {
+		res.Warnings = append(res.Warnings, Warning{WarnTicketWindowsResync, "Jadwal pemindaian berubah: masa berlaku " +
+			strconv.FormatInt(ticketsBumped, 10) + " tiket di gerbang diperbarui otomatis dalam beberapa menit."})
+	}
+	if live && untilChanged {
+		res.Warnings = append(res.Warnings, h.gateWarnings(r.Context(), eventID.String(), newUntil)...)
+	}
+	httpx.JSON(w, http.StatusOK, res)
 }

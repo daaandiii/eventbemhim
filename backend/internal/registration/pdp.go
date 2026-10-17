@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -105,6 +106,46 @@ type PersonalDataExport struct {
 	Activity      []ActivityItem         `json:"activity"`
 }
 
+// Galat hak subjek untuk pemanggil di luar paket (permintaan DSR admin, BL-80).
+var (
+	// ErrSubjectNotFound: tidak ada baris users untuk id itu (membungkus pgx.ErrNoRows).
+	ErrSubjectNotFound = fmt.Errorf("registration: pengguna tidak ditemukan: %w", pgx.ErrNoRows)
+	// ErrSubjectErased: akun sudah dihapus sebelumnya.
+	ErrSubjectErased = errors.New("registration: akun sudah dihapus")
+	// ErrSubjectPaymentActive: masih ada pembayaran CREATING/UNPAID yang belum diganti.
+	ErrSubjectPaymentActive = errors.New("registration: masih ada pembayaran yang berjalan")
+)
+
+// EraseActor adalah pelaku penghapusan untuk audit user.erased.
+type EraseActor struct {
+	Type    string         // user | admin
+	ID      string         // id pengguna pelaku
+	Details map[string]any // tambahan detail audit tanpa PII (mis. dsr_id)
+}
+
+// Subjects menjalankan hak subjek atas nama pengguna (permintaan DSR yang
+// ditangani admin) dengan logika yang sama persis dengan GET /me/export dan
+// POST /me/erase; tidak ada salinan kedua dari aturan ekspor/penghapusan.
+type Subjects struct{ h *handler }
+
+// NewSubjects membuat Subjects dari dependensi bersama (kunci email_enc dari
+// AUTH_CODE_KEY, sama dengan Register).
+func NewSubjects(d deps.Deps) *Subjects { return &Subjects{h: newHandler(d)} }
+
+// Export menyusun PersonalDataExport milik userID tanpa menulis audit;
+// pemanggil wajib mencatat audit user.data_exported dengan pelaku sebenarnya.
+func (s *Subjects) Export(ctx context.Context, userID uuid.UUID) (PersonalDataExport, error) {
+	return s.h.buildExport(ctx, userID)
+}
+
+// EraseTx menganonimkan dan menghapus data userID di dalam tx milik pemanggil,
+// lalu menulis audit dan outbox user.erased. Kunci yang diambil: users lalu
+// registrations dan tickets; pemanggil tidak boleh mengunci tabel itu lebih dulu
+// dalam urutan lain.
+func (s *Subjects) EraseTx(ctx context.Context, tx *db.Tx, userID uuid.UUID, actor EraseActor) error {
+	return s.h.eraseTx(ctx, tx, userID, actor)
+}
+
 // consentsFor menurunkan status per tujuan dari baris consents append-only.
 func (h *handler) consentsFor(ctx context.Context, userID uuid.UUID) ([]ExportConsent, error) {
 	rows, err := h.d.DB.Pool.Query(ctx, `SELECT purpose, granted, notice_version, created_at FROM consents
@@ -146,6 +187,48 @@ func (h *handler) consentsFor(ctx context.Context, userID uuid.UUID) ([]ExportCo
 	return out, rows.Err()
 }
 
+// buildExport menyusun PersonalDataExport milik userID (tanpa audit). Dipakai
+// GET /me/export dan Subjects.Export (admin DSR).
+func (h *handler) buildExport(ctx context.Context, userID uuid.UUID) (PersonalDataExport, error) {
+	out := PersonalDataExport{GeneratedAt: h.now().UTC(), Registrations: []regview.Registration{}, Payments: []regview.Payment{},
+		Certificates: []regview.Certificate{}}
+	u := &out.User
+	err := h.d.DB.Pool.QueryRow(ctx, `SELECT u.id::text, u.email::text, u.full_name, u.npm, u.role, u.email_verified_at IS NOT NULL,
+			u.password_hash IS NOT NULL, EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'google'),
+			u.is_demo, u.created_at, u.erased_at
+		FROM users u WHERE u.id = $1::uuid`, userID.String()).
+		Scan(&u.ID, &u.Email, &u.FullName, &u.NPM, &u.Role, &u.EmailVerified, &u.HasPassword, &u.GoogleLinked, &u.IsDemo, &u.CreatedAt, &u.ErasedAt)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return out, ErrSubjectNotFound
+	}
+	if err != nil {
+		return out, fmt.Errorf("user: %w", err)
+	}
+	u.CreatedAt = u.CreatedAt.UTC()
+	if out.Consents, err = h.consentsFor(ctx, userID); err != nil {
+		return out, fmt.Errorf("consents: %w", err)
+	}
+	items, err := regview.Load(ctx, h.d.DB.Pool, regview.Filter{UserID: &userID}, h.now(), h.baseURL)
+	if err != nil {
+		return out, fmt.Errorf("registrations: %w", err)
+	}
+	for _, it := range items {
+		out.Registrations = append(out.Registrations, it.Registration)
+		pays, err := h.paymentsFor(ctx, it.ID)
+		if err != nil {
+			return out, fmt.Errorf("payments: %w", err)
+		}
+		out.Payments = append(out.Payments, pays...)
+		if it.Certificate != nil {
+			out.Certificates = append(out.Certificates, *it.Certificate)
+		}
+	}
+	if out.Activity, err = h.activityFor(ctx, userID, 0, 0, false); err != nil {
+		return out, fmt.Errorf("activity: %w", err)
+	}
+	return out, nil
+}
+
 // export: GET /me/export (JSON + riwayat pemrosesan dari audit, attachment, no-store).
 func (h *handler) export(w http.ResponseWriter, r *http.Request) {
 	p, actorType := principal(r)
@@ -154,46 +237,13 @@ func (h *handler) export(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ctx := r.Context()
-	out := PersonalDataExport{GeneratedAt: h.now().UTC(), Registrations: []regview.Registration{}, Payments: []regview.Payment{},
-		Certificates: []regview.Certificate{}}
-	u := &out.User
-	err := h.d.DB.Pool.QueryRow(ctx, `SELECT u.id::text, u.email::text, u.full_name, u.npm, u.role, u.email_verified_at IS NOT NULL,
-			u.password_hash IS NOT NULL, EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'google'),
-			u.is_demo, u.created_at, u.erased_at
-		FROM users u WHERE u.id = $1::uuid`, p.UserID.String()).
-		Scan(&u.ID, &u.Email, &u.FullName, &u.NPM, &u.Role, &u.EmailVerified, &u.HasPassword, &u.GoogleLinked, &u.IsDemo, &u.CreatedAt, &u.ErasedAt)
-	if errors.Is(err, pgx.ErrNoRows) {
+	out, err := h.buildExport(ctx, p.UserID)
+	if errors.Is(err, ErrSubjectNotFound) {
 		notFound(w, r, "Pengguna")
 		return
 	}
 	if err != nil {
-		h.internalError(w, r, "export user", err)
-		return
-	}
-	u.CreatedAt = u.CreatedAt.UTC()
-	if out.Consents, err = h.consentsFor(ctx, p.UserID); err != nil {
-		h.internalError(w, r, "export consents", err)
-		return
-	}
-	items, err := regview.Load(ctx, h.d.DB.Pool, regview.Filter{UserID: &p.UserID}, h.now(), h.baseURL)
-	if err != nil {
-		h.internalError(w, r, "export registrations", err)
-		return
-	}
-	for _, it := range items {
-		out.Registrations = append(out.Registrations, it.Registration)
-		pays, err := h.paymentsFor(ctx, it.ID)
-		if err != nil {
-			h.internalError(w, r, "export payments", err)
-			return
-		}
-		out.Payments = append(out.Payments, pays...)
-		if it.Certificate != nil {
-			out.Certificates = append(out.Certificates, *it.Certificate)
-		}
-	}
-	if out.Activity, err = h.activityFor(ctx, p.UserID, 0, 0, false); err != nil {
-		h.internalError(w, r, "export activity", err)
+		h.internalError(w, r, "export", err)
 		return
 	}
 	if err := h.d.DB.InTx(ctx, func(tx *db.Tx) error {
@@ -289,95 +339,118 @@ func (h *handler) erase(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	emailEnc := ""
-	if h.pdpKey != nil {
-		sealed, err := authn.Seal(h.pdpKey, []byte(email), []byte(p.UserID.String()))
-		if err != nil {
-			h.internalError(w, r, "erase seal", err)
-			return
-		}
-		emailEnc = base64.RawURLEncoding.EncodeToString(sealed)
-	} else if h.d.Log != nil {
-		h.d.Log.WarnContext(ctx, "registration: AUTH_CODE_KEY kosong; email pemberitahuan penghapusan tidak dapat dikirim")
-	}
 	err = h.d.DB.InTx(ctx, func(tx *db.Tx) error {
-		var erased *time.Time
-		if err := tx.QueryRow(ctx, `SELECT erased_at FROM users WHERE id = $1::uuid FOR UPDATE`, p.UserID.String()).Scan(&erased); err != nil {
-			return err
-		}
-		if erased != nil {
-			return problem(http.StatusConflict, "ALREADY_ERASED", "Akun ini sudah dihapus.")
-		}
-		var active int
-		if err := tx.QueryRow(ctx, `SELECT count(*) FROM payments pm JOIN registrations r ON r.id = pm.registration_id
-			WHERE r.user_id = $1::uuid AND pm.status IN ('CREATING', 'UNPAID') AND pm.superseded_at IS NULL`, p.UserID.String()).Scan(&active); err != nil {
-			return err
-		}
-		if active > 0 {
-			return problem(http.StatusConflict, "PAYMENT_IN_PROGRESS", "Masih ada pembayaran yang berjalan. Tunggu hingga selesai atau kedaluwarsa sebelum menghapus akun.")
-		}
-		// Urutan kunci baku: registrations → payments → tickets → events.
-		regTag, err := tx.Exec(ctx, `UPDATE registrations SET certificate_name = NULL,
-				status = CASE WHEN status = 'pending_payment' THEN 'cancelled' ELSE status END,
-				cancel_reason = CASE WHEN status = 'pending_payment' THEN 'user_erased' ELSE cancel_reason END,
-				cancelled_at = CASE WHEN status = 'pending_payment' THEN now() ELSE cancelled_at END,
-				hold_until = NULL, updated_at = now()
-			WHERE user_id = $1::uuid`, p.UserID.String())
-		if err != nil {
-			return err
-		}
-		tkTag, err := tx.Exec(ctx, `UPDATE tickets SET code = NULL,
-				status = CASE WHEN status = 'issued' THEN 'void' ELSE status END,
-				void_reason = CASE WHEN status = 'issued' THEN 'user_erased' ELSE void_reason END,
-				voided_at = CASE WHEN status = 'issued' THEN now() ELSE voided_at END,
-				version = version + 1, updated_at = now()
-			WHERE user_id = $1::uuid`, p.UserID.String())
-		if err != nil {
-			return err
-		}
-		if _, err := tx.Exec(ctx, `DELETE FROM certificate_files WHERE certificate_id IN
-			(SELECT id FROM certificates WHERE user_id = $1::uuid)`, p.UserID.String()); err != nil {
-			return err
-		}
-		certTag, err := tx.Exec(ctx, `UPDATE certificates SET recipient_name = NULL, erased_at = now(), updated_at = now()
-			WHERE user_id = $1::uuid`, p.UserID.String())
-		if err != nil {
-			return err
-		}
-		for _, q := range []string{
-			`DELETE FROM refresh_tokens WHERE user_id = $1::uuid`,
-			`DELETE FROM identities WHERE user_id = $1::uuid`,
-			`DELETE FROM auth_codes WHERE user_id = $1::uuid`,
-		} {
-			if _, err := tx.Exec(ctx, q, p.UserID.String()); err != nil {
-				return err
-			}
-		}
-		if _, err := tx.Exec(ctx, `UPDATE users SET email = 'erased-' || id::text || '@erased.invalid',
-				full_name = 'Pengguna terhapus', npm = NULL, password_hash = NULL, erased_at = now(),
-				token_version = token_version + 1, failed_login_count = 0, failed_login_window_start = NULL, updated_at = now()
-			WHERE id = $1::uuid`, p.UserID.String()); err != nil {
-			return err
-		}
-		payload := map[string]any{"user_id": p.UserID.String()}
-		if emailEnc != "" {
-			payload["email_enc"] = emailEnc
-		}
-		if err := tx.Emit(outbox.Event{Type: outbox.UserErased, AggregateType: "user", AggregateID: p.UserID.String(),
-			CorrelationID: p.UserID.String(), Payload: payload}); err != nil {
-			return err
-		}
-		tx.Audit(audit.Entry{ActorType: actorType, ActorID: p.UserID.String(), SourceSystem: "core", Action: "user.erased",
-			EntityType: "user", EntityID: p.UserID.String(), SubjectUserID: &uid,
-			Details: map[string]any{"registrations": regTag.RowsAffected(), "tickets": tkTag.RowsAffected(),
-				"certificates": certTag.RowsAffected(), "notify": emailEnc != ""}})
-		return nil
+		return h.eraseTx(ctx, tx, p.UserID, EraseActor{Type: actorType, ID: p.UserID.String()})
 	})
-	if err != nil {
+	switch {
+	case errors.Is(err, ErrSubjectErased):
+		httpx.Problem(w, r, http.StatusConflict, "ALREADY_ERASED", "Akun ini sudah dihapus.")
+		return
+	case errors.Is(err, ErrSubjectPaymentActive):
+		httpx.Problem(w, r, http.StatusConflict, "PAYMENT_IN_PROGRESS", "Masih ada pembayaran yang berjalan. Tunggu hingga selesai atau kedaluwarsa sebelum menghapus akun.")
+		return
+	case err != nil:
 		h.writeErr(w, r, "erase", err)
 		return
 	}
 	h.cookies.ClearRefresh(w)
 	httpx.JSON(w, http.StatusAccepted, map[string]string{"status": "completed",
 		"message": "Akun dan data pribadi Anda telah dihapus. Catatan transaksi disimpan tanpa data pribadi sesuai ketentuan."})
+}
+
+// eraseTx adalah inti penghapusan akun di dalam tx pemanggil (POST /me/erase
+// dan Subjects.EraseTx): users/registrations dianonimkan, certificate_files
+// dihapus, kode tiket dikosongkan (versi tiket naik), sesi dicabut, outbox
+// user.erased (email_enc untuk pemberitahuan), dan audit user.erased.
+func (h *handler) eraseTx(ctx context.Context, tx *db.Tx, userID uuid.UUID, actor EraseActor) error {
+	var email string
+	var erased *time.Time
+	err := tx.QueryRow(ctx, `SELECT email::text, erased_at FROM users WHERE id = $1::uuid FOR UPDATE`, userID.String()).Scan(&email, &erased)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrSubjectNotFound
+	}
+	if err != nil {
+		return err
+	}
+	if erased != nil {
+		return ErrSubjectErased
+	}
+	var active int
+	if err := tx.QueryRow(ctx, `SELECT count(*) FROM payments pm JOIN registrations r ON r.id = pm.registration_id
+		WHERE r.user_id = $1::uuid AND pm.status IN ('CREATING', 'UNPAID') AND pm.superseded_at IS NULL`, userID.String()).Scan(&active); err != nil {
+		return err
+	}
+	if active > 0 {
+		return ErrSubjectPaymentActive
+	}
+	emailEnc := ""
+	if h.pdpKey != nil {
+		sealed, err := authn.Seal(h.pdpKey, []byte(email), []byte(userID.String()))
+		if err != nil {
+			return fmt.Errorf("erase seal: %w", err)
+		}
+		emailEnc = base64.RawURLEncoding.EncodeToString(sealed)
+	} else if h.d.Log != nil {
+		h.d.Log.WarnContext(ctx, "registration: AUTH_CODE_KEY kosong; email pemberitahuan penghapusan tidak dapat dikirim")
+	}
+	// Urutan kunci baku: registrations → payments → tickets → events.
+	regTag, err := tx.Exec(ctx, `UPDATE registrations SET certificate_name = NULL,
+			status = CASE WHEN status = 'pending_payment' THEN 'cancelled' ELSE status END,
+			cancel_reason = CASE WHEN status = 'pending_payment' THEN 'user_erased' ELSE cancel_reason END,
+			cancelled_at = CASE WHEN status = 'pending_payment' THEN now() ELSE cancelled_at END,
+			hold_until = NULL, updated_at = now()
+		WHERE user_id = $1::uuid`, userID.String())
+	if err != nil {
+		return err
+	}
+	tkTag, err := tx.Exec(ctx, `UPDATE tickets SET code = NULL,
+			status = CASE WHEN status = 'issued' THEN 'void' ELSE status END,
+			void_reason = CASE WHEN status = 'issued' THEN 'user_erased' ELSE void_reason END,
+			voided_at = CASE WHEN status = 'issued' THEN now() ELSE voided_at END,
+			version = version + 1, updated_at = now()
+		WHERE user_id = $1::uuid`, userID.String())
+	if err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM certificate_files WHERE certificate_id IN
+		(SELECT id FROM certificates WHERE user_id = $1::uuid)`, userID.String()); err != nil {
+		return err
+	}
+	certTag, err := tx.Exec(ctx, `UPDATE certificates SET recipient_name = NULL, erased_at = now(), updated_at = now()
+		WHERE user_id = $1::uuid`, userID.String())
+	if err != nil {
+		return err
+	}
+	for _, q := range []string{
+		`DELETE FROM refresh_tokens WHERE user_id = $1::uuid`,
+		`DELETE FROM identities WHERE user_id = $1::uuid`,
+		`DELETE FROM auth_codes WHERE user_id = $1::uuid`,
+	} {
+		if _, err := tx.Exec(ctx, q, userID.String()); err != nil {
+			return err
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE users SET email = 'erased-' || id::text || '@erased.invalid',
+			full_name = 'Pengguna terhapus', npm = NULL, password_hash = NULL, erased_at = now(),
+			token_version = token_version + 1, failed_login_count = 0, failed_login_window_start = NULL, updated_at = now()
+		WHERE id = $1::uuid`, userID.String()); err != nil {
+		return err
+	}
+	payload := map[string]any{"user_id": userID.String()}
+	if emailEnc != "" {
+		payload["email_enc"] = emailEnc
+	}
+	if err := tx.Emit(outbox.Event{Type: outbox.UserErased, AggregateType: "user", AggregateID: userID.String(),
+		CorrelationID: userID.String(), Payload: payload}); err != nil {
+		return err
+	}
+	details := map[string]any{"registrations": regTag.RowsAffected(), "tickets": tkTag.RowsAffected(),
+		"certificates": certTag.RowsAffected(), "notify": emailEnc != ""}
+	for k, v := range actor.Details {
+		details[k] = v
+	}
+	uid := userID
+	tx.Audit(audit.Entry{ActorType: actor.Type, ActorID: actor.ID, SourceSystem: "core", Action: "user.erased",
+		EntityType: "user", EntityID: userID.String(), SubjectUserID: &uid, Details: details})
+	return nil
 }

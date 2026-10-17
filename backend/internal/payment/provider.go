@@ -36,7 +36,13 @@ type Channel struct {
 	FeePercent float64 `json:"fee_percent"`
 	MinAmount  int64   `json:"min_amount,omitempty"` // 0 = tanpa batas
 	MaxAmount  int64   `json:"max_amount,omitempty"` // 0 = tanpa batas
-	Active     bool    `json:"-"`
+	// MinFee/MaxFee: batas biaya kanal (minimum_fee/maximum_fee Tripay); 0 = tanpa batas (BL-65).
+	MinFee int64 `json:"min_fee,omitempty"`
+	MaxFee int64 `json:"max_fee,omitempty"`
+	// MerchantFee: sebagian biaya kanal ditanggung merchant (fee_merchant tidak nol),
+	// sehingga biaya minimum tidak otomatis dibebankan ke pelanggan.
+	MerchantFee bool `json:"-"`
+	Active      bool `json:"-"`
 }
 
 // CreateInput adalah permintaan membuat transaksi.
@@ -48,6 +54,9 @@ type CreateInput struct {
 	ItemName      string
 	CustomerName  string
 	CustomerEmail string
+	// CustomerPhone hanya diisi untuk kanal yang mewajibkan nomor HP (sudah
+	// divalidasi, bentuk 08xx). Tidak pernah disimpan atau dicatat di log.
+	CustomerPhone string
 	CallbackURL   string
 	ReturnURL     string
 	ExpiresAt     time.Time
@@ -80,7 +89,21 @@ type Txn struct {
 	QRURL          string
 	ExpiresAt      time.Time
 	PaidAt         time.Time
+	CreatedAt      time.Time // dari daftar transaksi (rekonsiliasi); nol bila tidak ada
 	Instructions   []Instruction
+}
+
+// TxnPage adalah satu halaman daftar transaksi merchant (terbaru dulu).
+type TxnPage struct {
+	Items       []Txn
+	Undecodable int // baris yang gagal diurai (dilewati)
+	LastPage    int // 0 = tidak diketahui
+}
+
+// TxnLister adalah kemampuan opsional Provider untuk mendaftar transaksi
+// merchant, dipakai rekonsiliasi harian (BL-58).
+type TxnLister interface {
+	ListTransactions(ctx context.Context, status string, page, perPage int) (*TxnPage, error)
 }
 
 // Callback adalah callback status yang SUDAH terverifikasi signature-nya.
@@ -116,6 +139,19 @@ var (
 // IsPermanent: penolakan permanen provider (4xx / success:false) -> CREATE_FAILED.
 func IsPermanent(err error) bool { return tripay.IsPermanent(err) }
 
+// IsAuthError: provider menolak kredensial merchant (401/403). Masalah konfigurasi,
+// bukan metode: peserta melihat 503 PAYMENT_UNAVAILABLE, admin melihat log ERROR.
+func IsAuthError(err error) bool { return tripay.IsAuthError(err) }
+
+// IsRateLimited: provider membatasi laju (429); galat sementara.
+func IsRateLimited(err error) bool { return tripay.IsRateLimited(err) }
+
+// RetryAfter: jeda yang diminta provider pada 429 (0 bila tidak ada).
+func RetryAfter(err error) time.Duration { return tripay.RetryAfterOf(err) }
+
+// IsNotFound: provider tidak mengenal transaksi itu (404).
+func IsNotFound(err error) bool { return tripay.IsNotFound(err) }
+
 // TripayProvider adalah adapter Provider untuk Tripay.
 type TripayProvider struct {
 	C *tripay.Client
@@ -134,7 +170,22 @@ func (p *TripayProvider) Channels(ctx context.Context) ([]Channel, error) {
 	for _, c := range list {
 		out = append(out, Channel{Code: c.Code, Name: c.Name, Group: c.Group, IconURL: c.IconURL,
 			FeeFlat: c.FeeCustomer.Flat.V, FeePercent: c.FeeCustomer.Percent.V,
-			MinAmount: c.MinimumAmount.V, MaxAmount: c.MaximumAmount.V, Active: c.Active})
+			MinAmount: c.MinimumAmount.V, MaxAmount: c.MaximumAmount.V,
+			MinFee: max(c.MinimumFee.V, 0), MaxFee: max(c.MaximumFee.V, 0),
+			MerchantFee: c.FeeMerchant.Flat.V > 0 || c.FeeMerchant.Percent.V > 0, Active: c.Active})
+	}
+	return out, nil
+}
+
+// ListTransactions memanggil merchant/transactions (terbaru dulu) untuk rekonsiliasi.
+func (p *TripayProvider) ListTransactions(ctx context.Context, status string, page, perPage int) (*TxnPage, error) {
+	pg, err := p.C.ListTransactions(ctx, status, page, perPage)
+	if err != nil {
+		return nil, err
+	}
+	out := &TxnPage{Undecodable: pg.Undecodable, LastPage: pg.LastPage, Items: make([]Txn, 0, len(pg.Items))}
+	for i := range pg.Items {
+		out.Items = append(out.Items, *fromTripay(&pg.Items[i]))
 	}
 	return out, nil
 }
@@ -154,6 +205,9 @@ func fromTripay(t *tripay.Transaction) *Txn {
 	if t.PaidAt.Valid {
 		out.PaidAt = t.PaidAt.T
 	}
+	if t.CreatedAt.Valid {
+		out.CreatedAt = t.CreatedAt.T
+	}
 	for _, in := range t.Instructions {
 		out.Instructions = append(out.Instructions, Instruction{Title: in.Title, Steps: in.Steps})
 	}
@@ -164,7 +218,7 @@ func fromTripay(t *tripay.Transaction) *Txn {
 func (p *TripayProvider) Create(ctx context.Context, in CreateInput) (*Txn, error) {
 	t, err := p.C.Create(ctx, tripay.CreateRequest{
 		Method: in.Method, MerchantRef: in.MerchantRef, Amount: in.Amount,
-		CustomerName: in.CustomerName, CustomerEmail: in.CustomerEmail,
+		CustomerName: in.CustomerName, CustomerEmail: in.CustomerEmail, CustomerPhone: in.CustomerPhone,
 		OrderItems:  []tripay.OrderItem{{SKU: in.ItemSKU, Name: in.ItemName, Price: in.Amount, Quantity: 1}},
 		CallbackURL: in.CallbackURL, ReturnURL: in.ReturnURL, ExpiredTime: in.ExpiresAt.Unix(),
 	})

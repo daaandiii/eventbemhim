@@ -90,6 +90,18 @@ func TestUISourceAndTitles(t *testing.T) {
 	if relevantForUser("participant360.viewed") || !relevantForUser("payment.paid") || relevantForUser("event.created") {
 		t.Fatal("filter aktivitas peserta salah")
 	}
+	if !relevantForUser("refund.created") || !relevantForUser("refund.completed") || relevantForUser("participants.exported") {
+		t.Fatal("kasus pengembalian dana harus tampil di aktivitas peserta, ekspor panitia tidak")
+	}
+	// Keputusan panitia "tidak dikembalikan" dan persetujuan S&K tampil di feed peserta
+	// dengan judul sendiri, bukan judul cadangan.
+	if ActionTitle("refund.declined") != "Panitia memutuskan dana tidak dikembalikan" ||
+		ActionTitle("consent.terms_accepted") != "Syarat dan Ketentuan disetujui" {
+		t.Fatal("judul refund.declined/consent.terms_accepted tidak sesuai")
+	}
+	if !relevantForUser("refund.declined") || !relevantForUser("consent.terms_accepted") {
+		t.Fatal("refund.declined dan consent.terms_accepted harus tampil di aktivitas peserta")
+	}
 	for action, title := range actionTitles {
 		if strings.ContainsAny(title, "—·") {
 			t.Errorf("judul %s memakai em-dash atau titik tengah", action)
@@ -134,20 +146,21 @@ func TestRoutesHavePolicies(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[string]httpx.Policy{
-		"GET /api/v1/events":                                     httpx.Public,
-		"GET /api/v1/events/{slug}":                              httpx.Public,
-		"POST /api/v1/orgs/{orgID}/events":                       httpx.OrgMember,
-		"PATCH /api/v1/orgs/{orgID}/events/{eventId}":            httpx.OrgMember,
-		"POST /api/v1/events/{eventId}/registrations":            httpx.Participant,
-		"POST /api/v1/registrations/{registrationId}/cancel":     httpx.Participant,
-		"PATCH /api/v1/me/registrations/{registrationId}":        httpx.Participant,
-		"GET /api/v1/tickets/{ticketId}/qr":                      httpx.Participant,
-		"GET /api/v1/me/activity":                                httpx.Participant,
-		"GET /api/v1/me/export":                                  httpx.Participant,
-		"POST /api/v1/me/erase":                                  httpx.Participant,
-		"GET /api/v1/orgs/{orgID}/events/{eventId}/participants": httpx.OrgMember,
-		"GET /api/v1/orgs/{orgID}/participants/{userId}/360":     httpx.OrgMember,
-		"GET /api/v1/orgs/{orgID}/dashboard":                     httpx.OrgMember,
+		"GET /api/v1/events":                                            httpx.Public,
+		"GET /api/v1/events/{slug}":                                     httpx.Public,
+		"POST /api/v1/orgs/{orgID}/events":                              httpx.OrgMember,
+		"PATCH /api/v1/orgs/{orgID}/events/{eventId}":                   httpx.OrgMember,
+		"POST /api/v1/events/{eventId}/registrations":                   httpx.Participant,
+		"POST /api/v1/registrations/{registrationId}/cancel":            httpx.Participant,
+		"PATCH /api/v1/me/registrations/{registrationId}":               httpx.Participant,
+		"GET /api/v1/tickets/{ticketId}/qr":                             httpx.Participant,
+		"GET /api/v1/me/activity":                                       httpx.Participant,
+		"GET /api/v1/me/export":                                         httpx.Participant,
+		"POST /api/v1/me/erase":                                         httpx.Participant,
+		"GET /api/v1/orgs/{orgID}/events/{eventId}/participants":        httpx.OrgMember,
+		"GET /api/v1/orgs/{orgID}/events/{eventId}/participants/export": httpx.OrgMember,
+		"GET /api/v1/orgs/{orgID}/participants/{userId}/360":            httpx.OrgMember,
+		"GET /api/v1/orgs/{orgID}/dashboard":                            httpx.OrgMember,
 	}
 	for k, p := range want {
 		method, route, _ := strings.Cut(k, " ")

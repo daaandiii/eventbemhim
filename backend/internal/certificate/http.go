@@ -2,6 +2,7 @@ package certificate
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -24,6 +25,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
 	"github.com/daaandiii/eventbemhim/backend/internal/idfmt"
 	"github.com/daaandiii/eventbemhim/backend/internal/outbox"
+	"github.com/daaandiii/eventbemhim/backend/internal/registration"
 	"github.com/daaandiii/eventbemhim/backend/internal/reqctx"
 )
 
@@ -33,6 +35,7 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/close", httpx.OrgMember, h.closeInfo)
 	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/close", httpx.OrgMember, h.close)
 	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/certificate/preview", httpx.OrgMember, h.preview)
+	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/certificates", httpx.OrgMember, h.listEvent)
 	r.Handle(http.MethodPost, "/orgs/{orgID}/certificates/{certificateID}/reissue", httpx.OrgMember, h.reissue)
 	r.Handle(http.MethodGet, "/me/certificates", httpx.Participant, h.mine)
 	r.Handle(http.MethodGet, "/certificates/{certificateID}/pdf", httpx.Participant, h.pdf)
@@ -74,7 +77,7 @@ func (h *handler) closeInfo(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
 		return
 	}
-	ci, err := LoadCloseInfo(r.Context(), h.d.DB.Pool, orgID, eventID)
+	ci, err := LoadCloseInfo(r.Context(), h.d.DB.Pool, orgID, eventID, nowOf(h.d))
 	if errors.Is(err, ErrEventNotFound) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
 		return
@@ -86,6 +89,30 @@ func (h *handler) closeInfo(w http.ResponseWriter, r *http.Request) {
 	httpx.JSON(w, http.StatusOK, ci)
 }
 
+// closeRequest (skema CloseEventRequest). Body opsional: klien lama mengirim
+// body kosong atau {}; field lain (acknowledged, note) diabaikan.
+// ConfirmEarly nil berarti field tidak dikirim (klien lama), lihat CloseOptions.LegacyClient.
+type closeRequest struct {
+	ConfirmEarly *bool `json:"confirm_early"`
+}
+
+// decodeCloseRequest membaca body opsional tanpa menolak field asing (kompatibel
+// dengan klien lama); JSON rusak tetap ditolak agar konfirmasi tidak salah baca.
+func decodeCloseRequest(r *http.Request) (closeRequest, error) {
+	var req closeRequest
+	if r.Body == nil {
+		return req, nil
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, 64<<10))
+	if err != nil {
+		return req, err
+	}
+	if strings.TrimSpace(string(b)) == "" {
+		return req, nil
+	}
+	return req, json.Unmarshal(b, &req)
+}
+
 func (h *handler) close(w http.ResponseWriter, r *http.Request) {
 	p, _ := authn.PrincipalFrom(r.Context())
 	orgID, _ := pathUUID(r, authn.OrgParam)
@@ -94,7 +121,15 @@ func (h *handler) close(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
 		return
 	}
-	err := CloseManual(r.Context(), h.d, orgID, eventID, p.UserID)
+	req, err := decodeCloseRequest(r)
+	if err != nil {
+		httpx.Problem(w, r, http.StatusBadRequest, "INVALID_JSON", "Format data tidak valid. Periksa kembali isian Anda.")
+		return
+	}
+	err = CloseManual(r.Context(), h.d, orgID, eventID, p.UserID, CloseOptions{
+		ConfirmEarly: req.ConfirmEarly != nil && *req.ConfirmEarly,
+		LegacyClient: req.ConfirmEarly == nil,
+	})
 	switch {
 	case errors.Is(err, ErrEventNotFound):
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Event tidak ditemukan.")
@@ -105,11 +140,22 @@ func (h *handler) close(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrNotPublished):
 		httpx.Problem(w, r, http.StatusConflict, "EVENT_NOT_PUBLISHED", "Hanya event yang sudah dipublikasikan yang bisa ditutup.")
 		return
+	case errors.Is(err, ErrNotStarted):
+		httpx.Problem(w, r, http.StatusConflict, "EVENT_NOT_STARTED", "Event belum dimulai sehingga belum dapat ditutup.")
+		return
+	case errors.Is(err, ErrEarlyCloseUnconfirmed):
+		detail := "Event belum selesai. Menutup sekarang langsung mencabut semua perangkat gerbang dan sertifikat hanya terbit untuk peserta yang sudah hadir."
+		var ee *EarlyCloseError
+		if errors.As(err, &ee) {
+			detail = earlyCloseDetail(ee.EndsAt)
+		}
+		httpx.Problem(w, r, http.StatusConflict, "EARLY_CLOSE_CONFIRMATION_REQUIRED", detail+" Konfirmasi penutupan lebih awal diperlukan.")
+		return
 	case err != nil:
 		h.internalError(w, r, "close", err)
 		return
 	}
-	ci, err := LoadCloseInfo(r.Context(), h.d.DB.Pool, orgID, eventID)
+	ci, err := LoadCloseInfo(r.Context(), h.d.DB.Pool, orgID, eventID, nowOf(h.d))
 	if err != nil {
 		h.internalError(w, r, "close info", err)
 		return
@@ -213,6 +259,17 @@ var reasonCodeRe = regexp.MustCompile(`^[a-z][a-z_]{2,39}$`)
 
 type reissueRequest struct {
 	ReasonCode string `json:"reason_code"`
+	// RecipientName opsional: koreksi nama (dinormalkan seperti nama sertifikat
+	// peserta) yang disimpan ke registrations.certificate_name dan certificates.recipient_name.
+	RecipientName *string `json:"recipient_name"`
+}
+
+// ReissueOptions adalah masukan Reissue.
+type ReissueOptions struct {
+	ReasonCode string
+	// RecipientName nil = nama tidak diubah; selain itu sudah dinormalkan
+	// (registration.NormalizeCertificateName).
+	RecipientName *string
 }
 
 func (h *handler) reissue(w http.ResponseWriter, r *http.Request) {
@@ -231,7 +288,17 @@ func (h *handler) reissue(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusUnprocessableEntity, "REASON_REQUIRED", "Pilih alasan penerbitan ulang (reason_code).")
 		return
 	}
-	version, err := Reissue(r.Context(), h.d, orgID, certID, p.UserID, req.ReasonCode)
+	opts := ReissueOptions{ReasonCode: req.ReasonCode}
+	if req.RecipientName != nil {
+		name, ok := registration.NormalizeCertificateName(*req.RecipientName)
+		if !ok {
+			httpx.Problem(w, r, http.StatusUnprocessableEntity, "INVALID_CERTIFICATE_NAME",
+				"Nama di sertifikat harus 3 sampai 80 karakter tanpa karakter khusus.")
+			return
+		}
+		opts.RecipientName = &name
+	}
+	version, err := Reissue(r.Context(), h.d, orgID, certID, p.UserID, opts)
 	switch {
 	case errors.Is(err, errCertNotFound):
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Sertifikat tidak ditemukan.")
@@ -243,7 +310,15 @@ func (h *handler) reissue(w http.ResponseWriter, r *http.Request) {
 		h.internalError(w, r, "reissue", err)
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"certificate_id": certID.String(), "version": version})
+	// certificate_id dan version dipertahankan untuk klien lama (skrip e2e).
+	out := map[string]any{"certificate_id": certID.String(), "version": version}
+	if c, err := loadEventCertificate(r.Context(), h.d.DB.Pool, orgID, certID); err == nil {
+		out["certificate"] = c
+	} else {
+		logOf(h.d).Warn("certificate: muat ulang setelah reissue gagal", slog.String("certificate_id", certID.String()),
+			slog.String("error", err.Error()))
+	}
+	httpx.JSON(w, http.StatusOK, out)
 }
 
 var (
@@ -252,16 +327,29 @@ var (
 )
 
 // Reissue menerbitkan ulang PDF (nomor seri dan verify_code tetap) sebagai
-// versi baru; bytea versi lama dikosongkan.
-func Reissue(ctx context.Context, d deps.Deps, orgID, certID, actorID uuid.UUID, reasonCode string) (int, error) {
+// versi baru; bytea versi lama dikosongkan. Bila opts.RecipientName diisi,
+// registrations.certificate_name dan certificates.recipient_name diperbarui
+// dalam tx yang sama. Urutan kunci registrations → certificates (sama dengan Issue).
+func Reissue(ctx context.Context, d deps.Deps, orgID, certID, actorID uuid.UUID, opts ReissueOptions) (int, error) {
 	var newVersion int
 	err := d.DB.InTx(ctx, func(tx *db.Tx) error {
 		var regID, serial, code string
+		var printed *string
 		var cur int
 		var erased bool
-		err := tx.QueryRow(ctx, `SELECT registration_id::text, serial, verify_code, current_version, erased_at IS NOT NULL
+		if err := tx.QueryRow(ctx, `SELECT registration_id::text FROM certificates WHERE id = $1::uuid AND org_id = $2::uuid`,
+			certID.String(), orgID.String()).Scan(&regID); err != nil {
+			if errors.Is(err, pgx.ErrNoRows) {
+				return errCertNotFound
+			}
+			return err
+		}
+		if _, err := tx.Exec(ctx, `SELECT id FROM registrations WHERE id = $1::uuid FOR UPDATE`, regID); err != nil {
+			return err
+		}
+		err := tx.QueryRow(ctx, `SELECT serial, verify_code, current_version, erased_at IS NOT NULL, recipient_name
 			FROM certificates WHERE id = $1::uuid AND org_id = $2::uuid FOR UPDATE`, certID.String(), orgID.String()).
-			Scan(&regID, &serial, &code, &cur, &erased)
+			Scan(&serial, &code, &cur, &erased, &printed)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return errCertNotFound
 		}
@@ -278,8 +366,16 @@ func Reissue(ctx context.Context, d deps.Deps, orgID, certID, actorID uuid.UUID,
 		if x.Erased {
 			return errCertErased
 		}
+		if opts.RecipientName != nil {
+			if _, err := tx.Exec(ctx, `UPDATE registrations SET certificate_name = $2, updated_at = now() WHERE id = $1::uuid`,
+				regID, *opts.RecipientName); err != nil {
+				return err
+			}
+			x.CertName = opts.RecipientName
+		}
 		now := nowOf(d)
 		name := x.recipientName()
+		nameChanged := printed == nil || *printed != name
 		pdf, err := Render(Data{
 			Title: x.title(), RecipientName: name, EventTitle: x.EventTitle, OrgName: x.OrgName,
 			EventDate: x.StartsAt, Venue: x.Venue, Serial: serial, VerifyURL: VerifyURL(d, code),
@@ -295,18 +391,19 @@ func Reissue(ctx context.Context, d deps.Deps, orgID, certID, actorID uuid.UUID,
 		}
 		if _, err := tx.Exec(ctx, `INSERT INTO certificate_files (certificate_id, version, pdf, sha256, size_bytes, reason_code, created_by)
 			VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::uuid)`, certID.String(), newVersion, pdf, sha256Hex(pdf), len(pdf),
-			reasonCode, actorID.String()); err != nil {
+			opts.ReasonCode, actorID.String()); err != nil {
 			return err
 		}
 		if _, err := tx.Exec(ctx, `UPDATE certificates SET current_version = $2, recipient_name = $3, updated_at = now()
 			WHERE id = $1::uuid`, certID.String(), newVersion, name); err != nil {
 			return err
 		}
+		// Audit tanpa nilai nama (PII): hanya penanda nama berubah.
 		tx.Audit(audit.Entry{
 			ActorType: "user", ActorID: actorID.String(), SourceSystem: "panel",
 			Action: "certificate.reissued", EntityType: "certificate", EntityID: certID.String(),
 			SubjectUserID: uuidPtr(x.UserID), OrgID: &orgID, EventID: uuidPtr(x.EventID),
-			Details: map[string]any{"reason_code": reasonCode, "version": newVersion},
+			Details: map[string]any{"reason_code": opts.ReasonCode, "version": newVersion, "name_changed": nameChanged},
 		})
 		return tx.Emit(outbox.Event{Type: outbox.CertificateReissued, AggregateType: "certificate",
 			AggregateID: certID.String(), CorrelationID: regID, Payload: map[string]any{"certificate_id": certID.String()}})

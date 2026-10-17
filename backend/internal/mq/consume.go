@@ -24,17 +24,34 @@ const (
 	OutcomeAck   Outcome = iota // sukses (atau sudah diproses): Ack
 	OutcomeRetry                // transien: salinan ke tier retry, lalu Ack
 	OutcomeDead                 // permanen/habis percobaan: salinan ke DLX, lalu Ack
+	OutcomeDefer                // Defer: salinan ke antrean tunda (eb-attempt tetap), lalu Ack
+	// OutcomeLongRetry: transien setelah MaxAttempts pada consumer dengan
+	// LongRetries: salinan ke antrean tunda terpanjang (eb-attempt naik), lalu Ack.
+	OutcomeLongRetry
 )
 
+// LongRetryWait adalah jeda percobaan panjang (dibulatkan ke antrean tunda
+// pertama dengan TTL >= jeda ini, default eventbem.retry.1h).
+const LongRetryWait = time.Hour
+
 // Decide memetakan hasil handler ke Outcome. attempt = nilai eb-attempt pesan.
-func Decide(err error, attempt int) Outcome {
+// Penundaan tidak memakan jatah percobaan.
+func Decide(err error, attempt int) Outcome { return DecideFor(err, attempt, 0) }
+
+// DecideFor sama dengan Decide untuk consumer dengan longRetries percobaan
+// panjang tambahan setelah MaxAttempts (Consumer.LongRetries).
+func DecideFor(err error, attempt, longRetries int) Outcome {
 	switch {
 	case err == nil:
 		return OutcomeAck
 	case IsPermanent(err):
 		return OutcomeDead
+	case IsDeferred(err):
+		return OutcomeDefer
 	case attempt < MaxAttempts:
 		return OutcomeRetry
+	case attempt < MaxAttempts+longRetries:
+		return OutcomeLongRetry
 	default:
 		return OutcomeDead
 	}
@@ -88,7 +105,8 @@ func headerString(h amqp.Table, key string) string {
 
 // CopyHeaders menyalin header pesan untuk dipublish ulang: x-death dan
 // header broker lain (x-*) dibuang, eb-attempt/eb-origin-queue/eb-last-error
-// ditimpa.
+// ditimpa. err nil (requeue manual dari DLQ) juga menghapus jejak penundaan
+// sehingga pesan mendapat jatah tunda baru.
 func CopyHeaders(orig amqp.Table, attempt int, queue string, err error) amqp.Table {
 	out := amqp.Table{}
 	for k, v := range orig {
@@ -105,8 +123,27 @@ func CopyHeaders(orig amqp.Table, attempt int, queue string, err error) amqp.Tab
 		out[HeaderLastError] = SanitizeError(err)
 	} else {
 		delete(out, HeaderLastError)
+		delete(out, HeaderDeferCount)
+		delete(out, HeaderDeferSince)
 	}
 	return out
+}
+
+// DeferHeaders menyalin header untuk salinan tunda: eb-attempt tidak berubah,
+// eb-defer-count naik, eb-defer-since dipertahankan (atau diisi since).
+func DeferHeaders(orig amqp.Table, attempt int, queue string, since time.Time, err error) amqp.Table {
+	out := CopyHeaders(orig, attempt, queue, err)
+	out[HeaderDeferCount] = int32(headerInt(orig, HeaderDeferCount) + 1)
+	out[HeaderDeferSince] = since.Unix()
+	return out
+}
+
+// deferSince membaca eb-defer-since (zero bila pesan belum pernah ditunda).
+func deferSince(h amqp.Table) time.Time {
+	if s := headerInt(h, HeaderDeferSince); s > 0 {
+		return time.Unix(int64(s), 0)
+	}
+	return time.Time{}
 }
 
 // MessageFromDelivery membangun Message dari delivery AMQP. Body harus objek JSON.
@@ -146,7 +183,12 @@ type Runner struct {
 	Consume *Conn
 	Publish *Publisher // untuk salinan ke tier retry/DLX (dengan confirm)
 	Tiers   []RetryTier
-	Log     *slog.Logger
+	// DeferTiers: antrean tunda tambahan untuk Defer (default DefaultDeferTiers).
+	// Penundaan memakai antrean TTL terpendek (retry atau tunda) yang >= jeda.
+	DeferTiers []RetryTier
+	// MaxDeferAge: batas total penundaan sebelum pesan ke DLQ (default MaxDeferAge).
+	MaxDeferAge time.Duration
+	Log         *slog.Logger
 	// Circuit breaker per consumer: BreakerThreshold galat transien beruntun
 	// menghentikan consume selama BreakerCooldown, lalu satu pesan menjadi
 	// probe (gagal lagi = buka kembali). Default 5 dan 30 dtk.
@@ -185,6 +227,9 @@ func (r *Runner) Run(ctx context.Context, cs []Consumer) error {
 	}
 	if len(r.Tiers) == 0 {
 		r.Tiers = DefaultRetryTiers()
+	}
+	if len(r.DeferTiers) == 0 {
+		r.DeferTiers = DefaultDeferTiers()
 	}
 	var wg sync.WaitGroup
 	for _, c := range cs {
@@ -335,8 +380,30 @@ func (r *Runner) handle(ctx context.Context, c Consumer, d amqp.Delivery) (trans
 		}
 		log = log.With(slog.Duration("took", time.Since(start)))
 	}
-	transient = herr != nil && !IsPermanent(herr)
-	switch Decide(herr, m.Attempt) {
+	// Penundaan (kuota) bukan kegagalan dependensi: tidak dihitung breaker.
+	transient = herr != nil && !IsPermanent(herr) && !IsDeferred(herr)
+	outcome := DecideFor(herr, m.Attempt, c.LongRetries)
+	if outcome == OutcomeDefer {
+		since := deferSince(d.Headers)
+		if since.IsZero() {
+			since = time.Now()
+		}
+		if time.Since(since) > r.maxDeferAge() {
+			outcome = OutcomeDead
+			herr = fmt.Errorf("ditunda lebih dari %s: %w", r.maxDeferAge(), herr)
+		} else {
+			wait, _ := DeferWait(herr)
+			line := DelayFor(DelayLines(r.Tiers, r.DeferTiers), wait)
+			pub := republish(d, DeferHeaders(d.Headers, m.Attempt, c.Queue, since, herr))
+			if err := r.Publish.Publish(ctx, ExchangeRetry, line.Name+"."+c.Queue, true, pub); err != nil {
+				return false, fmt.Errorf("publish ke antrean tunda %s: %w", line.Name, err)
+			}
+			log.Info("pesan ditunda", slog.String("tier", line.Name), slog.Int("defer_count", headerInt(d.Headers, HeaderDeferCount)+1),
+				slog.String("reason", SanitizeError(herr)))
+			return false, d.Ack(false)
+		}
+	}
+	switch outcome {
 	case OutcomeAck:
 		return false, d.Ack(false)
 	case OutcomeRetry:
@@ -348,6 +415,15 @@ func (r *Runner) handle(ctx context.Context, c Consumer, d amqp.Delivery) (trans
 		log.Warn("pesan dijadwalkan ulang", slog.String("tier", tier.Name), slog.Int("attempt", m.Attempt+1),
 			slog.String("error", SanitizeError(herr)))
 		return transient, d.Ack(false)
+	case OutcomeLongRetry:
+		line := DelayFor(DelayLines(r.Tiers, r.DeferTiers), LongRetryWait)
+		pub := republish(d, CopyHeaders(d.Headers, m.Attempt+1, c.Queue, herr))
+		if err := r.Publish.Publish(ctx, ExchangeRetry, line.Name+"."+c.Queue, true, pub); err != nil {
+			return transient, fmt.Errorf("publish ke tier panjang %s: %w", line.Name, err)
+		}
+		log.Warn("pesan dijadwalkan ulang (tier panjang)", slog.String("tier", line.Name), slog.Int("attempt", m.Attempt+1),
+			slog.Int("max_attempt", MaxAttempts+c.LongRetries), slog.String("error", SanitizeError(herr)))
+		return transient, d.Ack(false)
 	default:
 		pub := republish(d, CopyHeaders(d.Headers, m.Attempt, c.Queue, herr))
 		if err := r.Publish.Publish(ctx, ExchangeDLX, c.Queue, true, pub); err != nil {
@@ -356,6 +432,13 @@ func (r *Runner) handle(ctx context.Context, c Consumer, d amqp.Delivery) (trans
 		log.Error("pesan dipindah ke DLQ", slog.Int("attempt", m.Attempt), slog.String("error", SanitizeError(herr)))
 		return transient, d.Ack(false)
 	}
+}
+
+func (r *Runner) maxDeferAge() time.Duration {
+	if r.MaxDeferAge > 0 {
+		return r.MaxDeferAge
+	}
+	return MaxDeferAge
 }
 
 func republish(d amqp.Delivery, headers amqp.Table) amqp.Publishing {

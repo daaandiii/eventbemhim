@@ -67,6 +67,21 @@ func TestDeriveTable(t *testing.T) {
 		{name: "cancelled karena event batal", reg: Reg{Status: "cancelled"}, ev: cancelledEv, code: Cancelled, reason: ReasonEventCancelled, action: ActionNone},
 		{name: "refunded", reg: Reg{Status: "refunded"}, ev: open, code: Refunded, reason: ReasonRefunded, action: ActionNone},
 		{name: "refunded event batal", reg: Reg{Status: "refunded"}, ev: cancelledEv, code: Refunded, reason: ReasonEventCancelled, action: ActionNone},
+		// Pembayaran masuk setelah kuota penuh (late_payment_full) atau ganda: bukan "Daftar lagi".
+		{name: "expired dengan refund pending tanpa daftar lagi", reg: Reg{Status: "expired", Refund: RefundPending}, ev: open, code: Expired, reason: ReasonRefundPending, action: ActionNone},
+		{name: "expired dengan refund selesai boleh daftar lagi", reg: Reg{Status: "expired", Refund: RefundCompleted}, ev: open, code: Expired, reason: ReasonRefundCompleted, action: ActionRegisterAgain},
+		{name: "expired refund selesai jendela tutup", reg: Reg{Status: "expired", Refund: RefundCompleted}, ev: regClosedEv, code: Expired, reason: ReasonRefundCompleted, action: ActionNone},
+		{name: "expired refund tidak dikembalikan", reg: Reg{Status: "expired", Refund: RefundDeclined}, ev: open, code: Expired, reason: ReasonRefundDeclined, action: ActionNone},
+		{name: "cancelled peserta lalu bayar telat", reg: Reg{Status: "cancelled", CancelReason: ReasonUserCancelled, Refund: RefundPending}, ev: open, code: Cancelled, reason: ReasonRefundPending, action: ActionNone},
+		{name: "cancelled event batal tetap event_cancelled", reg: Reg{Status: "cancelled", CancelReason: ReasonEventCancelled, Refund: RefundPending}, ev: cancelledEv, code: Cancelled, reason: ReasonEventCancelled, action: ActionNone},
+		{name: "cancelled tanpa alasan di event batal dengan refund", reg: Reg{Status: "cancelled", Refund: RefundCompleted}, ev: cancelledEv, code: Cancelled, reason: ReasonEventCancelled, action: ActionNone},
+		{name: "confirmed dengan pembayaran ganda tetap tiket", reg: Reg{Status: "confirmed", ConfirmedAt: at(-30 * time.Second), CreatedAt: now.Add(-time.Hour), Refund: RefundPending}, ticket: issued, ev: running, code: TicketIssued, flags: []Flag{FlagReadyToScan}, action: ActionShowTicket},
+		// Pembayaran ditahan untuk ditinjau (BL-58): tanpa ajakan membayar/daftar ulang.
+		{name: "pending pembayaran ditinjau tanpa ajakan bayar", reg: Reg{Status: "pending_payment", HoldUntil: at(10 * time.Minute), CreatedAt: now.Add(-5 * time.Minute), PaymentUnderReview: true}, pay: unpaid, ev: open, code: AwaitingPayment, reason: ReasonPaymentUnderReview, action: ActionNone},
+		{name: "pending hold lewat pembayaran ditinjau bukan expired", reg: Reg{Status: "pending_payment", HoldUntil: at(-time.Minute), CreatedAt: now.Add(-20 * time.Minute), PaymentUnderReview: true}, pay: expiredPay, ev: open, code: AwaitingPayment, reason: ReasonPaymentUnderReview, action: ActionNone},
+		{name: "expired pembayaran ditinjau tanpa daftar lagi", reg: Reg{Status: "expired", PaymentUnderReview: true}, ev: open, code: Expired, reason: ReasonPaymentExpired, action: ActionNone},
+		{name: "confirmed pembayaran ditinjau tetap tiket", reg: Reg{Status: "confirmed", ConfirmedAt: at(-30 * time.Second), CreatedAt: now.Add(-time.Hour), PaymentUnderReview: true}, ticket: issued, ev: running, code: TicketIssued, flags: []Flag{FlagReadyToScan}, action: ActionShowTicket},
+		{name: "refunded mengabaikan ringkasan refund", reg: Reg{Status: "refunded", Refund: RefundCompleted}, ev: open, code: Refunded, reason: ReasonRefunded, action: ActionNone},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -96,6 +111,27 @@ func TestDeriveTable(t *testing.T) {
 				t.Fatalf("deadline = %v, mau %v", got.NextAction.DeadlineAt, tc.deadline)
 			}
 		})
+	}
+}
+
+func TestSummarizeRefunds(t *testing.T) {
+	cases := []struct {
+		in   []string
+		want RefundState
+	}{
+		{nil, RefundNone},
+		{[]string{"pending"}, RefundPending},
+		{[]string{"completed"}, RefundCompleted},
+		{[]string{"completed", "completed"}, RefundCompleted},
+		{[]string{"completed", "pending"}, RefundPending},
+		{[]string{"declined"}, RefundDeclined},
+		{[]string{"completed", "rejected"}, RefundDeclined},
+		{[]string{"rejected", "pending"}, RefundPending},
+	}
+	for _, c := range cases {
+		if got := SummarizeRefunds(c.in...); got != c.want {
+			t.Errorf("SummarizeRefunds(%v) = %q, mau %q", c.in, got, c.want)
+		}
 	}
 }
 

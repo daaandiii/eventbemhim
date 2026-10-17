@@ -83,15 +83,15 @@ Simpan bukti di luar repo, dengan izin 700/600, karena isinya bisa memuat data p
 ```bash
 mkdir -p ~/insiden/$(date +%Y%m%d) && chmod 700 ~/insiden/$(date +%Y%m%d) && cd ~/insiden/$(date +%Y%m%d)
 # 1) log kontainer sejak perkiraan awal insiden (log sudah memasking PII, tetapi tetap rahasia)
-(cd /opt/eventbemhim && docker compose logs --since 48h --timestamps) > compose-logs.txt
+(cd /home/dandi/eventbemhim && docker compose logs --since 48h --timestamps) > compose-logs.txt
 # 2) status rantai audit (butuh token admin; lihat runbook bagian "Token admin dari terminal")
 curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3017/api/v1/admin/audit/verify > audit-verify.json
 # 3) salinan baca-saja tabel audit untuk analisis (format custom, bisa dibuka pg_restore)
-(cd /opt/eventbemhim && docker compose exec -T postgres pg_dump -U postgres -d eventbem -Fc -t audit_log -t audit_checkpoints -t audit_head) > audit.dump
+(cd /home/dandi/eventbemhim && docker compose exec -T postgres pg_dump -U postgres -d eventbem -Fc -t audit_log -t audit_checkpoints -t audit_head) > audit.dump
 sha256sum compose-logs.txt audit-verify.json audit.dump > SHA256SUMS   # macOS: shasum -a 256 ...
 ```
 
-`/opt/eventbemhim` adalah contoh lokasi repo; sesuaikan. Log nginx existing dan log Cloudflare (bila tersedia di paket akun) ikut disalin bila insiden melibatkan akses dari luar.
+`/home/dandi/eventbemhim` adalah lokasi repo di server produksi; sesuaikan bila berbeda. Salin juga set backup terenkripsi terbaru sebagai bukti kondisi sebelum insiden (`cp -a /home/dandi/eventbemhim-backups/latest/. ./backup-set/`, lihat [backup.md](backup.md)), karena retensi otomatis menghapus set setelah 14 hari. Log nginx existing dan log Cloudflare (bila tersedia di paket akun) ikut disalin bila insiden melibatkan akses dari luar.
 
 ## 6. Log insiden
 

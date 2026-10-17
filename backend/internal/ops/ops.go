@@ -23,6 +23,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/deps"
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
 	"github.com/daaandiii/eventbemhim/backend/internal/mailer"
+	"github.com/daaandiii/eventbemhim/backend/internal/payment"
 	"github.com/daaandiii/eventbemhim/backend/internal/platform"
 )
 
@@ -247,6 +248,24 @@ func (s *Service) Health(ctx context.Context) HealthReport {
 			})
 		},
 		func() Check {
+			// Tanpa pemberitahuan privasi yang berlaku, register email dan
+			// pendaftaran event ditolak (BL-01; dibuat migrasi 00080).
+			return timed("privacy_notice", func() (string, string) {
+				if s.DB == nil {
+					return StatusDown, "belum dikonfigurasi"
+				}
+				var v string
+				if err := s.DB.Pool.QueryRow(ctx, `SELECT COALESCE((SELECT version FROM privacy_notices WHERE effective_at <= now()
+					ORDER BY effective_at DESC, created_at DESC LIMIT 1), '')`).Scan(&v); err != nil {
+					return StatusDown, "tidak bisa dibaca"
+				}
+				if v == "" {
+					return StatusDown, "belum ada versi yang berlaku; pendaftaran akun dan event ditolak"
+				}
+				return StatusOK, "versi " + v + " berlaku"
+			})
+		},
+		func() Check {
 			return timed("rabbitmq", func() (string, string) {
 				switch {
 				case s.Mgmt != nil:
@@ -311,12 +330,51 @@ func (s *Service) Health(ctx context.Context) HealthReport {
 			})
 		},
 		func() Check {
+			// Mode email efektif: penerima, batas total, kuota (BL-03). Degraded bila
+			// mode smtp tidak bisa mengirim ke siapa pun (allowlist kosong/host kosong),
+			// atau bila pembayaran sudah produksi tetapi email masih mode log/sink,
+			// allowlist terbatas, atau MAIL_SMTP_MAX_SENDS aktif (BL-41).
+			return timed("email", func() (string, string) {
+				cfg, err := mailer.ConfigFromEnv(s.Env)
+				if err != nil {
+					return StatusDegraded, "konfigurasi email tidak valid, email tidak dikirim: " + err.Error()
+				}
+				if ok, detail := cfg.Health(); !ok {
+					return StatusDegraded, detail
+				}
+				return StatusOK, cfg.Mode().Summary()
+			})
+		},
+		func() Check {
 			return timed("tripay", func() (string, string) {
 				base := s.env("TRIPAY_BASE_URL", "")
 				if base == "" || s.env("TRIPAY_API_KEY", "") == "" {
 					return StatusDegraded, "belum dikonfigurasi"
 				}
 				return s.httpReachable(ctx, base, false)
+			})
+		},
+		func() Check {
+			// Mode pembayaran sandbox/produksi dari TRIPAY_BASE_URL dan keamanan callback (BL-11, BL-04).
+			return timed("payment_mode", func() (string, string) {
+				ok, detail := payment.ModeHealth(s.Env)
+				if !ok {
+					return StatusDegraded, detail
+				}
+				return StatusOK, detail
+			})
+		},
+		func() Check {
+			// Antrean pembayaran perlu ditinjau dan rekonsiliasi harian Tripay (BL-58).
+			return timed("payment_review", func() (string, string) {
+				if s.DB == nil {
+					return StatusDegraded, "belum dikonfigurasi"
+				}
+				ok, detail := payment.ReviewHealth(ctx, s.DB.Pool, s.Env, time.Now())
+				if !ok {
+					return StatusDegraded, detail
+				}
+				return StatusOK, detail
 			})
 		},
 		func() Check {

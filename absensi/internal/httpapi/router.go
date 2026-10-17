@@ -5,16 +5,25 @@
 //   - GET /healthz              liveness (internal, tanpa DB)
 //   - GET /readyz               readiness (ping DB)
 //   - GET /absensi/             UI petugas gerbang (go:embed)
+//   - GET /absensi/v/<versi>/.. aset UI berversi, immutable (lihat uiBundle)
+//   - GET /absensi/sw.js        service worker UI, berisi versi bundle (BL-53)
 //   - GET /absensi/api/v1/...   API mitra (lihat routes() dan api/openapi.yaml)
 package httpapi
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
+	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"path"
+	"regexp"
+	"sort"
 	"strings"
 	"time"
 
@@ -65,7 +74,7 @@ type Route struct {
 	handler func(a *api) http.HandlerFunc
 }
 
-// routes adalah daftar lengkap operasi API (13 operasi, selaras kontrak).
+// routes adalah daftar lengkap operasi API (14 operasi, selaras kontrak).
 // Setiap rute WAJIB punya Authz; lihat TestEveryRouteHasPolicy.
 func routes() []Route {
 	return []Route{
@@ -79,6 +88,7 @@ func routes() []Route {
 		{http.MethodPost, "/devices/enroll", AuthzPublic, func(a *api) http.HandlerFunc { return a.enrollDevice }},
 		{http.MethodPost, "/scans", AuthzDeviceKey, func(a *api) http.HandlerFunc { return a.createScan }},
 		{http.MethodGet, "/scans/recent", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listRecentScans }},
+		{http.MethodGet, "/scans/offline-pack", AuthzDeviceKey, func(a *api) http.HandlerFunc { return a.offlinePack }},
 		{http.MethodGet, "/webhook-deliveries", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.listDeliveries }},
 		{http.MethodPost, "/webhook-deliveries/{delivery_id}/retry", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.retryDelivery }},
 		{http.MethodGet, "/status", AuthzCoreAPI, func(a *api) http.HandlerFunc { return a.partnerStatus }},
@@ -163,15 +173,15 @@ func mountUI(r chi.Router, static fs.FS) {
 	if static == nil {
 		return
 	}
-	index, err := fs.ReadFile(static, "index.html")
+	ui, err := newUIBundle(static)
 	if err != nil {
-		panic("httpapi: web/static/index.html tidak ditemukan: " + err.Error())
+		panic("httpapi: aset UI web/static tidak bisa dibaca: " + err.Error())
 	}
 	serveIndex := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-cache")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(index)
+		_, _ = w.Write(ui.index)
 	}
 	files := http.StripPrefix("/absensi", http.FileServerFS(static))
 
@@ -180,6 +190,35 @@ func mountUI(r chi.Router, static fs.FS) {
 	})
 	r.Get("/absensi/", serveIndex)
 	r.Get("/absensi/pasang", serveIndex)
+	r.Get("/absensi/"+uiServiceWorker, func(w http.ResponseWriter, req *http.Request) {
+		if ui.sw == nil {
+			notFoundJSON(w, req)
+			return
+		}
+		w.Header().Set("Content-Type", "text/javascript; charset=utf-8")
+		// Peramban memeriksa skrip worker ke jaringan setiap navigasi; no-cache
+		// mencegah proxy atau CDN menahan versi lama.
+		w.Header().Set("Cache-Control", "no-cache")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write(ui.sw)
+	})
+	r.Get(uiVersionPrefix+"{version}/*", func(w http.ResponseWriter, req *http.Request) {
+		name := chi.URLParam(req, "*")
+		if !ui.assets[name] {
+			notFoundJSON(w, req)
+			return
+		}
+		if chi.URLParam(req, "version") != ui.version {
+			// index.html versi lain (dimuat tepat saat deploy): arahkan ke versi
+			// yang berjalan tanpa di-cache, sehingga app.js dan impor relatif
+			// ./core.js tetap berasal dari versi yang sama.
+			w.Header().Set("Cache-Control", "no-store")
+			http.Redirect(w, req, ui.assetURL(name), http.StatusFound)
+			return
+		}
+		w.Header().Set("Cache-Control", cacheImmutable)
+		http.ServeFileFS(w, req, static, name)
+	})
 	r.Get("/absensi/*", func(w http.ResponseWriter, req *http.Request) {
 		// Tolak path direktori agar FileServer tidak menampilkan daftar isi.
 		if strings.HasSuffix(req.URL.Path, "/") {
@@ -187,18 +226,178 @@ func mountUI(r chi.Router, static fs.FS) {
 			return
 		}
 		w.Header().Set("Cache-Control", staticCacheControl(req.URL.Path))
+		if strings.HasSuffix(req.URL.Path, ".webmanifest") {
+			// Tidak ada di tabel MIME bawaan Go maupun image distroless.
+			w.Header().Set("Content-Type", "application/manifest+json")
+		}
 		files.ServeHTTP(w, req)
 	})
 }
 
+// cacheImmutable dipakai untuk URL yang isinya tidak pernah berubah.
+const cacheImmutable = "public, max-age=31536000, immutable"
+
 // staticCacheControl: vendor memakai path berversi (mis. vendor/zxing-wasm-3.1.3/)
 // dan font praktis tidak berubah, sehingga aman di-cache permanen (wasm 1,1 MB
-// tidak diunduh ulang). Berkas aplikasi lain tetap no-cache.
+// tidak diunduh ulang). Berkas aplikasi di path tanpa versi (dipakai index.html
+// lama) tetap no-cache; index.html baru memakai URL berversi (uiBundle).
 func staticCacheControl(path string) string {
 	if strings.HasPrefix(path, "/absensi/vendor/") || strings.HasPrefix(path, "/absensi/fonts/") {
-		return "public, max-age=31536000, immutable"
+		return cacheImmutable
 	}
 	return "no-cache"
+}
+
+// uiVersionPrefix adalah awalan URL aset aplikasi berversi:
+// /absensi/v/<versi>/<berkas>, mis. /absensi/v/0123456789abcdef/js/app.js.
+const uiVersionPrefix = "/absensi/v/"
+
+// uiBuildMeta adalah penanda versi di index.html sumber; diganti versi nyata
+// saat start agar bisa dicek dengan curl setelah deploy.
+const uiBuildMeta = `<meta name="absensi-build" content="dev">`
+
+// uiBundle adalah aset aplikasi pemindai (semua berkas di web/static selain
+// vendor/ dan fonts/, yang sudah berversi sendiri) beserta versinya: 16 hex
+// pertama SHA-256 seluruh isinya, dihitung sekali saat start. Karena isi URL
+// berversi tidak pernah berubah, URL itu aman disajikan immutable, sedangkan
+// index.html (no-cache) selalu menunjuk versi yang berjalan. Hotfix langsung
+// terpakai saat halaman dimuat ulang walau CDN memaksa cache browser 4 jam
+// untuk berkas statis, dan app.js tidak pernah bercampur dengan core.js versi
+// lain karena impor relatif './core.js' di-resolve terhadap URL berversi.
+//
+// Berkas ber-URL tetap (uiStableFile: sw.js, manifest, ikon) ikut dihitung
+// dalam versi tetapi tidak ditulis ulang ke URL berversi. Service worker
+// (BL-53) menerima versi dan daftar berkas yang disimpannya lewat baris
+// BUNDLE yang diisi saat start (renderServiceWorker).
+type uiBundle struct {
+	version string
+	index   []byte          // index.html dengan URL aset berversi
+	assets  map[string]bool // path relatif web/static yang tersedia berversi
+	sw      []byte          // sw.js dengan baris BUNDLE terisi; nil bila tidak ada
+}
+
+// Berkas UI ber-URL tetap. Service worker wajib di /absensi/sw.js agar scope-
+// nya /absensi/; manifest dan ikon dirujuk peramban dari alamat stabil
+// (identitas aplikasi Layar Utama).
+const (
+	uiServiceWorker = "sw.js"
+	uiManifest      = "manifest.webmanifest"
+)
+
+func uiStableFile(p string) bool {
+	return p == uiServiceWorker || p == uiManifest || strings.HasPrefix(p, "icons/")
+}
+
+// uiPrecacheImmutable: berkas vendor dan font yang dibutuhkan pemindai saat
+// dimuat ulang tanpa sinyal (bukan lisensi atau catatan).
+func uiPrecacheImmutable(p string) bool {
+	switch path.Ext(p) {
+	case ".js", ".wasm", ".woff2":
+		return true
+	}
+	return false
+}
+
+func newUIBundle(static fs.FS) (*uiBundle, error) {
+	sum := sha256.New()
+	assets := map[string]bool{}
+	stable := []string{}
+	immutable := []string{}
+	// WalkDir berurutan leksikal sehingga versi dan daftar deterministik.
+	err := fs.WalkDir(static, ".", func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		if strings.HasPrefix(p, "vendor/") || strings.HasPrefix(p, "fonts/") {
+			// Sudah berversi sendiri: tidak memengaruhi versi bundle.
+			if uiPrecacheImmutable(p) {
+				immutable = append(immutable, p)
+			}
+			return nil
+		}
+		b, err := fs.ReadFile(static, p)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(sum, "%s\x00%d\x00", p, len(b))
+		sum.Write(b)
+		switch {
+		case p == "index.html":
+		case uiStableFile(p):
+			if p != uiServiceWorker {
+				stable = append(stable, p)
+			}
+		default:
+			assets[p] = true
+		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	index, err := fs.ReadFile(static, "index.html")
+	if err != nil {
+		return nil, fmt.Errorf("web/static/index.html: %w", err)
+	}
+	ui := &uiBundle{version: hex.EncodeToString(sum.Sum(nil))[:16], assets: assets}
+	page := string(index)
+	for p := range assets {
+		page = strings.ReplaceAll(page, `"/absensi/`+p+`"`, `"`+ui.assetURL(p)+`"`)
+	}
+	page = strings.Replace(page, uiBuildMeta, `<meta name="absensi-build" content="`+ui.version+`">`, 1)
+	ui.index = []byte(page)
+
+	src, err := fs.ReadFile(static, uiServiceWorker)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		// Tanpa sw.js: /absensi/sw.js dibalas 404.
+	case err != nil:
+		return nil, err
+	default:
+		app := make([]string, 0, len(assets))
+		for p := range assets {
+			app = append(app, p)
+		}
+		sort.Strings(app)
+		ui.sw, err = renderServiceWorker(src, swBundle{Build: ui.version, App: app, Stable: stable, Immutable: immutable})
+		if err != nil {
+			return nil, err
+		}
+	}
+	return ui, nil
+}
+
+// swBundleRe adalah baris data bundle di sw.js. Server menggantinya saat
+// start; isi skrip ikut berubah tiap versi sehingga peramban memasang worker
+// baru dan menyimpan aset versi itu.
+var swBundleRe = regexp.MustCompile(`(?m)^const BUNDLE = .*;$`)
+
+// swBundle: data untuk sw.js. App relatif terhadap /absensi/v/<build>/,
+// Stable dan Immutable relatif terhadap /absensi/.
+type swBundle struct {
+	Build     string   `json:"build"`
+	App       []string `json:"app"`
+	Stable    []string `json:"stable"`
+	Immutable []string `json:"immutable"`
+}
+
+func renderServiceWorker(src []byte, b swBundle) ([]byte, error) {
+	if n := len(swBundleRe.FindAllIndex(src, -1)); n != 1 {
+		return nil, fmt.Errorf("web/static/sw.js: baris \"const BUNDLE = ...;\" harus tepat satu, ada %d", n)
+	}
+	data, err := json.Marshal(b)
+	if err != nil {
+		return nil, err
+	}
+	return swBundleRe.ReplaceAllLiteral(src, []byte("const BUNDLE = "+string(data)+";")), nil
+}
+
+// assetURL mengembalikan URL berversi untuk path relatif web/static.
+func (u *uiBundle) assetURL(name string) string {
+	return uiVersionPrefix + u.version + "/" + name
 }
 
 type errorBody struct {

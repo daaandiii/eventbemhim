@@ -59,6 +59,23 @@ func TestPaymentIntegration(t *testing.T) {
 	t.Run("SweeperWhenTripayDown", testSweeperWhenTripayDown)
 	t.Run("ExpiredCallbackThenHoldReemits", testExpiredCallbackThenHoldReemits)
 	t.Run("ParallelNoDeadlock", testParallelNoDeadlock)
+	// Siap produksi (paket B).
+	t.Run("CreatePendingRefundAPI", testCreatePendingRefundAPI)
+	t.Run("OutboxPaymentEvents", testOutboxPaymentEvents)
+	t.Run("CustomerPhone", testCustomerPhone)
+	t.Run("ProviderErrorsAndKeyReuse", testProviderErrorsAndKeyReuse)
+	t.Run("AttemptLimits", testAttemptLimits)
+	t.Run("CallbackIPAllowlist", testCallbackIPAllowlist)
+	// Gelombang 2 paket B: panel refund, S&K, pembayaran manual, laporan keuangan.
+	t.Run("RefundPanelDecisions", testRefundPanelDecisions)
+	t.Run("TermsConsent", testTermsConsent)
+	t.Run("ManualPaymentAndReceipts", testManualPaymentAndReceipts)
+	t.Run("FinanceReportsAndPayout", testFinanceReportsAndPayout)
+	// Gelombang 3 paket B: antrean perlu ditinjau, cek ulang EXPIRED, rekonsiliasi harian.
+	t.Run("ReviewAmountMismatchHeld", testReviewAmountMismatchHeld)
+	t.Run("ReviewRefundDismissGuards", testReviewRefundDismissGuards)
+	t.Run("RecheckExpiredBackoff", testRecheckExpiredBackoff)
+	t.Run("ReconcileDaily", testReconcileDaily)
 }
 
 // Callback EXPIRED datang saat hold masih berlaku: registrasi tetap
@@ -531,6 +548,9 @@ func testCreateTimeoutThenPaidAndLateTx2(t *testing.T) {
 	if e.payStatus(v.ID) != StatusPaid {
 		t.Fatalf("tx2 terlambat menurunkan status: %s", e.payStatus(v.ID))
 	}
+	if e.outbox("payment.pending", v.ID) != 0 || e.outbox("payment.received", v.ID) != 1 {
+		t.Fatal("CREATING langsung PAID: tanpa payment.pending, satu payment.received")
+	}
 
 	// Rekonsiliasi: CREATING tanpa callback -> sweeper menemukan lewat merchant_ref -> UNPAID.
 	u2 := e.seedUser()
@@ -546,6 +566,9 @@ func testCreateTimeoutThenPaidAndLateTx2(t *testing.T) {
 	}
 	if e.payStatus(v.ID) != StatusUnpaid || e.str(`SELECT COALESCE(provider_ref, '') FROM payments WHERE id = $1::uuid`, v.ID) == "" {
 		t.Fatalf("rekonsiliasi: %s", e.payStatus(v.ID))
+	}
+	if e.outbox("payment.pending", v.ID) != 1 {
+		t.Fatal("rekonsiliasi CREATING -> UNPAID mengemisi payment.pending")
 	}
 	// 4xx -> CREATE_FAILED.
 	u3 := e.seedUser()

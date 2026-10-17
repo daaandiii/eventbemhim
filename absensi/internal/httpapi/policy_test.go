@@ -23,8 +23,8 @@ func TestEveryRouteHasPolicy(t *testing.T) {
 		}
 		want[rt.Method+" /absensi/api/v1"+rt.Pattern] = rt.Authz
 	}
-	if len(want) != 13 {
-		t.Fatalf("jumlah operasi = %d, want 13 (kontrak)", len(want))
+	if len(want) != 14 {
+		t.Fatalf("jumlah operasi = %d, want 14 (kontrak)", len(want))
 	}
 	h := newTestRouter(nil).(chi.Routes)
 	got := map[string]bool{}

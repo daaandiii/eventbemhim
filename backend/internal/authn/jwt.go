@@ -26,10 +26,25 @@ const MinKeyLen = 32
 // ErrInvalidToken dikembalikan untuk token apa pun yang tidak valid.
 var ErrInvalidToken = errors.New("token tidak valid")
 
-// Claims hanya berisi sub + tv (token version) plus klaim standar.
+// Metode masuk sesi (klaim "am" access token dan refresh_tokens.auth_method).
+// Dipakai kebijakan ADMIN_REQUIRE_GOOGLE; token lama tanpa klaim bernilai "".
+const (
+	MethodPassword = "password"
+	MethodGoogle   = "google"
+)
+
+// Claims berisi sub + tv (token version) + am (metode masuk sesi) plus klaim standar.
 type Claims struct {
-	TV int `json:"tv"`
+	TV int    `json:"tv"`
+	AM string `json:"am,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// Token adalah isi access token yang sudah diverifikasi.
+type Token struct {
+	UserID     uuid.UUID
+	TV         int
+	AuthMethod string // MethodPassword, MethodGoogle, atau "" (token tanpa klaim am)
 }
 
 // Issuer menandatangani dan memverifikasi access token.
@@ -89,12 +104,19 @@ func NewIssuer(spec, issuer, audience string, now func() time.Time) (*Issuer, er
 	return &Issuer{signKid: kid, keys: keys, issuer: issuer, audience: audience, now: now}, nil
 }
 
-// Sign membuat access token untuk userID dengan token version tv.
+// Sign membuat access token untuk userID dengan token version tv (tanpa klaim am).
 func (i *Issuer) Sign(userID uuid.UUID, tv int) (string, time.Time, error) {
+	return i.SignSession(userID, tv, "")
+}
+
+// SignSession sama dengan Sign ditambah klaim am = metode masuk sesi
+// (MethodPassword/MethodGoogle; "" = tanpa klaim).
+func (i *Issuer) SignSession(userID uuid.UUID, tv int, method string) (string, time.Time, error) {
 	now := i.now()
 	exp := now.Add(AccessTTL)
 	c := Claims{
 		TV: tv,
+		AM: method,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID.String(),
 			Issuer:    i.issuer,
@@ -116,6 +138,15 @@ func (i *Issuer) Sign(userID uuid.UUID, tv int) (string, time.Time, error) {
 // Parse memverifikasi token (metode HS256, kid dikenal, issuer, audience,
 // exp wajib, leeway 30 dtk) dan mengembalikan userID serta tv.
 func (i *Issuer) Parse(token string) (uuid.UUID, int, error) {
+	t, err := i.ParseToken(token)
+	if err != nil {
+		return uuid.Nil(), 0, err
+	}
+	return t.UserID, t.TV, nil
+}
+
+// ParseToken memverifikasi token seperti Parse dan juga mengembalikan klaim am.
+func (i *Issuer) ParseToken(token string) (Token, error) {
 	var c Claims
 	_, err := jwt.ParseWithClaims(token, &c, func(t *jwt.Token) (any, error) {
 		kid, _ := t.Header["kid"].(string)
@@ -133,11 +164,11 @@ func (i *Issuer) Parse(token string) (uuid.UUID, int, error) {
 		jwt.WithTimeFunc(i.now),
 	)
 	if err != nil {
-		return uuid.Nil(), 0, ErrInvalidToken
+		return Token{}, ErrInvalidToken
 	}
 	id, err := uuid.Parse(c.Subject)
 	if err != nil {
-		return uuid.Nil(), 0, ErrInvalidToken
+		return Token{}, ErrInvalidToken
 	}
-	return id, c.TV, nil
+	return Token{UserID: id, TV: c.TV, AuthMethod: c.AM}, nil
 }

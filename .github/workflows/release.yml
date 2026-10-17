@@ -1,0 +1,95 @@
+name: release
+run-name: release ${{ inputs.tag }}
+
+# Tag rilis hanya dibuat bila seluruh CI (ci.yml) dan tes integrasi (integration.yml) lulus pada
+# commit yang sama (BL-81). Tag anotasinya memuat penanda "Gerbang-Rilis: lulus" + "Commit: <sha>"
+# yang diperiksa scripts/ops/deploy.sh sebelum deploy produksi. Cara pakai: docs/ops/ci.md.
+#   gh workflow run release.yml --ref main -f tag=v1.4.0
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Nama tag rilis: vMAJOR.MINOR[.PATCH][-akhiran], mis. v1.4.0"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+# Satu rilis dalam satu waktu; rilis berikutnya menunggu (tidak membatalkan yang berjalan).
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: cek nama tag
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: validasi tag, ref, dan tag belum ada
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          if ! printf '%s' "$TAG" | grep -Eq '^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(\.(0|[1-9][0-9]*))?(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$' \
+            || [ "${TAG%.lock}" != "$TAG" ]; then
+            echo "::error::Nama tag tidak valid: '$TAG' (contoh: v1.4.0, v1.4.1-hotfix.1, v1.0-pengumpulan)"
+            exit 1
+          fi
+          if [ "$REF_TYPE" != branch ]; then
+            echo "::error::Jalankan dari cabang (Use workflow from: $DEFAULT_BRANCH), bukan dari tag."
+            exit 1
+          fi
+          if out="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" 2>&1)"; then
+            echo "::error::Tag $TAG sudah ada. Tag rilis tidak pernah dipindah; pakai nama baru."
+            exit 1
+          elif ! printf '%s' "$out" | grep -q 'HTTP 404'; then
+            echo "::error::Gagal memeriksa keberadaan tag $TAG: $out"
+            exit 1
+          fi
+          if [ "$REF_NAME" != "$DEFAULT_BRANCH" ]; then
+            echo "::warning::Rilis dari cabang $REF_NAME, bukan $DEFAULT_BRANCH."
+          fi
+          echo "Tag \`$TAG\` dibuat pada \`$GITHUB_SHA\` ($REF_NAME) bila ci dan integration lulus." >>"$GITHUB_STEP_SUMMARY"
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  integration:
+    needs: check
+    uses: ./.github/workflows/integration.yml
+
+  tag:
+    name: buat tag rilis
+    needs: [ci, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # Lewat API (tanpa checkout/kredensial git): objek tag anotasi lalu ref-nya. Format pesan
+      # adalah kontrak dengan deploy.sh (gate_verify) dan docs/ops/ci.md; jangan diubah sepihak.
+      - name: tag anotasi dengan penanda gerbang rilis
+        env:
+          TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          msg="$(printf 'Rilis %s\n\nGerbang-Rilis: lulus\nRun: %s\nCommit: %s\nCabang: %s\nDiperiksa: ci (go, web, ops, gitleaks) + integration (backend, absensi)' \
+            "$TAG" "$RUN_URL" "$GITHUB_SHA" "$REF_NAME")"$'\n'
+          obj="$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="$TAG" -f message="$msg" \
+            -f object="$GITHUB_SHA" -f type=commit --jq .sha)"
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$obj" >/dev/null
+          {
+            echo "### Tag rilis \`$TAG\` dibuat"
+            echo
+            echo "Commit \`$GITHUB_SHA\` ($REF_NAME). Deploy di server: \`scripts/ops/deploy.sh $TAG\`."
+          } >>"$GITHUB_STEP_SUMMARY"

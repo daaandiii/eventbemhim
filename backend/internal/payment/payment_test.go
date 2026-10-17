@@ -38,8 +38,9 @@ func TestConfigAndExpiry(t *testing.T) {
 	if got := c.ReturnBase.Abs("/app/pendaftaran/x"); got != "http://localhost:3017/app/pendaftaran/x" {
 		t.Fatal(got)
 	}
+	// Kanal tak dikenal: 60 mnt (BL-66), satu-satunya nilai di dalam semua rentang resmi.
 	cases := map[string]time.Duration{"QRIS": 45 * time.Minute, "DANA": 45 * time.Minute, "BRIVA": 120 * time.Minute,
-		"BCAVA": 120 * time.Minute, "MUAMALATVA": 120 * time.Minute, "XYZ": 120 * time.Minute}
+		"BCAVA": 120 * time.Minute, "MUAMALATVA": 120 * time.Minute, "XYZ": 60 * time.Minute}
 	for m, want := range cases {
 		if got := c.ExpiryFor(m); got != want {
 			t.Errorf("%s: %v want %v", m, got, want)

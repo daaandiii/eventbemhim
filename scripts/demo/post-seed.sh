@@ -5,9 +5,11 @@
 # Pemakaian: bash scripts/demo/post-seed.sh [--check-only] [--lenient]
 #   --lenient: angka boleh >= target (stack bersama yang sudah dipakai e2e).
 # Tidak mencetak sandi/token (token dimasking). Kode keluar 1 bila ada FAIL.
+# Hanya untuk instans demo (demo_guard di lib.sh); selain itu keluar 2.
 set -uo pipefail
 # shellcheck source=lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
+demo_guard || exit 2
 
 CHECK_ONLY=0
 LENIENT=0
@@ -35,7 +37,15 @@ expect() {
 }
 
 TOK="$(login panitia.bem@example.com)"
-[ -n "$TOK" ] && [ "$TOK" != "null" ] || { row FAIL "login panitia BEM" "HTTP $(cat "$DEMO_TMP/login_code" 2>/dev/null)"; exit 1; }
+if [ -z "$TOK" ] || [ "$TOK" = "null" ]; then
+  row FAIL "login panitia BEM" "HTTP $(cat "$DEMO_TMP/login_code" 2>/dev/null)"
+  # 401 untuk akun demo yang sah biasanya berarti api dibuat sebelum DEMO_MODE=true ditulis di .env.
+  if [ "$(api_demo_mode)" = "false" ]; then
+    echo "api di $BASE_URL memakai DEMO_MODE=false sehingga akun demo ditolak. Buat ulang kontainer api dan worker"
+    echo "agar membaca .env terbaru (stack lokal: docker compose up -d api worker), lalu ulangi."
+  fi
+  exit 1
+fi
 ORG_BEM="$(jb '(.user.memberships // .memberships)[]? | select(.org_slug=="bem-unipi") | .org_id' | head -1)"
 req GET "$API/events/seminar-nasional-bem"
 EVENT_A="$(jb '.id')"

@@ -48,6 +48,48 @@ func TestClientIPMiddleware(t *testing.T) {
 	}
 }
 
+// Produksi: hanya IP gateway di jaringan upstream yang dipercaya (BL-77).
+// Kontainer lain di subnet yang sama (web, absensi) tidak bisa memalsukan IP.
+func TestClientIPTrustsOnlyGatewayIP(t *testing.T) {
+	trusted := []netip.Prefix{netip.MustParsePrefix("172.30.18.2/32")}
+	var got string
+	h := ClientIPMiddleware(trusted)(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		got = ClientIP(r.Context())
+	}))
+	for _, tc := range []struct{ remote, xff, want string }{
+		{"172.30.18.2:40000", "203.0.113.9", "203.0.113.0/24"},
+		{"[::ffff:172.30.18.2]:40000", "2001:db8:abcd:12::1", "2001:db8:abcd::/48"},
+		{"172.30.18.130:40000", "203.0.113.9", "172.30.18.0/24"},
+		{"172.30.18.2:40000", "", "172.30.18.0/24"},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = tc.remote
+		if tc.xff != "" {
+			r.Header.Set("X-Forwarded-For", tc.xff)
+		}
+		h.ServeHTTP(httptest.NewRecorder(), r)
+		if got != tc.want {
+			t.Errorf("remote %s xff %q = %q, mau %q", tc.remote, tc.xff, got, tc.want)
+		}
+	}
+}
+
+func TestBroadPrefixes(t *testing.T) {
+	in := []netip.Prefix{
+		netip.MustParsePrefix("172.30.18.2/32"),
+		netip.MustParsePrefix("172.30.17.0/24"),
+		netip.MustParsePrefix("2001:db8::1/128"),
+		netip.MustParsePrefix("2001:db8::/64"),
+	}
+	got := BroadPrefixes(in)
+	if len(got) != 2 || got[0].String() != "172.30.17.0/24" || got[1].String() != "2001:db8::/64" {
+		t.Fatalf("BroadPrefixes = %v", got)
+	}
+	if BroadPrefixes(nil) != nil {
+		t.Fatal("daftar kosong harus nil")
+	}
+}
+
 func TestActorAndIDs(t *testing.T) {
 	ctx := WithCorrelationID(WithRequestID(context.Background(), "r1"), "c1")
 	ctx = WithActor(ctx, Actor{Type: "user", ID: "u1"})

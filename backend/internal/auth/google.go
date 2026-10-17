@@ -368,6 +368,18 @@ func rejectCode(a LinkAction) string {
 	return "google_failed"
 }
 
+// googleTarget mengembalikan id user yang akan mendapat sesi dari keputusan
+// penautan ("" untuk akun baru atau keputusan tolak).
+func googleTarget(a LinkAction, linkedID, emailUserID string) string {
+	switch a {
+	case ActLogin:
+		return linkedID
+	case ActLink, ActTakeover:
+		return emailUserID
+	}
+	return ""
+}
+
 var linkActionNames = map[LinkAction]string{
 	ActLogin: "login", ActCreate: "create", ActLink: "link", ActTakeover: "takeover",
 	ActRejectEmailUnverified: "email_unverified", ActRejectNeedPassword: "needs_password_login",
@@ -419,6 +431,20 @@ func (s *Service) applyGoogleLogin(ctx context.Context, id GoogleIdentity, refre
 		}
 		action := DecideLink(in)
 		details := map[string]any{"decision": linkActionNames[action], "authoritative": in.Authoritative}
+		// Kill-switch data demo (BL-13): akun is_demo tidak bisa masuk lewat Google
+		// saat DEMO_MODE=false; kode tolak sama dengan akun yang tidak tersedia.
+		if target := googleTarget(action, linkedText, uText); target != "" && !s.cfg.DemoMode {
+			var demo bool
+			if err := tx.QueryRow(ctx, `SELECT is_demo FROM users WHERE id = $1::uuid`, target).Scan(&demo); err != nil {
+				return err
+			}
+			if demo {
+				reject = rejectCode(ActRejectErased)
+				details["reason"] = "demo_disabled"
+				tx.Audit(withDetails(userEntry(ctx, sourceGoogle, "auth.google.rejected", parseUUID(target), nil), details))
+				return nil
+			}
+		}
 		var uid uuid.UUID
 		switch action {
 		case ActLogin:
@@ -463,9 +489,13 @@ func (s *Service) applyGoogleLogin(ctx context.Context, id GoogleIdentity, refre
 			uid = u.ID
 			if action == ActTakeover {
 				// Akun belum terverifikasi dengan email sama: sandi dihapus, sesi dan OTP dicabut.
+				// Konfirmasi usia dari pendaftar sebelumnya juga tidak berlaku (diminta ulang lewat /me).
 				if _, err := tx.Exec(ctx, `UPDATE users SET password_hash = NULL, email_verified_at = $2,
 					token_version = token_version + 1, failed_login_count = 0, failed_login_window_start = NULL,
-					updated_at = $2 WHERE id = $1::uuid`, uText, now); err != nil {
+					adult_confirmed_at = NULL, updated_at = $2 WHERE id = $1::uuid`, uText, now); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `DELETE FROM login_throttle WHERE user_id = $1::uuid`, uText); err != nil {
 					return err
 				}
 				n, err := revokeAllSessions(ctx, tx, uid, now)
@@ -513,7 +543,7 @@ func (s *Service) applyGoogleLogin(ctx context.Context, id GoogleIdentity, refre
 			return nil
 		}
 		var err2 error
-		if sess, err2 = s.startSession(ctx, tx, uid); err2 != nil {
+		if sess, err2 = s.startSession(ctx, tx, uid, authn.MethodGoogle); err2 != nil {
 			return err2
 		}
 		// Peta baru: details di atas sudah dirujuk entri audit lain (diserialisasi saat flush).
@@ -534,8 +564,10 @@ func (s *Service) insertIdentity(ctx context.Context, tx *db.Tx, userID uuid.UUI
 	return err
 }
 
-// withdrawAllConsents menambah baris granted=false untuk setiap purpose yang
-// statusnya masih granted (append-only). Mengembalikan daftar purpose.
+// withdrawAllConsents menambah baris granted=false untuk setiap purpose tingkat
+// akun (privacy_notice, promotion, adult_confirmation) yang statusnya masih
+// granted (append-only). Persetujuan per dokumen/pendaftaran (mis. terms S&K
+// saat checkout) bukan persetujuan akun dan tidak disentuh. Mengembalikan daftar purpose.
 func withdrawAllConsents(ctx context.Context, tx *db.Tx, userID uuid.UUID, now time.Time) ([]string, error) {
 	rows, err := loadConsents(ctx, tx, userID)
 	if err != nil {
@@ -544,6 +576,9 @@ func withdrawAllConsents(ctx context.Context, tx *db.Tx, userID uuid.UUID, now t
 	latest := map[string]ConsentRow{}
 	var order []string
 	for _, c := range rows {
+		if !KnownPurpose(c.Purpose) && c.Purpose != PurposeAdultConfirmation {
+			continue
+		}
 		if _, seen := latest[c.Purpose]; !seen {
 			order = append(order, c.Purpose)
 		}

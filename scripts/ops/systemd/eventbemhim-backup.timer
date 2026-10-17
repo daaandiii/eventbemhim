@@ -1,0 +1,17 @@
+# Contoh timer systemd untuk backup Eventbemhim (BL-14).
+# Timer berdetak tiap jam (menit ke-17, menghindari pergantian jam). backup.sh --if-due yang
+# memutuskan: backup tiap jam selama pendaftaran dibuka atau H-1 s.d. H+1 event (dibaca dari DB),
+# dan cukup sekali per ~24 jam di luar itu. Backup pra-deploy dijalankan deploy.sh sendiri.
+# Cek jadwal: systemctl list-timers eventbemhim-backup.timer
+[Unit]
+Description=Eventbemhim: jadwal backup (cek tiap jam)
+
+[Timer]
+OnCalendar=*-*-* *:17:00
+# Detak yang terlewat saat server mati dijalankan sekali begitu server menyala.
+Persistent=true
+AccuracySec=1min
+Unit=eventbemhim-backup.service
+
+[Install]
+WantedBy=timers.target

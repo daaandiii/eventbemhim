@@ -1,8 +1,8 @@
 // Package admin berisi rute administrasi identitas: daftar pengguna, org,
-// dan anggota org. Semua rute ber-policy Admin (admin efektif) dan setiap
-// akses, termasuk baca, dicatat di audit (akses admin lintas org).
-// Pemilik: A2-auth. Rute admin lain (system/health, queues, audit) milik paket
-// ops/auditapi.
+// anggota org, dan permintaan hak subjek (DSR, UU PDP). Semua rute ber-policy
+// Admin (admin efektif) dan setiap akses, termasuk baca, dicatat di audit
+// (akses admin lintas org). Pemilik: A2-auth. Rute admin lain (system/health,
+// queues, audit) milik paket ops/auditapi.
 package admin
 
 import (
@@ -26,6 +26,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
 	"github.com/daaandiii/eventbemhim/backend/internal/deps"
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
+	"github.com/daaandiii/eventbemhim/backend/internal/registration"
 	"github.com/daaandiii/eventbemhim/backend/internal/reqctx"
 )
 
@@ -36,15 +37,16 @@ const (
 )
 
 type handler struct {
-	db     *db.DB
-	admins []string
-	log    *slog.Logger
-	now    func() time.Time
+	db       *db.DB
+	admins   []string
+	log      *slog.Logger
+	now      func() time.Time
+	subjects *registration.Subjects // ekspor/hapus atas nama subjek (logika /me/export, /me/erase)
 }
 
-// Register mendaftarkan rute admin identitas.
+// Register mendaftarkan rute admin identitas dan permintaan hak subjek.
 func Register(r *httpx.Registrar, d deps.Deps) {
-	h := &handler{db: d.DB, admins: d.Cfg.AdminEmails, log: d.Log, now: time.Now}
+	h := &handler{db: d.DB, admins: d.Cfg.AdminEmails, log: d.Log, now: time.Now, subjects: registration.NewSubjects(d)}
 	if h.log == nil {
 		h.log = slog.Default()
 	}
@@ -57,6 +59,12 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodGet, "/admin/orgs/{orgID}/members", httpx.Admin, h.ready(h.listMembers))
 	r.Handle(http.MethodPost, "/admin/orgs/{orgID}/members", httpx.Admin, h.ready(h.addMember))
 	r.Handle(http.MethodDelete, "/admin/orgs/{orgID}/members/{userID}", httpx.Admin, h.ready(h.removeMember))
+	r.Handle(http.MethodGet, "/admin/dsr-requests", httpx.Admin, h.ready(h.listDSR))
+	r.Handle(http.MethodPost, "/admin/dsr-requests", httpx.Admin, h.ready(h.createDSR))
+	r.Handle(http.MethodGet, "/admin/dsr-requests/{dsrID}", httpx.Admin, h.ready(h.getDSR))
+	r.Handle(http.MethodPatch, "/admin/dsr-requests/{dsrID}", httpx.Admin, h.ready(h.updateDSR))
+	r.Handle(http.MethodGet, "/admin/dsr-requests/{dsrID}/export", httpx.Admin, h.ready(h.exportDSR))
+	r.Handle(http.MethodPost, "/admin/dsr-requests/{dsrID}/erase", httpx.Admin, h.ready(h.eraseDSR))
 }
 
 func (h *handler) ready(fn http.HandlerFunc) http.HandlerFunc {

@@ -223,6 +223,15 @@ func TestConfigFromEnv(t *testing.T) {
 	if c.GoogleIssuer != DefaultGoogleIssuer || c.GoogleEnabled() || len(c.AuthCodeKey) != 32 {
 		t.Fatalf("config = %+v", c.GoogleIssuer)
 	}
+	// DEMO_MODE mengikuti platform.Config; bawaan false (akun demo ditolak).
+	if c.DemoMode {
+		t.Fatal("DemoMode bawaan harus false")
+	}
+	demoCfg := configStub()
+	demoCfg.DemoMode = true
+	if c, err := ConfigFromEnv(demoCfg, get); err != nil || !c.DemoMode {
+		t.Fatalf("DemoMode dari platform.Config tidak diteruskan: %v", err)
+	}
 	env["GOOGLE_CLIENT_ID"], env["GOOGLE_CLIENT_SECRET"], env["OAUTH_COOKIE_KEY"] = "cid", "secret", strings.Repeat("cd", 32)
 	env["GOOGLE_ISSUER"] = "http://127.0.0.1:9999"
 	if c, err = ConfigFromEnv(configStub(), get); err != nil || !c.GoogleEnabled() || c.GoogleIssuer != "http://127.0.0.1:9999" {
@@ -237,4 +246,25 @@ func TestConfigFromEnv(t *testing.T) {
 func configStub() platform.Config {
 	b, _ := platform.ParseBaseURL("http://localhost:3017")
 	return platform.Config{PublicBaseURL: b}
+}
+
+// NoticeV1 tidak boleh berubah: consent yang sudah ada merujuk versi 1.0 dengan hash ini.
+func TestNoticeV1(t *testing.T) {
+	n := NoticeV1
+	if n.Version != "1.0" || n.SHA256() != "e52c572b4eacefced9a214938c160caf120b4db6283f6403ef0e303097c04c69" {
+		t.Fatalf("NoticeV1 = %s %s", n.Version, n.SHA256())
+	}
+	wib := n.EffectiveAt.In(time.FixedZone("WIB", 7*3600))
+	if wib.Format("2006-01-02 15:04") != "2026-10-17 00:00" || n.EffectiveAt.Location() != time.UTC {
+		t.Fatalf("EffectiveAt = %s, mau 17 Oktober 2026 00.00 WIB (disimpan UTC)", n.EffectiveAt)
+	}
+}
+
+func TestGoogleTarget(t *testing.T) {
+	for a, want := range map[LinkAction]string{ActLogin: "linked", ActLink: "email", ActTakeover: "email", ActCreate: "",
+		ActRejectErased: "", ActRejectOtherGoogle: "", ActRejectNeedPassword: ""} {
+		if got := googleTarget(a, "linked", "email"); got != want {
+			t.Errorf("googleTarget(%s) = %q, mau %q", linkActionNames[a], got, want)
+		}
+	}
 }

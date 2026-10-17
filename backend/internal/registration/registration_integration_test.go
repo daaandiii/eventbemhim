@@ -45,6 +45,7 @@ type env struct {
 	t      *testing.T
 	pool   *pgxpool.Pool
 	router http.Handler
+	owner  string // DSN eventbem_owner, untuk tes migrasi ulang
 }
 
 func setup(t *testing.T) *env {
@@ -76,7 +77,7 @@ func setup(t *testing.T) *env {
 	if err := reg.CheckPolicies(); err != nil {
 		t.Fatal(err)
 	}
-	return &env{t: t, pool: pg.App, router: root}
+	return &env{t: t, pool: pg.App, router: root, owner: pg.OwnerDSN}
 }
 
 func (e *env) do(method, path string, user uuid.UUID, body any, hdr ...string) (int, map[string]any, http.Header) {

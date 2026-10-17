@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -195,10 +196,17 @@ func TestAttendanceToCertificateFlow(t *testing.T) {
 	// 4) Tutup E1 manual; fan-out hanya untuk yang hadir; replay pesan tidak menggandakan.
 	actor := uuid.MustParse(s.one(`INSERT INTO users (email, full_name) VALUES ('panitia@contoh.ac.id', 'Panitia') RETURNING id::text`))
 	orgUUID, e1UUID := uuid.MustParse(s.orgID), uuid.MustParse(e1)
-	if err := CloseManual(ctx, d, orgUUID, e1UUID, actor); err != nil {
+	// E1 masih berlangsung (berakhir +1 jam): tanpa konfirmasi ditolak, tanpa efek.
+	if err := CloseManual(ctx, d, orgUUID, e1UUID, actor, CloseOptions{}); !errors.Is(err, ErrEarlyCloseUnconfirmed) {
+		t.Fatalf("tutup lebih awal tanpa konfirmasi: %v", err)
+	}
+	if n := count(t, owner, `SELECT count(*) FROM outbox WHERE event_type = 'event.closed'`); n != 0 {
+		t.Fatalf("outbox event.closed = %d sebelum konfirmasi", n)
+	}
+	if err := CloseManual(ctx, d, orgUUID, e1UUID, actor, CloseOptions{ConfirmEarly: true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := CloseManual(ctx, d, orgUUID, e1UUID, actor); err != ErrAlreadyClosed {
+	if err := CloseManual(ctx, d, orgUUID, e1UUID, actor, CloseOptions{ConfirmEarly: true}); err != ErrAlreadyClosed {
 		t.Fatalf("tutup ulang: %v", err)
 	}
 	if n, err := FanOut(ctx, d, e1UUID, "msg-close-e1"); err != nil || n != 1 {
@@ -250,7 +258,7 @@ func TestAttendanceToCertificateFlow(t *testing.T) {
 	if code, res := sendWebhook(t, wh, "msg_e2", webhookBody(t, webhooks.EventScanAccepted, t4, e2, "scan-e2", time.Now())); code != 200 || res.Status != "recorded" {
 		t.Fatalf("webhook e2: %d %+v", code, res)
 	}
-	if err := CloseManual(ctx, d, orgUUID, uuid.MustParse(e2), actor); err != nil {
+	if err := CloseManual(ctx, d, orgUUID, uuid.MustParse(e2), actor, CloseOptions{ConfirmEarly: true}); err != nil {
 		t.Fatal(err)
 	}
 	if err := handle(ctx, d, mq.Message{ID: "msg-close-e2", Type: outbox.EventClosed, Payload: map[string]any{"event_id": e2}}); err != nil {
@@ -267,7 +275,7 @@ func TestAttendanceToCertificateFlow(t *testing.T) {
 	}
 
 	// 8) Terbit ulang: nomor seri & kode tetap, versi naik, bytea lama dikosongkan.
-	if v, err := Reissue(ctx, d, orgUUID, uuid.MustParse(id1), actor, "name_correction"); err != nil || v != 2 {
+	if v, err := Reissue(ctx, d, orgUUID, uuid.MustParse(id1), actor, ReissueOptions{ReasonCode: "name_correction"}); err != nil || v != 2 {
 		t.Fatalf("reissue: %d %v", v, err)
 	}
 	if n := count(t, owner, `SELECT count(*) FROM certificate_files WHERE certificate_id = $1::uuid AND pdf IS NOT NULL`, id1); n != 1 {
