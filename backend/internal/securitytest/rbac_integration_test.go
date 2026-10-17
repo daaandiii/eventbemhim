@@ -109,6 +109,32 @@ func TestSecurity_RBACMatrix(t *testing.T) {
 	}
 }
 
+// TestSecurity_RBACCancelViaPatch (BL-60): PATCH status=cancelled tidak boleh
+// menjadi jalan pintas pembatalan bagi sekretaris (POST .../cancel = ketua saja).
+func TestSecurity_RBACCancelViaPatch(t *testing.T) {
+	org := newOrg(t)
+	ev := newEvent(t, org, true)
+	sek, ket := newUser(t, ""), newUser(t, "")
+	addMemberRole(t, org, sek.id, "sekretaris")
+	addMemberRole(t, org, ket.id, "ketua")
+	path := "/api/v1/orgs/" + org + "/events/" + ev
+	ver := func() int { return count(t, `SELECT version FROM events WHERE id = $1::uuid`, ev) }
+	rec := do(t, "PATCH", path, sek.tok, map[string]any{"status": "cancelled", "version": ver()})
+	want(t, rec, http.StatusForbidden, "sekretaris PATCH status=cancelled")
+	if n := count(t, `SELECT count(*) FROM events WHERE id = $1::uuid AND status = 'cancelled'`, ev); n != 0 {
+		t.Fatal("event tidak boleh berubah jadi cancelled oleh sekretaris")
+	}
+	// Sekretaris tetap boleh mengedit field biasa.
+	rec = do(t, "PATCH", path, sek.tok, map[string]any{"capacity": -1, "version": ver()})
+	if rec.Code == http.StatusForbidden {
+		t.Fatalf("sekretaris edit biasa tidak boleh 403: %s", rec.Body.String())
+	}
+	rec = do(t, "PATCH", path, ket.tok, map[string]any{"status": "cancelled", "version": ver()})
+	if rec.Code == http.StatusForbidden || rec.Code == http.StatusUnprocessableEntity {
+		t.Fatalf("ketua PATCH status=cancelled tidak boleh 403: %s", rec.Body.String())
+	}
+}
+
 func splitFields(s string) []string {
 	var out []string
 	cur := ""

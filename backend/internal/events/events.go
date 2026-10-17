@@ -881,6 +881,14 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	// Pembatalan lewat PATCH setara POST .../cancel: hanya ketua (atau admin), walau
+	// rute PATCH juga terbuka untuk sekretaris (BL-60, paritas jalur saudara).
+	if newStatus == "cancelled" {
+		if a, ok := httpx.OrgAccessFrom(r.Context()); !ok || !(a.Admin || (a.Member && a.Role == httpx.RoleKetua)) {
+			httpx.Problem(w, r, http.StatusForbidden, "FORBIDDEN_ROLE", "Hanya ketua organisasi yang dapat membatalkan event.")
+			return
+		}
+	}
 	p, actorType := h.principal(r)
 	if p == nil {
 		httpx.Problem(w, r, http.StatusUnauthorized, "UNAUTHENTICATED", "Silakan masuk terlebih dahulu.")
