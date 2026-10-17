@@ -25,6 +25,7 @@ DEMO_ACCOUNTS=(
 DEMO_TMP="$(mktemp -d)"
 trap 'rm -rf "$DEMO_TMP"' EXIT
 BODY="$DEMO_TMP/body.json"
+CODE=""
 
 # req METHOD URL [TOKEN] [JSON] -> $CODE, body di $BODY
 req() {
@@ -36,11 +37,21 @@ req() {
 }
 jb() { jq -r "$1" "$BODY" 2>/dev/null; }
 
-# login EMAIL -> echo access token (sandi DEMO_PASSWORD dibaca dari .env, tidak dicetak)
+# login EMAIL -> echo access token (sandi DEMO_PASSWORD dibaca dari .env, tidak dicetak).
+# Dipanggil lewat $(...) sehingga berjalan di subshell: kode HTTP terakhir ditulis ke
+# $DEMO_TMP/login_code untuk pesan galat di skrip induk. Mencoba ulang selama api/gateway
+# belum siap (mis. sesaat setelah api di-restart, resolver gateway masih memakai IP lama).
 login() {
-  local pw
+  local pw i
   pw="$(env_get DEMO_PASSWORD)"
-  req POST "$API/auth/login" "" "$(jq -nc --arg e "$1" --arg p "$pw" '{email:$e,password:$p}')"
+  for i in $(seq 1 15); do
+    req POST "$API/auth/login" "" "$(jq -nc --arg e "$1" --arg p "$pw" '{email:$e,password:$p}')"
+    case "$CODE" in
+      000|502|503|504) sleep 2 ;;
+      *) break ;;
+    esac
+  done
+  echo "$CODE" > "$DEMO_TMP/login_code"
   [ "$CODE" = "200" ] && jb '.access_token'
 }
 

@@ -35,7 +35,7 @@ expect() {
 }
 
 TOK="$(login panitia.bem@example.com)"
-[ -n "$TOK" ] && [ "$TOK" != "null" ] || { row FAIL "login panitia BEM" "HTTP $CODE"; exit 1; }
+[ -n "$TOK" ] && [ "$TOK" != "null" ] || { row FAIL "login panitia BEM" "HTTP $(cat "$DEMO_TMP/login_code" 2>/dev/null)"; exit 1; }
 ORG_BEM="$(jb '(.user.memberships // .memberships)[]? | select(.org_slug=="bem-unipi") | .org_id' | head -1)"
 req GET "$API/events/seminar-nasional-bem"
 EVENT_A="$(jb '.id')"
@@ -76,7 +76,7 @@ if [ -n "$TOKH" ] && [ "$TOKH" != "null" ]; then
   req GET "$API/orgs/$ORG_HIMA/dashboard" "$TOKH"
   expect "dashboard HIMA sertifikat" "$(jb '.certificates_total')" 26
 else
-  row FAIL "login panitia HIMA" "HTTP $CODE"
+  row FAIL "login panitia HIMA" "HTTP $(cat "$DEMO_TMP/login_code" 2>/dev/null)"
 fi
 
 req GET "$API/events/talkshow-karier-bem"
