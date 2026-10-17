@@ -20,11 +20,17 @@
 //
 //	make seed        # scripts/demo/seed.sh --seed-only: pagar host lalu compose run seed
 //	make demo-seed   # seed + gerbang Event A + self-check
+//
+// Mode lain: `seed --contoh` (contoh.go) mengisi data contoh yang aman untuk
+// produksi (event gratis + 1 event berbayar berpendaftaran tertutup) tanpa
+// DEMO_MODE, dengan pagar CONTOH_CONFIRM=<host PUBLIC_BASE_URL>. Lihat
+// docs/ops/contoh.md dan scripts/ops/contoh.sh.
 package main
 
 import (
 	"context"
 	"errors"
+	"flag"
 	"fmt"
 	"log/slog"
 	mrand "math/rand/v2"
@@ -117,7 +123,22 @@ func scanID(row pgx.Row) (uuid.UUID, error) {
 
 func main() {
 	log := platform.NewLogger(os.Stdout, "seed")
-	if err := run(context.Background(), os.Getenv, log); err != nil {
+	fs := flag.NewFlagSet("seed", flag.ContinueOnError)
+	contoh := fs.Bool("contoh", false, "data contoh aman-produksi (event gratis + 1 berbayar tertutup); butuh CONTOH_CONFIRM=<host PUBLIC_BASE_URL>")
+	if err := fs.Parse(os.Args[1:]); err != nil {
+		os.Exit(2)
+	}
+	if fs.NArg() > 0 {
+		log.Error("argumen tidak dikenal", slog.String("arg", fs.Arg(0)))
+		os.Exit(2)
+	}
+	var err error
+	if *contoh {
+		err = runContoh(context.Background(), os.Getenv, log, os.Stdout)
+	} else {
+		err = run(context.Background(), os.Getenv, log)
+	}
+	if err != nil {
 		log.Error("seed gagal", slog.String("error", err.Error()))
 		os.Exit(1)
 	}

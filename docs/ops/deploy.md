@@ -88,7 +88,8 @@ Yang diharapkan:
 
 Data awal:
 - **Demo:** tidak di stack produksi. Seed (`make seed`) ditolak pagar instans demo bila `DEMO_MODE` bukan `true` atau host bukan host demo. Demo kelas memakai stack demo terpisah ([../../deploy/demo/README.md](../../deploy/demo/README.md), `deploy/demo/stack.sh seed`) atau demo lokal di Mac ([pengumpulan.md](pengumpulan.md) bagian 3).
-- **Peserta nyata:** jangan menjalankan seed. Admin mendaftar biasa (email + OTP atau Google) memakai email yang ada di `ADMIN_EMAILS`, lalu membuat org dan menambahkan panitia lewat panel admin (`POST /api/v1/admin/orgs`, `POST /api/v1/admin/orgs/{orgID}/members`).
+- **Data contoh (opsional):** `scripts/ops/contoh.sh bemhim.dandi.biz.id` mengisi event contoh gratis + 1 event berbayar berpendaftaran tertutup tanpa pembayaran ([contoh.md](contoh.md)); bukan seed demo.
+- **Peserta nyata:** jangan menjalankan seed demo. Admin mendaftar biasa (email + OTP atau Google) memakai email yang ada di `ADMIN_EMAILS`, lalu membuat org dan menambahkan panitia lewat panel admin (`POST /api/v1/admin/orgs`, `POST /api/v1/admin/orgs/{orgID}/members`).
 
 Uji dari server:
 

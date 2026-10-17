@@ -98,6 +98,7 @@ Untuk menandai pembayaran sandbox sebagai lunas: dasbor Tripay → Simulator →
 | `make demo-seed` | Seed + gerbang Event A + self-check angka demo, tanpa reset |
 | `make demo-check` | Self-check angka demo lewat API (longgar untuk stack yang sudah dipakai e2e) |
 | `make demo-accounts` | Cetak email akun demo (sandi tidak dicetak) |
+| `scripts/ops/contoh.sh <host>` | Data contoh aman-produksi: 6 event gratis + 1 berbayar berpendaftaran tertutup (`seed --contoh`, [docs/ops/contoh.md](docs/ops/contoh.md)) |
 | `make demo-reset DEMO_MODE=true CONFIRM=1` | Reset data demo, **destruktif** (hanya mesin demo; lihat runbook) |
 | `make test` | Tes unit Go (backend + absensi) dan vitest; hasil JSON ke `artifacts/` |
 | `make test-go` / `make test-web` / `make test-summary` | Tes per bagian dan ringkasannya |

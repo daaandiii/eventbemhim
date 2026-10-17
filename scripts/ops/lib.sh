@@ -195,9 +195,11 @@ ops_psql_scalar() {
 OPS_SQL_EVENT_WINDOW="e.status IN ('published', 'closed')
   AND now() >= (date_trunc('day', e.starts_at AT TIME ZONE e.timezone) - interval '1 day') AT TIME ZONE e.timezone
   AND now() <  (date_trunc('day', e.ends_at AT TIME ZONE e.timezone) + interval '2 day') AT TIME ZONE e.timezone"
-# Event dalam jendela H-1 s.d. H+1 (freeze deploy).
+# Event dalam jendela H-1 s.d. H+1 (freeze deploy). Event data contoh/demo (pembuat akun seed
+# is_demo, mis. `seed --contoh`, docs/ops/contoh.md) tidak punya hari-H nyata dan tidak memicu freeze.
 # shellcheck disable=SC2034 # dipakai deploy.sh
-OPS_SQL_FREEZE="SELECT count(*) FROM events e WHERE $OPS_SQL_EVENT_WINDOW"
+OPS_SQL_FREEZE="SELECT count(*) FROM events e WHERE $OPS_SQL_EVENT_WINDOW
+  AND NOT EXISTS (SELECT 1 FROM users u WHERE u.id = e.created_by AND u.is_demo AND u.created_via = 'seed')"
 # Masa sibuk backup: pendaftaran sedang dibuka ATAU jendela H-1 s.d. H+1.
 # shellcheck disable=SC2034 # dipakai backup.sh
 OPS_SQL_BUSY="SELECT count(*) FROM events e WHERE (e.status = 'published'

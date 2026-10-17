@@ -143,6 +143,8 @@ Bila broker sempat mati, event yang belum terkirim tetap tersimpan di tabel `out
 - `.env` berisi `DEMO_MODE=true`, **dan**
 - host demo terverifikasi: `PUBLIC_BASE_URL` di `.env` menunjuk `localhost`/`127.0.0.1`/`::1`, atau berkas penanda `.demo-host` di root repo (di-gitignore) berisi nama host mesin ini (`hostname > .demo-host`, hanya di checkout demo).
 
+Pengecualian: mode `seed --contoh` (`scripts/ops/contoh.sh <host>`) memang untuk produksi, tanpa pembayaran/ledger/akun yang bisa masuk, berpagar `CONTOH_CONFIRM=<host PUBLIC_BASE_URL>`; lihat [contoh.md](contoh.md).
+
 Di produksi (`DEMO_MODE=false`) akun demo dan sandi `DEMO_PASSWORD` juga ditolak saat login dan refresh, jadi data seed yang tertinggal tidak bisa dipakai masuk. Di stack demo server, pakai `deploy/demo/stack.sh seed` / `reset` (menolak project `eventbemhim` dan port 3017).
 
 ### Seed data demo
