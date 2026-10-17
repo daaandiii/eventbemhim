@@ -205,7 +205,7 @@ func newOrg(t *testing.T) string {
 
 func addMember(t *testing.T, org, user string) {
 	t.Helper()
-	if _, err := s.pool.Exec(context.Background(), `INSERT INTO org_members (org_id, user_id) VALUES ($1::uuid, $2::uuid)`, org, user); err != nil {
+	if _, err := s.pool.Exec(context.Background(), `INSERT INTO org_members (org_id, user_id, role) VALUES ($1::uuid, $2::uuid, 'ketua')`, org, user); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -385,7 +385,7 @@ func TestSecurity_PanelLintasOrg404(t *testing.T) {
 
 func TestSecurity_BFLAAdmin(t *testing.T) {
 	org := newOrg(t)
-	admin, pan, peserta := newUser(t, adminEmail), newUser(t, ""), newUser(t, "")
+	admin, pan, peserta := adminActor(t), newUser(t, ""), newUser(t, "")
 	addMember(t, org, pan.id)
 	routes := []struct{ method, path string }{
 		{"GET", "/api/v1/admin/users"},

@@ -26,6 +26,7 @@ import {
 import { exportErrorMessage } from "@/features/panel/participants/format";
 import { ManualPaymentDialog } from "@/features/panel/participants/ManualPaymentDialog";
 import { PrintAttendance } from "@/features/panel/participants/PrintAttendance";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { ParticipantRow, RegStatus } from "@/features/panel/types";
 import {
   Card,
@@ -36,6 +37,7 @@ import {
   tableButtonClass,
   tableLinkClass,
 } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime } from "@/lib/idfmt";
 import { cn } from "@/lib/utils";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
@@ -73,6 +75,9 @@ export default function Participants() {
   const list = useParticipantList(orgId, event.id, { status, attendance, q });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
   const paid = !event.is_free;
+  const role = useOrgRole(orgId);
+  const canExport = role.can("exportParticipants");
+  const canManual = role.can("finance");
 
   const columns: Column<ParticipantRow>[] = [
     {
@@ -105,7 +110,7 @@ export default function Participants() {
           <Link to={panelPath(orgId, `peserta/${r.user_id}`)} className={tableLinkClass}>
             {pt("p360.open")}
           </Link>
-          {paid && r.status === "pending_payment" ? (
+          {paid && canManual && r.status === "pending_payment" ? (
             <Button
               variant="outline"
               size="sm"
@@ -216,41 +221,44 @@ export default function Participants() {
       <Card title={pt("pp.export.title")} as="h3">
         <p className="max-w-[68ch] text-sm text-muted-foreground">{pt("pp.export.body")}</p>
         {exportError ? <FormError>{exportError}</FormError> : null}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={exporting === "csv"}
-            disabled={exporting !== ""}
-            onClick={() => void doExport("csv")}
-          >
-            <FileCsvIcon aria-hidden="true" />
-            {pt("pp.export.csv")}
-          </Button>
-          <Button
-            variant="secondary"
-            size="sm"
-            loading={exporting === "json"}
-            disabled={exporting !== ""}
-            onClick={() => void doExport("json")}
-          >
-            <BracketsCurlyIcon aria-hidden="true" />
-            {pt("pp.export.json")}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            aria-expanded={printing}
-            onClick={() => setPrinting((v) => !v)}
-          >
-            <PrinterIcon aria-hidden="true" />
-            {pt("pp.export.print")}
-          </Button>
-        </div>
-        <p className="text-sm text-muted-foreground">{pt("pp.export.hint")}</p>
+        <RoleNotice orgId={orgId} action="exportParticipants" />
+        {canExport ? (
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={exporting === "csv"}
+              disabled={exporting !== ""}
+              onClick={() => void doExport("csv")}
+            >
+              <FileCsvIcon aria-hidden="true" />
+              {pt("pp.export.csv")}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              loading={exporting === "json"}
+              disabled={exporting !== ""}
+              onClick={() => void doExport("json")}
+            >
+              <BracketsCurlyIcon aria-hidden="true" />
+              {pt("pp.export.json")}
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={printing}
+              onClick={() => setPrinting((v) => !v)}
+            >
+              <PrinterIcon aria-hidden="true" />
+              {pt("pp.export.print")}
+            </Button>
+          </div>
+        ) : null}
+        {canExport ? <p className="text-sm text-muted-foreground">{pt("pp.export.hint")}</p> : null}
       </Card>
 
-      {printing ? (
+      {printing && canExport ? (
         <PrintAttendance
           orgId={orgId}
           eventId={event.id}

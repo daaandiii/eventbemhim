@@ -221,7 +221,7 @@ func routerFor(s *Service) http.Handler {
 			next.ServeHTTP(w, req.WithContext(authn.WithPrincipal(req.Context(), &authn.Principal{UserID: uuid.MustParse(id)})))
 		})
 	}
-	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Participant: guard, httpx.OrgMember: guard,
+	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Participant: guard, httpx.OrgMember: httpx.KetuaGuard(guard),
 		httpx.Admin: guard, httpx.Internal: guard})
 	Routes(reg, s)
 	return r

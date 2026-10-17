@@ -65,7 +65,7 @@ func TestIsDemoDanBatalEvent(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(authn.WithPrincipal(r.Context(), p)))
 		})
 	}
-	reg2 := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: inject, httpx.Participant: inject,
+	reg2 := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: httpx.KetuaGuard(inject), httpx.Participant: inject,
 		httpx.Admin: inject, httpx.Internal: inject})
 	Register(reg2, d)
 	call := func(method, path, body string) (int, map[string]any) {

@@ -46,7 +46,7 @@ func TestPagarTutupDanKoreksiNama(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(authn.WithPrincipal(r.Context(), p)))
 		})
 	}
-	reg := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: inject, httpx.Participant: inject,
+	reg := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: httpx.KetuaGuard(inject), httpx.Participant: inject,
 		httpx.Admin: inject, httpx.Internal: inject})
 	Register(reg, d)
 	call := func(method, path, body string) (int, map[string]any) {

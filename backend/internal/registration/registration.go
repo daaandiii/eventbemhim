@@ -48,10 +48,10 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodGet, "/me/activity", httpx.Participant, h.myActivity)
 	r.Handle(http.MethodGet, "/me/export", httpx.Participant, h.export)
 	r.Handle(http.MethodPost, "/me/erase", httpx.Participant, h.erase)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants", httpx.OrgMember, h.participants)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants/export", httpx.OrgMember, h.exportParticipants)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/participants/{userId}/360", httpx.OrgMember, h.participant360)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/dashboard", httpx.OrgMember, h.dashboard)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants", httpx.AllRoles, h.participants)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants/export", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.exportParticipants)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/participants/{userId}/360", httpx.AllRoles, h.participant360)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/dashboard", httpx.AllRoles, h.dashboard)
 }
 
 type handler struct {

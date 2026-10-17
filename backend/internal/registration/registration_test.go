@@ -137,7 +137,7 @@ func TestRoutesHavePolicies(t *testing.T) {
 	pass := func(h http.Handler) http.Handler { return h }
 	root := chi.NewRouter()
 	reg := httpx.NewRegistrar(root, map[httpx.Policy]httpx.Guard{
-		httpx.Participant: pass, httpx.OrgMember: pass, httpx.Admin: pass, httpx.Internal: pass,
+		httpx.Participant: pass, httpx.OrgMember: httpx.KetuaGuard(pass), httpx.Admin: pass, httpx.Internal: pass,
 	})
 	d := deps.Deps{}
 	events.Register(reg, d)

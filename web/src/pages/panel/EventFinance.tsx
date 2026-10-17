@@ -19,7 +19,9 @@ import { KeyValues } from "@/features/panel/finance/components";
 import { financeError, fundsSourceLabel, rupiah } from "@/features/panel/finance/format";
 import type { FinanceSummaryEntry } from "@/features/panel/finance/types";
 import { entryMethodLabel } from "@/features/panel/format";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { Card, Section, textLinkClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime, formatNumber } from "@/lib/idfmt";
 import { cn } from "@/lib/utils";
 import { panelPath, useOrgId } from "@/pages/panel/guard";
@@ -74,6 +76,7 @@ export default function EventFinance() {
   const eventId = useParams().eventId ?? "";
   const summary = useFinanceSummary(orgId, eventId);
   const [exporting, setExporting] = useState<"" | "csv" | "json">("");
+  const canExport = useOrgRole(orgId).can("finance");
 
   const runExport = async (format: "csv" | "json") => {
     setExporting(format);
@@ -111,8 +114,12 @@ export default function EventFinance() {
   );
 
   return (
-    <Section title={pt("eventFinance.title")} actions={exportActions}>
-      <p className="max-w-[68ch] text-sm text-muted-foreground">{pt("fin.event.exportHelp")}</p>
+    <Section title={pt("eventFinance.title")} actions={canExport ? exportActions : undefined}>
+      {canExport ? (
+        <p className="max-w-[68ch] text-sm text-muted-foreground">{pt("fin.event.exportHelp")}</p>
+      ) : (
+        <RoleNotice orgId={orgId} action="finance" />
+      )}
       {summary.isPending ? (
         <LoadingBlock rows={3} />
       ) : summary.isError ? (

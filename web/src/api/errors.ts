@@ -28,6 +28,7 @@ export const problemCodeCopy: Record<string, CopyKey> = {
   UNAUTHORIZED: "err.401",
   unauthorized: "err.401",
   FORBIDDEN: "err.403",
+  FORBIDDEN_ROLE: "err.forbiddenRole",
   // payment
   PAYMENT_CREATE_FAILED: "err.payment.createFailed",
   PAYMENT_UNAVAILABLE: "err.payment.down",

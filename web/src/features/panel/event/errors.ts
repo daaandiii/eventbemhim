@@ -13,6 +13,7 @@ export function problemText(err: unknown): string {
     err.status !== 401 &&
     err.status !== 429 &&
     err.code &&
+    err.code !== "FORBIDDEN_ROLE" &&
     err.problem.detail
   ) {
     return err.problem.detail;

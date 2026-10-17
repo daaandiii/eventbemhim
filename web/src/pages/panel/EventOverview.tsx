@@ -31,8 +31,10 @@ import { PosterCard } from "@/features/panel/event/PosterCard";
 import type { EventWarning, OrgEventX } from "@/features/panel/event/types";
 import { eventWarnings, WarningsPanel } from "@/features/panel/event/warnings";
 import { registrationWindow } from "@/features/panel/event/window";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { OrgEvent } from "@/features/panel/types";
 import { Card, FormError, Meter, Section, textLinkClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
 import { cn } from "@/lib/utils";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
@@ -227,6 +229,9 @@ export default function EventOverview() {
   const orgContact = useOrgContact(editing ? orgId : "");
   const closeInfo = useCloseInfo(orgId, event.id, event.status === "closed");
   const locked = event.status === "closed" || event.status === "cancelled";
+  const role = useOrgRole(orgId);
+  const canManage = role.can("manageEvent");
+  const canClose = role.can("closeCancel");
 
   const publish = async () => {
     try {
@@ -258,19 +263,21 @@ export default function EventOverview() {
       <Section
         title={pt("event.tab.overview")}
         actions={
-          locked ? null : (
+          locked || (!canManage && !canClose) ? null : (
             <>
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                <PencilSimpleIcon aria-hidden="true" />
-                {pt("event.edit")}
-              </Button>
-              {event.status === "draft" ? (
+              {canManage ? (
+                <Button variant="secondary" onClick={() => setEditing(true)}>
+                  <PencilSimpleIcon aria-hidden="true" />
+                  {pt("event.edit")}
+                </Button>
+              ) : null}
+              {canManage && event.status === "draft" ? (
                 <Button onClick={() => setPublishing(true)}>
                   <RocketLaunchIcon aria-hidden="true" />
                   {pt("event.publish")}
                 </Button>
               ) : null}
-              {isPublished ? (
+              {canClose && isPublished ? (
                 <Button variant="destructive" onClick={() => setClosing(true)}>
                   <LockIcon aria-hidden="true" />
                   {pt("event.close.btn")}
@@ -283,8 +290,14 @@ export default function EventOverview() {
         <WarningsPanel warnings={warnings} onDismiss={() => setWarnings([])} />
         <EventFacts
           event={event}
-          onCloseRegistration={isPublished ? () => setClosingReg(true) : undefined}
+          onCloseRegistration={isPublished && canManage ? () => setClosingReg(true) : undefined}
         />
+        {!locked ? (
+          <>
+            <RoleNotice orgId={orgId} action="manageEvent" />
+            <RoleNotice orgId={orgId} action="closeCancel" />
+          </>
+        ) : null}
         {event.status === "cancelled" ? (
           <Alert
             tone="danger"
@@ -311,7 +324,7 @@ export default function EventOverview() {
             })}
           />
         ) : null}
-        {!locked ? (
+        {!locked && canClose ? (
           <div className="flex flex-col items-start gap-2">
             <Button variant="destructive" onClick={() => setCancelling(true)}>
               <ProhibitIcon aria-hidden="true" />
@@ -322,9 +335,9 @@ export default function EventOverview() {
         ) : null}
       </Section>
 
-      <PosterCard orgId={orgId} event={event} />
+      <PosterCard orgId={orgId} event={event} canManage={canManage} />
 
-      <CertificatePreview orgId={orgId} eventId={event.id} />
+      {canManage ? <CertificatePreview orgId={orgId} eventId={event.id} /> : null}
 
       <Dialog open={editing} onOpenChange={setEditing} title={pt("event.edit")} size="form">
         {editing ? (

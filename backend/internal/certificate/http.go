@@ -32,11 +32,11 @@ import (
 // Register mendaftarkan rute penutupan event, sertifikat, dan verifikasi publik.
 func Register(r *httpx.Registrar, d deps.Deps) {
 	h := &handler{d: d}
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/close", httpx.OrgMember, h.closeInfo)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/close", httpx.OrgMember, h.close)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/certificate/preview", httpx.OrgMember, h.preview)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/certificates", httpx.OrgMember, h.listEvent)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/certificates/{certificateID}/reissue", httpx.OrgMember, h.reissue)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/close", httpx.AllRoles, h.closeInfo)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/events/{eventId}/close", httpx.OrgRole(httpx.RoleKetua), h.close)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/events/{eventId}/certificate/preview", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.preview)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/certificates", httpx.AllRoles, h.listEvent)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/certificates/{certificateID}/reissue", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.reissue)
 	r.Handle(http.MethodGet, "/me/certificates", httpx.Participant, h.mine)
 	r.Handle(http.MethodGet, "/certificates/{certificateID}/pdf", httpx.Participant, h.pdf)
 	limited := httprate.Limit(30, time.Minute,

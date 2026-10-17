@@ -20,9 +20,14 @@ type Member = {
   user_id: string;
   email: string;
   full_name: string;
+  role: string;
   added_by: string | null;
   added_at: string;
 };
+
+const ORG_ROLE_SET = new Set(["ketua", "bendahara", "sekretaris", "gerbang", "anggota"]);
+const ketuaCount = (orgId: string) =>
+  adminDb.members.filter((m) => m.org_id === orgId && m.role === "ketua").length;
 
 const ORG_BEM = "10000000-0000-4000-8000-000000000001";
 const ORG_HIMA = "10000000-0000-4000-8000-000000000002";
@@ -108,8 +113,18 @@ export function resetAdminDb(): void {
       user_id: "20000000-0000-4000-8000-000000000001",
       email: "panitia.bem@example.com",
       full_name: "Panitia BEM Contoh",
+      role: "ketua",
       added_by: null,
       added_at: "2026-10-01T02:00:00Z",
+    },
+    {
+      org_id: ORG_BEM,
+      user_id: "20000000-0000-4000-8000-000000000002",
+      email: "bendahara@example.com",
+      full_name: "Bendahara Contoh",
+      role: "bendahara",
+      added_by: "20000000-0000-4000-8000-000000000001",
+      added_at: "2026-10-02T02:00:00Z",
     },
   ];
   adminDb.dlq = [
@@ -554,7 +569,7 @@ export const adminHandlers = [
     return HttpResponse.json({ items, pagination: { next_cursor: null, limit: 1, total: null } });
   }),
   http.post(p("/api/v1/admin/orgs/:orgId/members"), async ({ params, request }) => {
-    const { email } = (await request.json()) as { email: string };
+    const { email, role } = (await request.json()) as { email: string; role?: string };
     const user = users.find((u) => u.email === email.toLowerCase());
     if (!user) {
       return problem(
@@ -571,6 +586,11 @@ export const adminHandlers = [
       user_id: user.id,
       email: user.email,
       full_name: user.full_name,
+      role:
+        role ??
+        (adminDb.members.some((m) => m.org_id === params.orgId && m.role === "ketua")
+          ? "anggota"
+          : "ketua"),
       added_by: users[0]?.id ?? null,
       added_at: now(),
     };
@@ -584,6 +604,57 @@ export const adminHandlers = [
     );
     if (adminDb.members.length === before)
       return problem(404, "NOT_FOUND", "Anggota tidak ditemukan.");
+    return new HttpResponse(null, { status: 204 });
+  }),
+  // Panel panitia: kelola anggota oleh ketua (BL-60), berbagi data dengan endpoint admin.
+  http.get(p("/api/v1/orgs/:orgId/members"), ({ params }) => {
+    const items = adminDb.members.filter((m) => m.org_id === params.orgId);
+    return HttpResponse.json({ items, pagination: { next_cursor: null, limit: 200, total: null } });
+  }),
+  http.post(p("/api/v1/orgs/:orgId/members"), async ({ params, request }) => {
+    const { email, role } = (await request.json()) as { email: string; role: string };
+    if (!ORG_ROLE_SET.has(role)) return problem(422, "INVALID_ROLE", "Peran tidak dikenal.");
+    const user = users.find((u) => u.email === email.toLowerCase());
+    if (!user) {
+      return problem(
+        422,
+        "USER_NOT_ELIGIBLE",
+        "Pengguna dengan email tersebut belum terdaftar atau belum memverifikasi email.",
+      );
+    }
+    if (adminDb.members.some((m) => m.org_id === params.orgId && m.user_id === user.id)) {
+      return problem(409, "ALREADY_MEMBER", "Pengguna sudah menjadi anggota org ini.");
+    }
+    const member: Member = {
+      org_id: String(params.orgId),
+      user_id: user.id,
+      email: user.email,
+      full_name: user.full_name,
+      role,
+      added_by: null,
+      added_at: now(),
+    };
+    adminDb.members.push(member);
+    return HttpResponse.json(member, { status: 201 });
+  }),
+  http.patch(p("/api/v1/orgs/:orgId/members/:userId"), async ({ params, request }) => {
+    const { role } = (await request.json()) as { role: string };
+    if (!ORG_ROLE_SET.has(role)) return problem(422, "INVALID_ROLE", "Peran tidak dikenal.");
+    const m = adminDb.members.find((x) => x.org_id === params.orgId && x.user_id === params.userId);
+    if (!m) return problem(404, "NOT_FOUND", "Anggota tidak ditemukan.");
+    if (m.role === "ketua" && role !== "ketua" && ketuaCount(String(params.orgId)) <= 1) {
+      return problem(409, "LAST_KETUA", "Organisasi wajib punya minimal satu ketua.");
+    }
+    m.role = role;
+    return HttpResponse.json(m);
+  }),
+  http.delete(p("/api/v1/orgs/:orgId/members/:userId"), ({ params }) => {
+    const m = adminDb.members.find((x) => x.org_id === params.orgId && x.user_id === params.userId);
+    if (!m) return problem(404, "NOT_FOUND", "Anggota tidak ditemukan.");
+    if (m.role === "ketua" && ketuaCount(String(params.orgId)) <= 1) {
+      return problem(409, "LAST_KETUA", "Organisasi wajib punya minimal satu ketua.");
+    }
+    adminDb.members = adminDb.members.filter((x) => x !== m);
     return new HttpResponse(null, { status: 204 });
   }),
   http.get(p("/api/v1/admin/system/health"), () =>

@@ -48,6 +48,8 @@ export type OrgMember = {
   user_id: string;
   email: string;
   full_name: string;
+  /** Peran panitia (BL-60). */
+  role?: string;
   added_by: string | null;
   added_at: string;
 };
@@ -260,11 +262,14 @@ export function useOrgMembers(orgId: string) {
 export function useAddMember(orgId: string) {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: (email: string) =>
-      requestJson<OrgMember>(`${A}/orgs/${encodeURIComponent(orgId)}/members`, {
+    mutationFn: (input: string | { email: string; role?: string }) => {
+      const body = typeof input === "string" ? { email: input } : input;
+      return requestJson<OrgMember>(`${A}/orgs/${encodeURIComponent(orgId)}/members`, {
         method: "POST",
-        body: { email },
-      }),
+        // Tanpa role: server memilih ketua bila org belum punya ketua, selain itu anggota.
+        body: body.role ? body : { email: body.email },
+      });
+    },
     onSuccess: () => {
       void client.invalidateQueries({ queryKey: adminKeys.members(orgId) });
       void client.invalidateQueries({ queryKey: adminKeys.orgs });

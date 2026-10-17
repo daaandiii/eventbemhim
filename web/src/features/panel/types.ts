@@ -8,7 +8,14 @@ import type { Journey } from "@/api/types";
 
 export type OrgRef = { id: string; slug: string; name: string; short_code?: string };
 
-export type Membership = { org_id: string; org_slug: string; org_name: string; added_at: string };
+export type Membership = {
+  org_id: string;
+  org_slug: string;
+  org_name: string;
+  /** Peran panitia (BL-60): ketua | bendahara | sekretaris | gerbang | anggota. */
+  role?: string;
+  added_at: string;
+};
 
 export type PanelMe = {
   id: string;

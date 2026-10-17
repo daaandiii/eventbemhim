@@ -929,7 +929,7 @@ export interface paths {
         };
         /**
          * Dasbor org
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getOrgDashboard"];
         put?: never;
@@ -951,14 +951,14 @@ export interface paths {
          * Kontak cadangan org
          * @description Narahubung, WhatsApp, email, dan tautan grup org; dipakai event yang tidak mengisi narahubung sendiri.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getOrgContact"];
         /**
          * Ganti kontak cadangan org
          * @description Mengganti keempat kolom (absen/null/kosong = dikosongkan). Nomor WhatsApp dinormalkan ke E.164, tautan grup wajib https://. Diaudit (org.contact_updated) tanpa nilai kontak.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         put: operations["updateOrgContact"];
         post?: never;
@@ -977,7 +977,7 @@ export interface paths {
         };
         /**
          * Event milik org
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listOrgEvents"];
         put?: never;
@@ -985,7 +985,7 @@ export interface paths {
          * Buat event (draft)
          * @description Harga 0 (gratis) atau minimal Rp1.000 (422 INVALID_PRICE). Respons membawa warnings non-blocking, mis. harga di bawah Rp10.000 tanpa kanal Virtual Account. Kontak event opsional (cadangan: kontak org).
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createOrgEvent"];
         delete?: never;
@@ -1003,7 +1003,7 @@ export interface paths {
         };
         /**
          * Detail event org
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getOrgEvent"];
         put?: never;
@@ -1015,7 +1015,7 @@ export interface paths {
          * Ubah, terbitkan, atau batalkan event
          * @description Optimistic concurrency lewat field version. Pembatalan lewat PATCH (status cancelled dari draft atau published) adalah alur lama tanpa alasan: hanya bila belum ada peserta terkonfirmasi (409 EVENT_HAS_CONFIRMED); efeknya sama dengan POST .../cancel (registrasi menunggu bayar batal, attempt aktif superseded, outbox event.cancelled). Pembatalan dengan peserta terkonfirmasi memakai POST .../cancel beralasan. Slug terkunci setelah terbit (409 SLUG_LOCKED; slug yang sama tetap boleh dikirim). Pada event terbit, perubahan jadwal (tingkat menit) atau lokasi menulis outbox event.rescheduled / event.venue_changed {event_id, version}. Jendela pass yang bergeser (starts_at, ends_at, close_grace) menaikkan versi tiket agar pass mitra disinkron ulang. Harga baru harus 0 atau minimal Rp1.000. Respons membawa warnings non-blocking.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         patch: operations["updateOrgEvent"];
         trace?: never;
@@ -1031,14 +1031,14 @@ export interface paths {
          * Pratinjau poster event (panel)
          * @description Berkas rendisi penuh poster untuk pratinjau panel pada status event apa pun, termasuk draft yang belum publik. Cache-Control: private, no-store. Ambil dengan fetch ber-Bearer lalu tampilkan lewat URL blob:. 404 bila event belum punya poster.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getEventPosterPanel"];
         /**
          * Unggah atau ganti poster event
          * @description Body berupa berkas mentah (Content-Type image/jpeg, image/png, atau application/octet-stream) atau multipart/form-data dengan bagian `file` (alias `poster`). Hanya JPEG atau PNG maksimal 2 MB; jenis ditentukan dari magic bytes, bukan nama berkas. WebP dan HEIC/AVIF ditolak dengan pesan khusus (dekodernya tidak tersedia). Setiap sisi minimal 300 px, sisi terpanjang paling banyak 4 kali sisi terpendek; resolusi yang butuh memori dekode terlalu besar ditolak sebelum didekode. Gambar dienkode ulang: metadata (EXIF termasuk GPS, komentar, profil warna, chunk teks) dibuang, orientasi EXIF JPEG diterapkan ke piksel, sisi terpanjang dikecilkan ke 2048 px (JPEG tetap JPEG, PNG tetap PNG), dan dibuat rendisi pratinjau tautan JPEG maks 1200 px. Poster lama diganti dalam satu tx (id baru; URL lama menjadi 404). Hanya untuk event draft atau published (409 EVENT_LOCKED untuk closed/cancelled). Galat: 413 POSTER_TOO_LARGE; 415 UNSUPPORTED_POSTER_FORMAT atau UNSUPPORTED_MEDIA_TYPE; 422 POSTER_REQUIRED, POSTER_TOO_SMALL, POSTER_ASPECT_RATIO, POSTER_DIMENSIONS_TOO_LARGE, atau INVALID_POSTER; 429 RATE_LIMITED (20 unggahan per 10 menit per pengguna); 503 POSTER_BUSY (poster lain sedang diproses, coba lagi). Tidak mengubah versi event. Diaudit event.poster_updated (id poster, jenis, dimensi, ukuran, replaced; tanpa isi berkas).
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         put: operations["uploadEventPoster"];
         post?: never;
@@ -1046,7 +1046,7 @@ export interface paths {
          * Hapus poster event
          * @description Idempoten: 204 juga bila belum ada poster. Boleh untuk status apa pun (termasuk closed dan cancelled) agar poster yang keliru bisa diturunkan; URL poster publik langsung 404, tetapi salinan yang sudah di-cache peramban atau CDN bisa bertahan sampai kedaluwarsa. Diaudit event.poster_removed.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         delete: operations["deleteEventPoster"];
         options?: never;
@@ -1063,7 +1063,7 @@ export interface paths {
         };
         /**
          * Peserta event
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listEventParticipants"];
         put?: never;
@@ -1083,7 +1083,7 @@ export interface paths {
         };
         /**
          * Ekspor daftar peserta dan kehadiran (CSV atau JSON cetak)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          *
          *     Daftar peserta untuk LPJ dan daftar cadangan gerbang, urut nama. Data minimal: tanpa email; kolom NPM hanya ada bila event mewajibkan NPM (`requires_npm`), dan NPM lengkap hanya terisi untuk pendaftaran yang dibuat saat event mewajibkan NPM (pendaftar sebelum NPM diwajibkan tetap kosong). Setiap ekspor diaudit `participants.exported` (jumlah baris, jumlah baris ber-NPM, format, filter) secara fail-closed: bila audit gagal ditulis, tidak ada data yang dikirim (500). CSV diawali BOM UTF-8, baris CRLF, sel teks dinetralkan dari formula injection (awalan apostrof), waktu dalam WIB. Kolom CSV: No, Nama di sertifikat, NPM (bila wajib), Status, Kode tiket (hanya tiket berlaku), Metode bayar, Waktu daftar (WIB), Hadir, Waktu hadir (WIB), Metode masuk, Nomor sertifikat. `format=json` mengembalikan baris yang sama untuk tampilan cetak daftar hadir.
          */
@@ -1107,7 +1107,7 @@ export interface paths {
         put?: never;
         /**
          * Pendaftaran di tempat (walk-in)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara, gerbang (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          *
          *     Panitia mendaftarkan peserta yang datang langsung (BL-47). Akun dicari lewat email di antara akun terverifikasi dan akun tamu sebelumnya; pencarian lewat NPM (bila email kosong) hanya menemukan peserta yang sudah punya pendaftaran aktif di event ini. Akun terverifikasi hanya dipakai untuk pendaftaran aktif milik peserta sendiri di event ini (mis. mencatat pembayaran tunai atas pendaftaran online); akun terverifikasi tanpa pendaftaran aktif ditolak 409 ACCOUNT_SELF_SERVICE tanpa nama atau data akun (peserta mendaftar sendiri karena consent privasi harus diberikan pemiliknya). Email yang belum terdaftar dibuatkan akun tamu (tanpa sandi, belum terverifikasi; full_name wajib) yang bisa diklaim peserta kemudian lewat "Lupa kata sandi" dengan email yang sama. Email terdaftar yang belum diverifikasi ditolak 409 ACCOUNT_UNVERIFIED; NPM yang cocok dengan lebih dari satu pendaftaran aktif 409 NPM_AMBIGUOUS; NPM tanpa akun atau tanpa pendaftaran aktif di event ini sama-sama 422 ACCOUNT_NOT_FOUND. Jendela daftar online diabaikan, tetapi event harus terbit dan belum selesai (409 EVENT_NOT_OPEN/EVENT_ENDED), kuota tersisa (409 EVENT_FULL), dan syarat NPM/usia berlaku. Panitia menyatakan peserta sudah membaca pemberitahuan privasi versi terbaru (privacy_notice_version wajib; consent dicatat via walkin). Event berbayar wajib menyertakan payment (tunai/transfer, bukti dan catatan wajib; 422 PAYMENT_REQUIRED) yang dicatat lewat jalur yang sama dengan konfirmasi pembayaran manual; event gratis menolak payment (422 PAYMENT_NOT_ALLOWED). Peserta yang sudah terkonfirmasi 409 ALREADY_REGISTERED; pendaftaran online yang masih menunggu pembayaran dikonfirmasi lewat payment (200) atau 409 REGISTRATION_PENDING bila payment kosong. Profil hanya dilengkapi (NPM kosong diisi), tidak ditimpa. Batas 60 permintaan per menit per panitia (429). Diaudit (registration.created via walkin, auth.register untuk akun tamu, payment.paid untuk pembayaran manual).
          */
@@ -1127,7 +1127,7 @@ export interface paths {
         };
         /**
          * Ringkasan LPJ event
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          *
          *     Sumber halaman cetak LPJ (BL-48): angka peserta (pendaftar per status, lunas per sumber pembayaran, gratis, hadir per metode masuk, sertifikat terbit/dicabut) dan keuangan dari buku kas event (pemasukan tiket dipisah Tripay produksi, manual panitia, dan sandbox/simulasi; biaya Tripay; sponsor; pengeluaran; refund yang dikembalikan; pengecualian menunggu/tidak dikembalikan; setoran ke bendahara). net_idr = tiket - biaya - refund + sponsor - pengeluaran (neto kegiatan); balance_idr = net_idr - payout_idr. Lampiran entri sponsor, pengeluaran, dan setoran (entri yang sudah dibalik ditandai reversed dan tidak dihitung). audit_seq dan generated_at menjadi jejak. Hanya agregat, tanpa data pribadi peserta; dibaca dari satu potret data.
          */
@@ -1149,7 +1149,7 @@ export interface paths {
         };
         /**
          * Laporan pembayaran event (CSV atau JSON cetak)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          *
          *     Semua pembayaran lunas event (PAID/REFUND) untuk rekonsiliasi dengan settlement Tripay dan lampiran LPJ (BL-48). Data minimal: tanpa email maupun NPM. Setiap ekspor diaudit `payments.exported` (jumlah baris, format) secara fail-closed: bila audit gagal ditulis, tidak ada data yang dikirim (500). CSV diawali BOM UTF-8, baris CRLF, sel teks dinetralkan dari formula injection, waktu WIB. Kolom CSV: No, Nama, Sumber (Tripay, Tripay sandbox, Tunai/Transfer dicatat panitia, data simulasi), Metode, Merchant ref, Referensi Tripay, Harga, Biaya layanan peserta, Total dibayar, Biaya Tripay, Diterima penyelenggara, Waktu bayar (WIB), Status, Jenis pengecualian. `format=json` mengembalikan baris yang sama ditambah jumlah per kolom dan per sumber. Lebih dari 50.000 baris ditolak 422 EXPORT_TOO_LARGE.
          */
@@ -1171,7 +1171,7 @@ export interface paths {
         };
         /**
          * Daftar gerbang (perangkat)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listEventGates"];
         put?: never;
@@ -1179,7 +1179,7 @@ export interface paths {
          * Buat gerbang dan token pemasangan
          * @description Core memanggil POST /absensi/api/v1/devices; tiket event di-PUT ulang otomatis. Diaudit.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, gerbang (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createEventGate"];
         delete?: never;
@@ -1200,7 +1200,7 @@ export interface paths {
         post?: never;
         /**
          * Cabut gerbang seketika
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, gerbang (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         delete: operations["revokeEventGate"];
         options?: never;
@@ -1221,7 +1221,7 @@ export interface paths {
          * Sinkronkan ulang tiket ke gerbang
          * @description Tombol "Sinkronkan ulang gerbang": PUT ulang semua pass event (berversi, idempoten di mitra) di latar lewat absensisync.ResyncEvent. Diaudit `gates.resync_requested`. 409 `RESYNC_IN_PROGRESS` bila putaran sebelumnya masih berjalan, 409 `EVENT_NOT_ACTIVE` untuk draf, 503 `ABSENSI_NOT_CONFIGURED`. Kegagalan per tiket diulang sweeper.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, gerbang (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["resyncEventGates"];
         delete?: never;
@@ -1241,7 +1241,7 @@ export interface paths {
          * Pemindaian terbaru di gerbang
          * @description Proxy ke GET /absensi/api/v1/scans/recent.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listEventGateScans"];
         put?: never;
@@ -1263,7 +1263,7 @@ export interface paths {
          * Dampak sebelum membatalkan event
          * @description Isi dialog Batalkan event: pendaftaran terkonfirmasi dan menunggu bayar yang akan dibatalkan, tiket yang dinonaktifkan, kode bayar Tripay yang masih berlaku, pembayaran lunas (jumlah dan total) yang dicatat sebagai pengecualian pengembalian dana, peserta yang sudah hadir (attended_confirmation_required), dan pesan penjelasan. Dibaca tanpa kunci; angka bisa berubah sebelum POST.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getEventCancelInfo"];
         put?: never;
@@ -1271,7 +1271,7 @@ export interface paths {
          * Batalkan event beserta pendaftarnya
          * @description Draft atau published menjadi cancelled dalam satu tx (urutan kunci registrations, payments, tickets, events): registrasi pending_payment/confirmed menjadi cancelled (reason event_cancelled), termasuk yang sudah hadir; attempt CREATING/UNPAID ditandai superseded (Tripay tidak punya API cancel, jadi PAID yang tetap masuk dicatat sebagai refund event_cancelled); setiap pembayaran PAID dicatat sebagai pengecualian refund pending untuk diputuskan dan ditangani manual oleh panitia (outbox refund.created); tiket void dengan versi naik dan outbox ticket.revoked; outbox event.cancelled {event_id}. Alasan wajib 5 sampai 500 karakter (422 INVALID_CANCEL_REASON), disimpan di Event.cancel_reason dan ditampilkan kepada peserta, tidak masuk audit. version opsional (409 VERSION_CONFLICT bila berbeda). Ada peserta yang sudah hadir: wajib confirm_attended=true (409 ATTENDED_CONFIRMATION_REQUIRED). 409 EVENT_ALREADY_CANCELLED, EVENT_ALREADY_CLOSED, atau CANCEL_BUSY (pendaftaran atau pembayaran baru masuk bersamaan; coba lagi). Diaudit event.cancelled (jumlah saja) dan registration.cancelled per pendaftaran.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["cancelEvent"];
         delete?: never;
@@ -1291,7 +1291,7 @@ export interface paths {
          * Ringkasan sebelum menutup event
          * @description Isi dialog tutup event: N hadir menerima sertifikat, M tidak hadir, K nama perlu dicek, tiket belum tersinkron, jadwal tutup otomatis, serta can_close dan early_close untuk pagar waktu penutupan.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getEventCloseInfo"];
         put?: never;
@@ -1299,7 +1299,7 @@ export interface paths {
          * Tutup event dan terbitkan sertifikat
          * @description UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir. Pagar waktu: sebelum starts_at ditolak (409 EVENT_NOT_STARTED); sebelum ends_at confirm_early=false eksplisit ditolak (409 EARLY_CLOSE_CONFIRMATION_REQUIRED); klien lama yang tidak mengirim field confirm_early tetap diizinkan selama masa kompatibilitas (CERT_EARLY_CLOSE_STRICT tidak true; diaudit sebagai legacy), dalam mode ketat ikut 409. Klien baru wajib mengirim {"confirm_early": true} setelah dialog konfirmasi. Setelah ends_at body boleh kosong. Respons berisi ringkasan CloseInfo terbaru.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["closeEvent"];
         delete?: never;
@@ -1321,7 +1321,7 @@ export interface paths {
          * Pratinjau sertifikat (watermark PRATINJAU)
          * @description Tanpa baris DB, tanpa menaikkan counter, Cache-Control: no-store.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["previewCertificate"];
         delete?: never;
@@ -1341,7 +1341,7 @@ export interface paths {
          * Daftar sertifikat event (koreksi nama)
          * @description Sertifikat terbit untuk event, urut waktu terbit. needs_check=true hanya menampilkan nama yang perlu dicek; perbaikan lewat POST /certificates/{certificateId}/reissue dengan recipient_name. Tanpa verify_code dan email.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listEventCertificates"];
         put?: never;
@@ -1361,7 +1361,7 @@ export interface paths {
         };
         /**
          * Ringkasan kehadiran
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getAttendanceSummary"];
         put?: never;
@@ -1385,7 +1385,7 @@ export interface paths {
          * Check-in manual (alasan wajib)
          * @description source=panel, diaudit. SHOULD: disinkronkan ke mitra lewat POST passes/{ref}/checkin.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, gerbang (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createManualAttendance"];
         delete?: never;
@@ -1405,7 +1405,7 @@ export interface paths {
          * Riwayat pengumuman panitia satu event
          * @description 50 pengumuman terbaru (subjek, isi, audiens, jumlah penerima hasil fan-out, pembuat) beserta statistik kiriman dari email_log (terkirim, dalam proses, gagal, tidak dikirim) dan pemakaian batas 24 jam (BL-59).
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listEventAnnouncements"];
         put?: never;
@@ -1413,7 +1413,7 @@ export interface paths {
          * Kirim pengumuman panitia
          * @description Mengirim subjek dan teks polos ke audiens: `confirmed` (peserta terkonfirmasi), `attended` (peserta yang sudah hadir), atau `promotion` (promosi event ke akun terverifikasi yang memberi consent promotion untuk penyelenggara ini dan belum terdaftar; email memuat header List-Unsubscribe one-click dan tautan berhenti berlangganan). Penerima diambil saat pengumuman dibuat lalu dikirim worker lewat jalur massal (kuota global, ditunda bila penuh); penerima yang membatalkan, dihapus, atau menarik consent sebelum email diproses tidak dikirimi. Event harus terbit atau selesai (promosi: terbit, belum dimulai, pendaftaran masih dibuka), 409 `EVENT_NOT_ACTIVE`; tanpa penerima 409 `NO_RECIPIENTS`. Batas 3 pengumuman per event per 24 jam, promosi 1 per event per 24 jam (429 `ANNOUNCEMENT_LIMIT` + Retry-After). Diaudit `event.announcement_sent` (audiens, jumlah penerima, panjang subjek/isi; tanpa subjek dan isi).
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createEventAnnouncement"];
         delete?: never;
@@ -1435,7 +1435,7 @@ export interface paths {
          * Pratinjau pengumuman panitia
          * @description Tanpa efek samping dan tanpa audit: jumlah penerima audiens saat ini, subjek dan teks email persis seperti yang akan diterima (nama contoh "Nama Peserta"), pemakaian batas, serta `allowed`/`code`/`reason` bila pengumuman belum boleh dikirim (status event, batas 24 jam, atau tanpa penerima). Badan sama dengan POST kirim; isian tidak valid 422 `INVALID_ANNOUNCEMENT`.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["previewEventAnnouncement"];
         delete?: never;
@@ -1455,7 +1455,7 @@ export interface paths {
          * View 360 peserta
          * @description Read model DB core: kartu status + timeline audit (badge source_system, request_id/correlation_id). Email dimasking; pembukaan diaudit.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getParticipant360"];
         put?: never;
@@ -1477,7 +1477,7 @@ export interface paths {
          * Status email satu pendaftaran (view 360)
          * @description Ringkasan email tiket dan sertifikat, daftar email_log pendaftaran ini (tiket, kiriman ulang, pembayaran, refund, perubahan event, sertifikat) dengan status, alasan tidak terkirim, dan saran tindakan, serta ketersediaan tombol kirim ulang email tiket. Alamat hanya dimasking; data lama sebelum migrasi 00101 dicocokkan lewat dedupe_key.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getRegistrationEmails"];
         put?: never;
@@ -1501,7 +1501,7 @@ export interface paths {
          * Kirim ulang email tiket
          * @description Mengirim ulang email tiket (templat tiket dengan penanda kiriman ulang, dedupe baru per permintaan) lewat outbox notify.ticket_resend dan antrean email biasa (kuota berlaku). Hanya untuk tiket aktif yang sudah siap di gerbang; ditolak 409 bila email tiket masih dalam antrean atau alamat tidak bisa menerima email. Batas 3 kali per tiket per 24 jam dan jeda 2 menit (429 + Retry-After). Diaudit `email.ticket_resend_requested` tanpa PII. Tanpa body.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["resendTicketEmail"];
         delete?: never;
@@ -1523,7 +1523,7 @@ export interface paths {
          * Terbit ulang sertifikat (SHOULD)
          * @description Nomor seri dan verify_code tetap; versi file naik; outbox certificate.reissued; audit tanpa nilai nama. recipient_name opsional mengoreksi nama (registrasi dan sertifikat diperbarui dalam satu tx); 422 INVALID_CERTIFICATE_NAME bila tidak valid.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, sekretaris (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["reissueCertificate"];
         delete?: never;
@@ -1541,7 +1541,7 @@ export interface paths {
         };
         /**
          * Buku besar org
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listLedger"];
         put?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
          * Catat pemasukan sponsor
          * @description Entri manual kind=sponsor, direction=in. Diaudit.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createLedgerSponsor"];
         delete?: never;
@@ -1587,7 +1587,7 @@ export interface paths {
          * Catat pengeluaran
          * @description Entri manual kind=expense, direction=out. Diaudit.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createLedgerExpense"];
         delete?: never;
@@ -1609,7 +1609,7 @@ export interface paths {
          * Catat setoran ke bendahara
          * @description Entri manual kind=payout, direction=out (BL-49): dana diserahkan ke bendahara org. funds_source merchant (bawaan; dari saldo merchant Tripay) atau manual (dari uang tunai/transfer yang diterima panitia). Payout bukan biaya kegiatan: ringkasan LPJ menghitung neto sebelum setoran. Koreksi lewat reversal. Diaudit ledger.payout_recorded.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         post: operations["createLedgerPayout"];
         delete?: never;
@@ -1631,7 +1631,7 @@ export interface paths {
          * Koreksi entri (reversal)
          * @description Ledger append-only: membuat entri pembalik dengan arah berlawanan. Hanya entri manual sponsor, pengeluaran, atau setoran ke bendahara (payout; sumber dana ikut disalin); selain itu 422 NOT_REVERSIBLE. Catatan wajib. Entri yang sudah dibalik menghasilkan 409. Diaudit.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["reverseLedgerEntry"];
         delete?: never;
@@ -1649,7 +1649,7 @@ export interface paths {
         };
         /**
          * Ekspor buku besar (CSV)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["exportLedger"];
         put?: never;
@@ -1671,7 +1671,7 @@ export interface paths {
          * Rekonsiliasi saldo org
          * @description Rekonsiliasi per org (BL-49): pembayaran lunas dipisah Tripay produksi (uang sungguhan di merchant), sandbox/simulasi, dan manual (tunai/transfer panitia); refund yang dikembalikan; setoran ke bendahara per sumber dana; total buku kas. held.merchant_idr = diterima merchant - refund pembayaran online yang dikembalikan - setoran dari merchant (dana org yang semestinya masih ditahan merchant); held.manual_idr = pembayaran manual - refund pembayaran manual - setoran dari dana manual. checks berisi pemeriksaan konsistensi pembayaran terhadap buku kas (pembayaran lunas tanpa pemasukan, selisih pemasukan/biaya/refund, pembayaran perlu ditinjau). Hanya agregat; dibaca dari satu potret data.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         get: operations["getLedgerReconciliation"];
         put?: never;
@@ -1693,7 +1693,7 @@ export interface paths {
          * Daftar pengembalian dana
          * @description Pengecualian refund org (kebijakan: tiket tidak dapat di-refund atas permintaan peserta; yang tercatat hanya pembayaran ganda, pembayaran terlambat saat kuota penuh, event dibatalkan, keputusan panitia, atau refund dari Tripay). Setiap baris memuat data untuk ditindaklanjuti: total dibayar, biaya layanan dan biaya Tripay, merchant_ref, referensi Tripay, jenis pengecualian dan status yang sudah diterjemahkan, serta email peserta yang dimasking. Urut terbaru, 50 per halaman (limit 1-200), lanjutkan dengan pagination.next_cursor; pagination.total = jumlah yang cocok dengan filter.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listRefunds"];
         put?: never;
@@ -1717,7 +1717,7 @@ export interface paths {
          * Tandai sudah dikembalikan
          * @description Bentuk lama dari POST .../decide dengan decision=refunded (tetap didukung). Catatan wajib, metode maksimal 50 karakter (bawaan manual_transfer); membuat reversal ledger, outbox refund.completed, dan audit. Keputusan "tidak dikembalikan" masih boleh diubah menjadi dikembalikan; refund yang sudah dikembalikan 409 ALREADY_COMPLETED.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["completeRefund"];
         delete?: never;
@@ -1739,7 +1739,7 @@ export interface paths {
          * Putuskan pengecualian refund
          * @description Keputusan panitia atas satu pengecualian (BL-45; Tripay tidak punya API refund, pengembalian dilakukan manual di luar sistem). decision=refunded: dana dikembalikan, metode (maks 50 karakter, bawaan manual_transfer) dan catatan wajib, membuat entri ledger pembalik (sama dengan mark-completed), status completed. decision=not_refunded: alasan wajib di note (dapat ditampilkan kepada peserta), tanpa entri ledger, status declined, payments.refund_state declined. Keduanya diaudit (refund.completed / refund.declined; catatan dan metode tidak masuk audit) dan mengemisi outbox refund.completed {refund_id}: consumer membaca status dari DB. Keputusan tidak dikembalikan boleh diubah menjadi dikembalikan; sudah dikembalikan = 409 ALREADY_COMPLETED; tidak dikembalikan dua kali = 409 ALREADY_DECIDED.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         post: operations["decideRefund"];
         delete?: never;
@@ -1759,7 +1759,7 @@ export interface paths {
          * Bukti pembayaran peserta (panitia)
          * @description Data bukti pembayaran yang sama dengan GET /payments/{paymentId}/receipt untuk pembayaran milik org (BL-46), mis. untuk peserta pendaftaran di tempat yang belum mengklaim akun. Setiap pembukaan diaudit `payment_receipt.viewed` secara fail-closed. Hanya pembayaran yang pernah lunas; selain itu 409 RECEIPT_NOT_AVAILABLE.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["getOrgPaymentReceipt"];
         put?: never;
@@ -1781,7 +1781,7 @@ export interface paths {
          * Antrean pembayaran perlu ditinjau
          * @description Pembayaran org yang ditandai perlu ditinjau (BL-58): nominal dari Tripay tidak cocok (attempt ditahan dari polling dan kursi tetap ditahan sampai diputuskan), refund dari Tripay yang tidak terduga, status akhir di Tripay belum pasti (dicek ulang otomatis dengan backoff sampai 72 jam setelah kedaluwarsa), atau selisih rekonsiliasi harian. state=open (bawaan) urut waktu ditandai terbaru; state=resolved berisi riwayat keputusan urut waktu diputuskan. Email peserta dimasking. allowed_actions berisi aksi yang ditawarkan; terima dan catat refund tetap mensyaratkan Tripay melaporkan lunas saat aksi dijalankan.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         get: operations["listPaymentReviews"];
         put?: never;
@@ -1805,7 +1805,7 @@ export interface paths {
          * Putuskan pembayaran yang perlu ditinjau
          * @description Aksi panel atas satu pembayaran yang perlu ditinjau (BL-58). recheck: cek ulang ke Tripay (throttle 30 dtk per pembayaran, 429 CHECK_THROTTLED) lalu diterapkan lewat mesin status; tanda ditutup otomatis bila Tripay memastikan lunas dengan nominal cocok (provider_paid) atau tidak dibayar (provider_expired). accept: terima sebagai lunas walau nominal tidak cocok, hanya bila Tripay melaporkan PAID saat itu (selain itu 409 PROVIDER_NOT_PAID); dicatat seperti PAID biasa (ledger, audit payment.paid) lalu nasib pendaftaran mengikuti aturan PAID: dikonfirmasi, diterima terlambat bila kursi ada, atau pengecualian refund. refund: uang yang masuk merchant dicatat lunas tanpa mengonfirmasi pendaftaran, lalu dicatat sebagai pengecualian refund (alasan manual, catatan keputusan menjadi reason_note) untuk diputuskan di panel refund; syaratnya sama dengan accept. dismiss: tandai selesai ditinjau tanpa efek uang; ditolak 409 PROVIDER_PAID bila Tripay melaporkan lunas untuk pembayaran yang belum lunas di sistem. Catatan wajib untuk accept, refund, dan dismiss (maks 500 karakter, tidak masuk audit). Pembayaran yang sudah lunas/dikembalikan hanya bisa recheck atau dismiss (409 REVIEW_ALREADY_PAID); yang tidak sedang ditinjau 409 REVIEW_NOT_OPEN; pembayaran non-Tripay 409 REVIEW_NO_PROVIDER; Tripay tidak bisa dihubungi 503 PROVIDER_UNAVAILABLE (gagal tertutup). Diaudit payment_review.rechecked, accepted, refunded, atau dismissed.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         post: operations["decidePaymentReview"];
         delete?: never;
@@ -1827,7 +1827,7 @@ export interface paths {
          * Konfirmasi pembayaran manual (tunai/transfer)
          * @description Panitia mencatat uang tunai atau transfer yang diterima langsung untuk pendaftaran yang masih menunggu pembayaran (BL-47). Membuat pembayaran provider manual berstatus PAID (tanpa biaya), bukti (nomor kuitansi atau referensi transfer, 3-100 karakter) dan catatan (maks 500) wajib, lalu melewati konfirmasi yang sama dengan pembayaran Tripay: pendaftaran confirmed, tiket diterbitkan, outbox payment.received, ticket_income di buku kas (dipisahkan sebagai pemasukan manual di laporan), audit payment.paid (provider manual; bukti dan catatan tidak masuk audit). Kode bayar Tripay yang masih aktif dibatalkan (superseded_attempts, warning); bila tetap dibayar tercatat sebagai pengecualian pembayaran ganda. Pendaftaran yang tidak menunggu pembayaran (termasuk klik ganda) 409 REGISTRATION_NOT_PENDING; event batal/tutup 409 EVENT_NOT_OPEN.
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua, bendahara (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          */
         post: operations["confirmManualPayment"];
         delete?: never;
@@ -1845,7 +1845,7 @@ export interface paths {
         };
         /**
          * Jejak audit org
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         get: operations["listOrgAudit"];
         put?: never;
@@ -1900,6 +1900,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Anggota org beserta perannya
+         * @description Daftar anggota panitia org (urut peran lalu waktu bergabung).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
+         */
+        get: operations["listOrgMembers"];
+        put?: never;
+        /**
+         * Tambah anggota org (ketua)
+         * @description Menambahkan akun terdaftar dengan email terverifikasi sebagai anggota dengan peran tertentu. 422 `USER_NOT_ELIGIBLE` bila akun tidak ada atau belum terverifikasi, 422 `INVALID_ROLE`, 409 `ALREADY_MEMBER`. Diaudit (org.member_added).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
+         */
+        post: operations["addOrgMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/members/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Keluarkan anggota (ketua)
+         * @description Mengeluarkan anggota dari org. Mengeluarkan ketua terakhir ditolak 409 `LAST_KETUA`. Diaudit (org.member_removed).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
+         */
+        delete: operations["removeOrgMember"];
+        options?: never;
+        head?: never;
+        /**
+         * Ubah peran anggota (ketua)
+         * @description Mengubah peran anggota. Menurunkan ketua terakhir ditolak 409 `LAST_KETUA` (org wajib punya minimal satu ketua). Diaudit (org.member_role_changed, from/to) bila peran berubah.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` dengan peran ketua (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404; peran lain 403 `FORBIDDEN_ROLE`. Admin efektif boleh semua; akses admin lintas org diaudit.
+         */
+        patch: operations["updateOrgMemberRole"];
+        trace?: never;
+    };
     "/api/v1/admin/orgs/{orgId}/members": {
         parameters: {
             query?: never;
@@ -1936,7 +1992,9 @@ export interface paths {
         post?: never;
         /**
          * Keluarkan anggota org
-         * @description **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         * @description 409 `LAST_KETUA` bila masih ada anggota lain tetapi tidak ada ketua tersisa.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
          */
         delete: operations["adminRemoveOrgMember"];
         options?: never;
@@ -2317,7 +2375,7 @@ export interface paths {
          * Tiket SSE sekali pakai untuk panel org (60 dtk)
          * @description Stream menerima sinyal invalidasi milik org (registrasi, pembayaran, kehadiran).
          *
-         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         *     **Otorisasi:** Anggota org `{orgId}` dengan semua peran (dicek ke DB per request). Non-anggota dan objek milik org lain menghasilkan 404. Admin efektif boleh semua; akses admin lintas org diaudit.
          */
         post: operations["createOrgStreamTicket"];
         delete?: never;
@@ -2419,9 +2477,15 @@ export interface components {
             org_id: string;
             org_slug: string;
             org_name: string;
+            role: components["schemas"]["OrgRole"];
             /** Format: date-time */
             added_at?: string;
         };
+        /**
+         * @description Peran panitia di org (BL-60). ketua: semua aksi termasuk kelola anggota, tutup/batal event, audit. bendahara: kas, refund, tinjauan pembayaran, ekspor kas. sekretaris: kelola event, pengumuman, ekspor peserta, sertifikat. gerbang: perangkat gerbang dan check-in manual. anggota: hanya lihat. Matriks lengkap per rute ada di ekstensi x-org-roles tiap operasi.
+         * @enum {string}
+         */
+        OrgRole: "ketua" | "bendahara" | "sekretaris" | "gerbang" | "anggota";
         User: {
             /** Format: uuid */
             id: string;
@@ -2514,6 +2578,7 @@ export interface components {
         OrgMember: {
             /** Format: uuid */
             org_id: string;
+            role: components["schemas"]["OrgRole"];
             /** Format: uuid */
             user_id: string;
             /** Format: email */
@@ -2524,10 +2589,20 @@ export interface components {
             /** Format: date-time */
             added_at: string;
         };
-        /** @description Pengguna harus sudah terdaftar. */
+        /** @description Pengguna harus sudah terdaftar dengan email terverifikasi. role opsional (admin); bawaan ketua bila org belum punya ketua, selain itu anggota. */
         OrgMemberCreate: {
             /** Format: email */
             email: string;
+            role?: components["schemas"]["OrgRole"];
+        };
+        /** @description Tambah anggota oleh ketua. Pengguna harus sudah terdaftar dengan email terverifikasi. */
+        OrgMemberAdd: {
+            /** Format: email */
+            email: string;
+            role: components["schemas"]["OrgRole"];
+        };
+        OrgMemberRoleUpdate: {
+            role: components["schemas"]["OrgRole"];
         };
         Signatory: {
             name: string;
@@ -8251,6 +8326,131 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    listOrgMembers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Anggota. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMemberList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    addOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgMemberAdd"];
+            };
+        };
+        responses: {
+            /** @description Anggota ditambahkan. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMember"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    removeOrgMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID pengguna anggota. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Dikeluarkan. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    updateOrgMemberRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID pengguna anggota. */
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgMemberRoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Peran diperbarui. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgMember"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     adminListOrgMembers: {
         parameters: {
             query?: never;
@@ -8335,6 +8535,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["InternalError"];
         };
     };

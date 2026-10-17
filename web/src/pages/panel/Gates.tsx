@@ -10,8 +10,10 @@ import { toast } from "@/components/ui/toast";
 import { pt } from "@/copy/panel";
 import { useCreateGate, useGates, useRevokeGate } from "@/features/panel/api";
 import { DeviceStatusBadge, EnrollPanel, ScanFeed } from "@/features/panel/components";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { Device, DeviceCreated } from "@/features/panel/types";
 import { FormError, Section, tableButtonClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { datetimeLocalToIso, formatDateTime } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 
@@ -98,6 +100,7 @@ export default function Gates() {
   const [adding, setAdding] = useState(false);
   const [created, setCreated] = useState<DeviceCreated | null>(null);
   const [target, setTarget] = useState<Device | null>(null);
+  const canGate = useOrgRole(orgId).can("gate");
   const canAdd = event.status === "published";
 
   const columns: Column<Device>[] = [
@@ -126,7 +129,7 @@ export default function Gates() {
       key: "actions",
       header: pt("device.col.actions"),
       cell: (d) =>
-        d.status === "active" || d.status === "pending_enroll" ? (
+        canGate && (d.status === "active" || d.status === "pending_enroll") ? (
           <Button
             variant="destructive"
             size="sm"
@@ -147,12 +150,15 @@ export default function Gates() {
       <Section
         title={pt("gates.title")}
         actions={
-          <Button onClick={() => setAdding(true)} disabled={!canAdd}>
-            <PlusIcon aria-hidden="true" weight="bold" />
-            {pt("device.add")}
-          </Button>
+          canGate ? (
+            <Button onClick={() => setAdding(true)} disabled={!canAdd}>
+              <PlusIcon aria-hidden="true" weight="bold" />
+              {pt("device.add")}
+            </Button>
+          ) : undefined
         }
       >
+        <RoleNotice orgId={orgId} action="gate" />
         {!canAdd ? <Alert tone="info" title={pt("device.notActive")} /> : null}
         {gates.isPending ? (
           <LoadingBlock rows={2} />

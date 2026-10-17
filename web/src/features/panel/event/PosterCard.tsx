@@ -15,6 +15,7 @@ import {
 } from "@/features/panel/event/api";
 import { problemText } from "@/features/panel/event/errors";
 import type { OrgEventX } from "@/features/panel/event/types";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { Card, FormError } from "@/features/panel/ui";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +46,16 @@ function uploadErrorText(err: unknown): string {
  * karena poster draf belum publik), unggah PUT JPEG/PNG <= 2 MB, hapus DELETE. Unggah tidak
  * mengubah versi event, jadi form yang sedang terbuka tetap valid.
  */
-export function PosterCard({ orgId, event }: { orgId: string; event: OrgEventX }) {
+export function PosterCard({
+  orgId,
+  event,
+  canManage = true,
+}: {
+  orgId: string;
+  event: OrgEventX;
+  /** false: peran tidak boleh mengubah poster (BL-60), hanya pratinjau + penjelasan. */
+  canManage?: boolean;
+}) {
   const poster = event.poster ?? null;
   const locked = event.status === "closed" || event.status === "cancelled";
   const current = usePosterUrl(orgId, event.id, poster);
@@ -163,6 +173,8 @@ export function PosterCard({ orgId, event }: { orgId: string; event: OrgEventX }
         <div className="flex min-w-0 flex-1 flex-col gap-3">
           {locked ? (
             <Alert tone="info" title={pt("event.poster.locked")} />
+          ) : !canManage ? (
+            <RoleNotice orgId={orgId} action="manageEvent" />
           ) : (
             <>
               <p id={helpId} className="max-w-[60ch] text-sm text-muted-foreground">
@@ -214,7 +226,7 @@ export function PosterCard({ orgId, event }: { orgId: string; event: OrgEventX }
             </>
           )}
           {error ? <FormError>{error}</FormError> : null}
-          {poster ? (
+          {poster && canManage ? (
             <Button
               variant="destructive"
               className="w-fit"

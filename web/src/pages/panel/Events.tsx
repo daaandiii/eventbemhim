@@ -12,8 +12,10 @@ import { EventStatusBadge } from "@/features/panel/components";
 import { EventForm } from "@/features/panel/EventForm";
 import { useOrgContact } from "@/features/panel/event/api";
 import { eventWarnings } from "@/features/panel/event/warnings";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { EventStatus, OrgEvent } from "@/features/panel/types";
 import { fieldLabelClass, PageHeader, selectClass, tableLinkClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
@@ -31,6 +33,7 @@ export default function Events() {
   const events = useOrgEvents(orgId, status);
   const create = useCreateEvent(orgId);
   const orgContact = useOrgContact(creating ? orgId : "");
+  const canManage = useOrgRole(orgId).can("manageEvent");
 
   const columns: Column<OrgEvent>[] = [
     {
@@ -72,12 +75,15 @@ export default function Events() {
       <PageHeader
         title={pt("events.title")}
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <PlusIcon aria-hidden="true" weight="bold" />
-            {pt("events.new")}
-          </Button>
+          canManage ? (
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon aria-hidden="true" weight="bold" />
+              {pt("events.new")}
+            </Button>
+          ) : undefined
         }
       />
+      <RoleNotice orgId={orgId} action="manageEvent" />
       <label className={cn(fieldLabelClass, "max-w-xs")}>
         {pt("events.filter")}
         <select

@@ -88,6 +88,8 @@ export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     const code = error.code;
     const detail = error.problem.detail;
+    // Peran panitia tidak cukup (BL-60): selalu salinan baku agar pesannya seragam di semua aksi.
+    if (code === "FORBIDDEN_ROLE") return t("err.forbiddenRole");
     if (code && detailFirstCodes.has(code) && detail) return detail;
     const mapped = code ? problemCodeCopy[code] : undefined;
     if (mapped) return t(mapped);

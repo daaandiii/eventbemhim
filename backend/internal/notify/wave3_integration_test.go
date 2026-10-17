@@ -283,7 +283,7 @@ func (e *prodEnv) testAnnouncements(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(authn.WithPrincipal(r.Context(), p)))
 		})
 	}
-	rr := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: inject, httpx.Participant: inject,
+	rr := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: httpx.KetuaGuard(inject), httpx.Participant: inject,
 		httpx.Admin: inject, httpx.Internal: inject})
 	t.Setenv("PUBLIC_BASE_URL", "https://bemhim.example.id")
 	notify.Register(rr, deps.Deps{DB: e.d, Log: e.log, Clock: deps.SystemClock{}})

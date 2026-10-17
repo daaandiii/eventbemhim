@@ -72,6 +72,27 @@ var demoUsers = []userSeed{
 	{"panitia.hima@example.com", "Panitia HIMA Demo", "participant", "hima-ti", true},
 	{"peserta@example.com", "Peserta Demo", "participant", "", true},
 	{"peserta2@example.com", "Peserta Demo Dua", "participant", "", true},
+	// Satu akun demo per peran panitia selain ketua (BL-60), di org BEM.
+	{"bendahara@example.com", "Bendahara BEM Demo", "participant", "bem-unipi", true},
+	{"sekretaris@example.com", "Sekretaris BEM Demo", "participant", "bem-unipi", true},
+	{"gerbang@example.com", "Petugas Gerbang BEM Demo", "participant", "bem-unipi", true},
+	{"anggota@example.com", "Anggota BEM Demo", "participant", "bem-unipi", true},
+}
+
+// demoOrgRoles adalah peran panitia akun demo (BL-60); akun lain yang punya
+// OrgSlug menjadi ketua.
+var demoOrgRoles = map[string]string{
+	"bendahara@example.com":  "bendahara",
+	"sekretaris@example.com": "sekretaris",
+	"gerbang@example.com":    "gerbang",
+	"anggota@example.com":    "anggota",
+}
+
+func demoOrgRole(email string) string {
+	if r, ok := demoOrgRoles[email]; ok {
+		return r
+	}
+	return "ketua"
 }
 
 var demoEvents = []eventSeed{
@@ -210,8 +231,8 @@ func run(ctx context.Context, get platform.Getenv, log *slog.Logger) error {
 			}
 			if u.OrgSlug != "" {
 				org := orgIDs[u.OrgSlug]
-				if _, err := tx.Exec(ctx, `INSERT INTO org_members (org_id, user_id) VALUES ($1, $2)
-					ON CONFLICT DO NOTHING`, org, id); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO org_members (org_id, user_id, role) VALUES ($1, $2, $3)
+					ON CONFLICT (org_id, user_id) DO UPDATE SET role = EXCLUDED.role`, org, id, demoOrgRole(u.Email)); err != nil {
 					return fmt.Errorf("org_members: %w", err)
 				}
 			}

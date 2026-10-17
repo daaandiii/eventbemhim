@@ -63,11 +63,11 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 			h.unsubKey = k
 		}
 	}
-	r.Handle(http.MethodGet, "/orgs/{orgID}/registrations/{registrationId}/emails", httpx.OrgMember, h.emails)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/registrations/{registrationId}/emails/ticket/resend", httpx.OrgMember, h.resendTicket)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/announcements", httpx.OrgMember, h.listAnnouncements)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/announcements", httpx.OrgMember, h.createAnnouncement)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/announcements/preview", httpx.OrgMember, h.previewAnnouncement)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/registrations/{registrationId}/emails", httpx.AllRoles, h.emails)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/registrations/{registrationId}/emails/ticket/resend", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.resendTicket)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/announcements", httpx.AllRoles, h.listAnnouncements)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/events/{eventId}/announcements", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.createAnnouncement)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/events/{eventId}/announcements/preview", httpx.OrgRole(httpx.RoleKetua, httpx.RoleSekretaris), h.previewAnnouncement)
 	r.Handle(http.MethodGet, "/email/unsubscribe/{token}", httpx.Public, h.unsubscribeStatus)
 	r.Handle(http.MethodPost, "/email/unsubscribe/{token}", httpx.Public, h.unsubscribe)
 }

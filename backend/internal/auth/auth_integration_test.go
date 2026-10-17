@@ -209,7 +209,7 @@ func (e *env) mount(demoMode bool) {
 	svc.Mount(reg)
 	admin.Register(reg, dp)
 	registration.Register(reg, dp)
-	reg.Handle(http.MethodGet, "/orgs/{orgID}/ping", httpx.OrgMember, func(w http.ResponseWriter, _ *http.Request) {
+	reg.HandleOrg(http.MethodGet, "/orgs/{orgID}/ping", httpx.AllRoles, func(w http.ResponseWriter, _ *http.Request) {
 		httpx.JSON(w, http.StatusOK, map[string]bool{"ok": true})
 	})
 	if err := reg.CheckPolicies(); err != nil {

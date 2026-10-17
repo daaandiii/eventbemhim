@@ -151,8 +151,12 @@ api_demo_mode() {
 
 # Akun demo (sinkron dengan backend/cmd/seed/main.go demoUsers).
 DEMO_ACCOUNTS=(
-  "panitia.bem@example.com|Panitia BEM UNIPI"
-  "panitia.hima@example.com|Panitia HIMA TI"
+  "panitia.bem@example.com|Panitia BEM UNIPI (ketua)"
+  "panitia.hima@example.com|Panitia HIMA TI (ketua)"
+  "bendahara@example.com|Bendahara BEM UNIPI"
+  "sekretaris@example.com|Sekretaris BEM UNIPI"
+  "gerbang@example.com|Petugas gerbang BEM UNIPI"
+  "anggota@example.com|Anggota BEM UNIPI (hanya lihat)"
   "peserta@example.com|Peserta (punya sertifikat Event D)"
   "peserta2@example.com|Peserta dua (tiket Event B belum tersinkron)"
 )

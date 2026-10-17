@@ -32,7 +32,9 @@ import {
   sendErrorText,
   validateAnnouncement,
 } from "@/features/panel/announcements/logic";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { Card, FormError } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatNumber } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 
@@ -55,6 +57,7 @@ export default function EventAnnouncements() {
   const list = useAnnouncements(orgId, event.id);
   const preview = usePreviewAnnouncement(orgId, event.id);
   const send = useSendAnnouncement(orgId, event.id);
+  const canAnnounce = useOrgRole(orgId).can("announce");
 
   const [audience, setAudience] = useState<Audience>("confirmed");
   const [subject, setSubject] = useState("");
@@ -123,111 +126,117 @@ export default function EventAnnouncements() {
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-        <Card title={pt("ann.compose.title")} className="min-w-0">
-          <form noValidate onSubmit={(e) => void runPreview(e)} className="flex flex-col gap-5">
-            <fieldset className="flex min-w-0 flex-col gap-2">
-              <legend className="mb-1.5 text-sm font-bold text-foreground">
-                {pt("ann.audience.legend")}
-              </legend>
-              {AUDIENCES.map((value) => (
-                <label
-                  key={value}
-                  className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-accent"
-                >
-                  <input
-                    type="radio"
-                    name="ann-audience"
-                    value={value}
-                    checked={audience === value}
-                    onChange={() => setAudience(value)}
-                    className="mt-1 size-5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+        {!canAnnounce ? (
+          <RoleNotice orgId={orgId} action="announce" />
+        ) : (
+          <Card title={pt("ann.compose.title")} className="min-w-0">
+            <form noValidate onSubmit={(e) => void runPreview(e)} className="flex flex-col gap-5">
+              <fieldset className="flex min-w-0 flex-col gap-2">
+                <legend className="mb-1.5 text-sm font-bold text-foreground">
+                  {pt("ann.audience.legend")}
+                </legend>
+                {AUDIENCES.map((value) => (
+                  <label
+                    key={value}
+                    className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-accent"
+                  >
+                    <input
+                      type="radio"
+                      name="ann-audience"
+                      value={value}
+                      checked={audience === value}
+                      onChange={() => setAudience(value)}
+                      className="mt-1 size-5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    />
+                    <span className="flex min-w-0 flex-col">
+                      <span className="font-bold">{audienceLabel(value)}</span>
+                      <span className="text-sm text-muted-foreground">
+                        {pt(audienceHelp[value])}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </fieldset>
+
+              <Field
+                id="ann-subject"
+                label={pt("ann.subject")}
+                help={pt("ann.subject.help", {
+                  n: formatNumber(remaining(normalizeSubject(subject), SUBJECT_MAX)),
+                })}
+                error={errors.subject}
+              >
+                {(p) => (
+                  <Input
+                    {...p}
+                    value={subject}
+                    maxLength={SUBJECT_MAX + 20}
+                    autoComplete="off"
+                    onChange={(e) => setSubject(e.target.value)}
                   />
-                  <span className="flex min-w-0 flex-col">
-                    <span className="font-bold">{audienceLabel(value)}</span>
-                    <span className="text-sm text-muted-foreground">{pt(audienceHelp[value])}</span>
-                  </span>
-                </label>
-              ))}
-            </fieldset>
+                )}
+              </Field>
 
-            <Field
-              id="ann-subject"
-              label={pt("ann.subject")}
-              help={pt("ann.subject.help", {
-                n: formatNumber(remaining(normalizeSubject(subject), SUBJECT_MAX)),
-              })}
-              error={errors.subject}
-            >
-              {(p) => (
-                <Input
-                  {...p}
-                  value={subject}
-                  maxLength={SUBJECT_MAX + 20}
-                  autoComplete="off"
-                  onChange={(e) => setSubject(e.target.value)}
-                />
-              )}
-            </Field>
-
-            <Field
-              id="ann-body"
-              label={pt("ann.body")}
-              help={pt("ann.body.help", { n: formatNumber(remaining(body, BODY_MAX)) })}
-              error={errors.body}
-            >
-              {(p) => (
-                <textarea
-                  {...p}
-                  value={body}
-                  rows={8}
-                  maxLength={BODY_MAX + 200}
-                  onChange={(e) => setBody(e.target.value)}
-                  className={textareaClass}
-                />
-              )}
-            </Field>
-
-            {formError ? <FormError>{formError}</FormError> : null}
-
-            <p role="status" className="sr-only">
-              {result && !stale
-                ? pt("ann.preview.recipients", { n: formatNumber(result.data.recipient_count) })
-                : ""}
-            </p>
-
-            {result ? <PreviewPanel preview={result.data} stale={stale} /> : null}
-
-            {sendError ? <FormError>{sendError}</FormError> : null}
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              <Button
-                type="submit"
-                variant="outline"
-                block="mobile"
-                loading={preview.isPending}
-                loadingText={pt("ann.preview.loading")}
+              <Field
+                id="ann-body"
+                label={pt("ann.body")}
+                help={pt("ann.body.help", { n: formatNumber(remaining(body, BODY_MAX)) })}
+                error={errors.body}
               >
-                <EyeIcon aria-hidden="true" />
-                {pt("ann.preview.btn")}
-              </Button>
-              <Button
-                type="button"
-                block="mobile"
-                disabled={!canSend}
-                aria-describedby={result ? undefined : "ann-send-hint"}
-                onClick={() => setConfirmOpen(true)}
-              >
-                <PaperPlaneTiltIcon aria-hidden="true" />
-                {pt("ann.send.btn")}
-              </Button>
-            </div>
-            {!result ? (
-              <p id="ann-send-hint" className="text-sm text-muted-foreground">
-                {pt("ann.send.needPreview")}
+                {(p) => (
+                  <textarea
+                    {...p}
+                    value={body}
+                    rows={8}
+                    maxLength={BODY_MAX + 200}
+                    onChange={(e) => setBody(e.target.value)}
+                    className={textareaClass}
+                  />
+                )}
+              </Field>
+
+              {formError ? <FormError>{formError}</FormError> : null}
+
+              <p role="status" className="sr-only">
+                {result && !stale
+                  ? pt("ann.preview.recipients", { n: formatNumber(result.data.recipient_count) })
+                  : ""}
               </p>
-            ) : null}
-          </form>
-        </Card>
+
+              {result ? <PreviewPanel preview={result.data} stale={stale} /> : null}
+
+              {sendError ? <FormError>{sendError}</FormError> : null}
+
+              <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  block="mobile"
+                  loading={preview.isPending}
+                  loadingText={pt("ann.preview.loading")}
+                >
+                  <EyeIcon aria-hidden="true" />
+                  {pt("ann.preview.btn")}
+                </Button>
+                <Button
+                  type="button"
+                  block="mobile"
+                  disabled={!canSend}
+                  aria-describedby={result ? undefined : "ann-send-hint"}
+                  onClick={() => setConfirmOpen(true)}
+                >
+                  <PaperPlaneTiltIcon aria-hidden="true" />
+                  {pt("ann.send.btn")}
+                </Button>
+              </div>
+              {!result ? (
+                <p id="ann-send-hint" className="text-sm text-muted-foreground">
+                  {pt("ann.send.needPreview")}
+                </p>
+              ) : null}
+            </form>
+          </Card>
+        )}
 
         <div className="flex min-w-0 flex-col gap-6">
           {list.isPending ? (

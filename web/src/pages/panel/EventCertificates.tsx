@@ -23,6 +23,7 @@ import { ToneBadge } from "@/features/panel/components";
 import { useEventCertificates, useReissueCertificate } from "@/features/panel/event/api";
 import { problemCode, problemText } from "@/features/panel/event/errors";
 import type { EventCertificate, ReissueReason } from "@/features/panel/event/types";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import {
   FormError,
   fieldLabelClass,
@@ -32,6 +33,7 @@ import {
   selectClass,
   tableButtonClass,
 } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime, formatNumber } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 
@@ -236,6 +238,7 @@ export default function EventCertificates() {
   const [draft, setDraft] = useState("");
   const [q, setQ] = useState("");
   const [mode, setMode] = useState<Mode | null>(null);
+  const canManage = useOrgRole(orgId).can("manageEvent");
   const list = useEventCertificates(orgId, event.id, needsCheck, q);
   const pages = list.data?.pages ?? [];
   const rows = pages.flatMap((p) => p.items ?? []);
@@ -311,26 +314,30 @@ export default function EventCertificates() {
               <DownloadSimpleIcon aria-hidden="true" />
               {pt("certs.download")}
             </Button>
-            <Button
-              size="sm"
-              variant={c.name_needs_check ? "teal" : "secondary"}
-              disabled={unavailable}
-              aria-label={pt("certs.fixLabel", { nama: who })}
-              onClick={() => setMode({ kind: "fix", cert: c })}
-            >
-              <PencilSimpleIcon aria-hidden="true" />
-              {pt("certs.fix")}
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={unavailable}
-              aria-label={pt("certs.reissueLabel", { nama: who })}
-              onClick={() => setMode({ kind: "reissue", cert: c })}
-            >
-              <ArrowsClockwiseIcon aria-hidden="true" />
-              {pt("certs.reissue")}
-            </Button>
+            {canManage ? (
+              <>
+                <Button
+                  size="sm"
+                  variant={c.name_needs_check ? "teal" : "secondary"}
+                  disabled={unavailable}
+                  aria-label={pt("certs.fixLabel", { nama: who })}
+                  onClick={() => setMode({ kind: "fix", cert: c })}
+                >
+                  <PencilSimpleIcon aria-hidden="true" />
+                  {pt("certs.fix")}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={unavailable}
+                  aria-label={pt("certs.reissueLabel", { nama: who })}
+                  onClick={() => setMode({ kind: "reissue", cert: c })}
+                >
+                  <ArrowsClockwiseIcon aria-hidden="true" />
+                  {pt("certs.reissue")}
+                </Button>
+              </>
+            ) : null}
           </div>
         );
       },
@@ -346,6 +353,7 @@ export default function EventCertificates() {
   return (
     <Section title={pt("eventCertificates.title")}>
       <p className="max-w-[68ch] text-base text-muted-foreground">{pt("certs.lead")}</p>
+      <RoleNotice orgId={orgId} action="manageEvent" />
       <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
         <div className="max-w-full overflow-x-auto">
           <fieldset className={segmentTrackClass}>

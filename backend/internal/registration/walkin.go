@@ -62,7 +62,7 @@ func RegisterWalkins(r *httpx.Registrar, d deps.Deps) {
 		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
 			httpx.Problem(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak pendaftaran di tempat dalam satu menit. Silakan coba lagi sebentar lagi.")
 		}))}
-	r.Handle(http.MethodPost, "/orgs/{orgID}/events/{eventId}/walkins", httpx.OrgMember, wh.create)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/events/{eventId}/walkins", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara, httpx.RoleGerbang), wh.create)
 }
 
 type walkinHandler struct {

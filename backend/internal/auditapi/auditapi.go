@@ -36,7 +36,7 @@ func Collectors() []prometheus.Collector { return []prometheus.Collector{ChainVa
 // Register mendaftarkan rute audit.
 func Register(r *httpx.Registrar, d deps.Deps) {
 	h := &handler{d: d}
-	r.Handle(http.MethodGet, "/orgs/{orgID}/audit", httpx.OrgMember, h.orgAudit)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/audit", httpx.OrgRole(httpx.RoleKetua), h.orgAudit)
 	r.Handle(http.MethodGet, "/admin/audit", httpx.Admin, h.adminAudit)
 	r.Handle(http.MethodGet, "/admin/audit/verify", httpx.Admin, h.verify)
 }

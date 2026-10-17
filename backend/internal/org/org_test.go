@@ -21,7 +21,10 @@ func (r fakeRow) Scan(dst ...any) error {
 	if r.err != nil {
 		return r.err
 	}
-	*(dst[0].(*bool)) = r.member
+	if r.member {
+		role := "ketua"
+		*(dst[0].(**string)) = &role
+	}
 	*(dst[1].(*bool)) = r.exists
 	return nil
 }
@@ -85,5 +88,31 @@ func TestIsMember(t *testing.T) {
 	q.row = fakeRow{err: errors.New("db mati")}
 	if ok, err := NewMembershipWith(q, auditOK).IsMember(ctx, orgID, userID); err == nil || ok {
 		t.Fatal("galat DB harus diteruskan (fail-closed)")
+	}
+}
+
+func TestMemberRole(t *testing.T) {
+	ctx := context.Background()
+	orgID, userID := uuid.NewV7(), uuid.NewV7()
+	q := &fakeQ{row: fakeRow{member: true, exists: true}}
+	role, ok, err := NewMembershipWith(q, nil).MemberRole(ctx, orgID, userID)
+	if err != nil || !ok || role != "ketua" {
+		t.Fatalf("anggota: %q %v %v", role, ok, err)
+	}
+	// Admin non-anggota: member tanpa peran (lolos lewat flag admin di authn).
+	q.row = fakeRow{exists: true}
+	adminCtx := authn.WithPrincipal(ctx, &authn.Principal{UserID: userID, Verified: true, IsAdmin: true})
+	auditOK := func(context.Context, audit.Entry) error { return nil }
+	role, ok, err = NewMembershipWith(q, auditOK).MemberRole(adminCtx, orgID, userID)
+	if err != nil || !ok || role != "" {
+		t.Fatalf("admin lintas org: %q %v %v", role, ok, err)
+	}
+}
+
+func TestNormalizeEmail(t *testing.T) {
+	for in, want := range map[string]string{" A@Example.com ": "a@example.com", "": "", "tanpa-at": ""} {
+		if got := NormalizeEmail(in); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
 	}
 }

@@ -69,7 +69,7 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 // Routes mendaftarkan rute (terpisah agar bisa dites tanpa AMQP).
 func (s *Service) Routes(r *httpx.Registrar) {
 	r.Handle(http.MethodPost, "/stream/ticket", httpx.Participant, s.handleTicket)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/stream/ticket", httpx.OrgMember, s.handleOrgTicket)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/stream/ticket", httpx.AllRoles, s.handleOrgTicket)
 	r.Handle(http.MethodGet, "/stream", httpx.Public, s.handleStream)
 }
 

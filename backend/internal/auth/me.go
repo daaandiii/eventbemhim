@@ -22,6 +22,7 @@ type membershipView struct {
 	OrgID   string    `json:"org_id"`
 	OrgSlug string    `json:"org_slug"`
 	OrgName string    `json:"org_name"`
+	Role    string    `json:"role"`
 	AddedAt time.Time `json:"added_at"`
 }
 
@@ -118,7 +119,7 @@ func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID, metho
 		m.ActivePrivacyNoticeVersion = &active
 	}
 	m.Memberships = []membershipView{}
-	rows, err := q.Query(ctx, `SELECT o.id::text, o.slug::text, o.name, om.added_at
+	rows, err := q.Query(ctx, `SELECT o.id::text, o.slug::text, o.name, om.role, om.added_at
 		FROM org_members om JOIN organizations o ON o.id = om.org_id
 		WHERE om.user_id = $1::uuid ORDER BY o.name`, userID.String())
 	if err != nil {
@@ -126,7 +127,7 @@ func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID, metho
 	}
 	for rows.Next() {
 		var v membershipView
-		if err := rows.Scan(&v.OrgID, &v.OrgSlug, &v.OrgName, &v.AddedAt); err != nil {
+		if err := rows.Scan(&v.OrgID, &v.OrgSlug, &v.OrgName, &v.Role, &v.AddedAt); err != nil {
 			rows.Close()
 			return m, 0, err
 		}

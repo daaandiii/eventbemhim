@@ -8,6 +8,7 @@ import {
   type Icon,
   ListChecksIcon,
   ListMagnifyingGlassIcon,
+  UsersThreeIcon,
   WalletIcon,
 } from "@phosphor-icons/react";
 import { Suspense } from "react";
@@ -17,18 +18,28 @@ import { buttonVariants } from "@/components/ui/button";
 import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import { useAdminOrgs, usePanelMe } from "@/features/panel/api";
+import { RoleBadge } from "@/features/panel/RoleNotice";
+import type { OrgAction } from "@/features/panel/roles";
 import { pillNavClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { panelPath, RequireAuth, useOrgId } from "@/pages/panel/guard";
 
-type NavItem = { sub: string; label: string; icon: Icon; end?: boolean };
+/** action: nav disembunyikan bila peran tidak boleh membuka halamannya (BL-60). */
+type NavItem = { sub: string; label: string; icon: Icon; end?: boolean; action?: OrgAction };
 
 const items: NavItem[] = [
   { sub: "", label: pt("nav.overview"), icon: ChartBarIcon, end: true },
   { sub: "events", label: pt("nav.events"), icon: CalendarIcon },
   { sub: "dana", label: pt("nav.funds"), icon: WalletIcon },
   { sub: "refund", label: t("nav.panel.refundCases"), icon: ArrowUUpLeftIcon },
-  { sub: "tinjauan-pembayaran", label: pt("nav.paymentReview"), icon: ListChecksIcon },
-  { sub: "audit", label: pt("nav.audit"), icon: ListMagnifyingGlassIcon },
+  {
+    sub: "tinjauan-pembayaran",
+    label: pt("nav.paymentReview"),
+    icon: ListChecksIcon,
+    action: "paymentReview",
+  },
+  { sub: "anggota", label: pt("nav.members"), icon: UsersThreeIcon },
+  { sub: "audit", label: pt("nav.audit"), icon: ListMagnifyingGlassIcon, action: "viewAudit" },
   { sub: "pengaturan", label: pt("nav.settings"), icon: GearSixIcon },
 ];
 
@@ -53,6 +64,11 @@ function OrgName({ orgId }: { orgId: string }) {
  */
 export default function PanelLayout() {
   const orgId = useOrgId();
+  const role = useOrgRole(orgId);
+  // Selagi peran dimuat, item berperan ditahan agar tidak muncul lalu hilang.
+  const visible = items.filter(
+    (item) => !item.action || (role.role ? role.can(item.action) : false),
+  );
   return (
     <RequireAuth>
       <div className="mx-auto w-full max-w-[72rem] px-4 pt-6 sm:px-6 md:pt-8 lg:px-8">
@@ -69,6 +85,9 @@ export default function PanelLayout() {
               <div className="font-display text-lg leading-6 font-extrabold tracking-[-0.01em]">
                 <OrgName orgId={orgId} />
               </div>
+              <div className="mt-1.5">
+                <RoleBadge orgId={orgId} />
+              </div>
             </div>
           </div>
           <Link to="/panel" className={buttonVariants({ variant: "secondary", size: "sm" })}>
@@ -82,7 +101,7 @@ export default function PanelLayout() {
           className="-mx-4 mt-5 overflow-x-auto px-4 pt-1 pb-2 sm:-mx-6 sm:px-6 lg:mx-0 lg:overflow-visible lg:px-0"
         >
           <ul className="flex w-max gap-2">
-            {items.map((item) => (
+            {visible.map((item) => (
               <li key={item.sub} className="shrink-0">
                 <NavLink to={panelPath(orgId, item.sub)} end={item.end} className={pillNavClass}>
                   <item.icon aria-hidden="true" weight="bold" />

@@ -15,7 +15,9 @@ import {
   validateContact,
 } from "@/features/panel/event/contact";
 import { eventFieldByCode, problemCode, problemText } from "@/features/panel/event/errors";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { Card, FormError, PageHeader } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { useOrgId } from "@/pages/panel/guard";
@@ -29,6 +31,7 @@ export default function OrgSettings() {
   const orgId = useOrgId();
   const contact = useOrgContact(orgId);
   const save = useUpdateOrgContact(orgId);
+  const canManage = useOrgRole(orgId).can("manageEvent");
   const [values, setValues] = useState<ContactForm | null>(null);
   const [errors, setErrors] = useState<ContactErrors>({});
   const [formError, setFormError] = useState("");
@@ -40,7 +43,7 @@ export default function OrgSettings() {
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!values) return;
+    if (!values || !canManage) return;
     const errs = validateContact(values);
     setErrors(errs);
     setFormError("");
@@ -88,17 +91,25 @@ export default function OrgSettings() {
               {pt("orgSettings.contact.body")}
             </p>
             {formError ? <FormError>{formError}</FormError> : null}
-            <ContactFields
-              idPrefix="org"
-              values={values}
-              errors={errors}
-              onChange={(key, val) => setValues((prev) => (prev ? { ...prev, [key]: val } : prev))}
-            />
-            <div className="flex justify-end">
-              <Button type="submit" variant="teal" loading={save.isPending}>
-                {pt("orgSettings.save")}
-              </Button>
-            </div>
+            <RoleNotice orgId={orgId} action="manageEvent" />
+            {/* Peran tanpa hak ubah (BL-60): isian tetap terbaca tetapi dinonaktifkan. */}
+            <fieldset disabled={!canManage} className="m-0 min-w-0 border-0 p-0">
+              <ContactFields
+                idPrefix="org"
+                values={values}
+                errors={errors}
+                onChange={(key, val) =>
+                  setValues((prev) => (prev ? { ...prev, [key]: val } : prev))
+                }
+              />
+            </fieldset>
+            {canManage ? (
+              <div className="flex justify-end">
+                <Button type="submit" variant="teal" loading={save.isPending}>
+                  {pt("orgSettings.save")}
+                </Button>
+              </div>
+            ) : null}
           </form>
         </Card>
       ) : null}

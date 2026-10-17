@@ -6,6 +6,7 @@ package org
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 	"uuid"
 
@@ -18,9 +19,15 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
 )
 
-// Register mendaftarkan rute paket org. Rute panel /orgs/{orgID}/... milik
-// paket domain masing-masing; paket ini hanya menyediakan Membership.
-func Register(r *httpx.Registrar, d deps.Deps) {}
+// Register mendaftarkan rute kelola anggota org (BL-60). Rute panel
+// /orgs/{orgID}/... lain milik paket domain masing-masing.
+func Register(r *httpx.Registrar, d deps.Deps) {
+	h := &membersHandler{d: d}
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/members", httpx.AllRoles, h.list)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/members", httpx.OrgRole(httpx.RoleKetua), h.add)
+	r.HandleOrg(http.MethodPatch, "/orgs/{orgID}/members/{userID}", httpx.OrgRole(httpx.RoleKetua), h.updateRole)
+	r.HandleOrg(http.MethodDelete, "/orgs/{orgID}/members/{userID}", httpx.OrgRole(httpx.RoleKetua), h.remove)
+}
 
 // Querier adalah subset pgxpool.Pool/db.Tx yang dipakai paket ini.
 type Querier interface {
@@ -54,29 +61,39 @@ func NewMembershipWith(q Querier, audit AuditFunc) *Membership {
 // request adalah admin efektif (userID yang sama) dan org ada; akses admin
 // lintas org itu dicatat di audit.
 func (m *Membership) IsMember(ctx context.Context, orgID, userID uuid.UUID) (bool, error) {
-	var member, exists bool
+	_, ok, err := m.MemberRole(ctx, orgID, userID)
+	return ok, err
+}
+
+// MemberRole (authn.OrgRoleResolver) mengembalikan peran userID di orgID.
+// Admin efektif non-anggota pada org yang ada mendapat member=true dengan
+// role "" setelah aksesnya diaudit (admin.cross_org_access); audit gagal =
+// akses ditolak (fail-closed).
+func (m *Membership) MemberRole(ctx context.Context, orgID, userID uuid.UUID) (string, bool, error) {
+	var role *string
+	var exists bool
 	err := m.q.QueryRow(ctx, `SELECT
-		EXISTS (SELECT 1 FROM org_members WHERE org_id = $1::uuid AND user_id = $2::uuid),
+		(SELECT role FROM org_members WHERE org_id = $1::uuid AND user_id = $2::uuid),
 		EXISTS (SELECT 1 FROM organizations WHERE id = $1::uuid)`,
-		orgID.String(), userID.String()).Scan(&member, &exists)
+		orgID.String(), userID.String()).Scan(&role, &exists)
 	if err != nil {
-		return false, err
+		return "", false, err
 	}
-	if member {
-		return true, nil
+	if role != nil {
+		return *role, true, nil
 	}
 	p, ok := authn.PrincipalFrom(ctx)
 	if !exists || m.audit == nil || !ok || !p.IsAdmin || p.UserID != userID {
-		return false, nil
+		return "", false, nil
 	}
 	oid, uid := orgID, userID
 	if err := m.audit(ctx, audit.Entry{
 		ActorType: "admin", ActorID: userID.String(), SourceSystem: "panel", Action: "admin.cross_org_access",
 		EntityType: "organization", EntityID: orgID.String(), SubjectUserID: &uid, OrgID: &oid,
 	}); err != nil {
-		return false, err
+		return "", false, err
 	}
-	return true, nil
+	return "", true, nil
 }
 
 // Org adalah ringkasan organisasi.

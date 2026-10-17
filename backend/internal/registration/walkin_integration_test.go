@@ -126,7 +126,7 @@ func (e *wkEnv) org(slug, code string, members ...string) string {
 		e.t.Fatal(err)
 	}
 	for _, m := range members {
-		e.exec(`INSERT INTO org_members (org_id, user_id) VALUES ($1::uuid, $2::uuid)`, id, m)
+		e.exec(`INSERT INTO org_members (org_id, user_id, role) VALUES ($1::uuid, $2::uuid, 'ketua')`, id, m)
 	}
 	return id
 }

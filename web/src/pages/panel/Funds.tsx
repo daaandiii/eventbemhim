@@ -40,6 +40,7 @@ import {
   NOTE_MAX,
 } from "@/features/panel/finance/format";
 import type { FinanceLedgerEntry, FundsSource } from "@/features/panel/finance/types";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { OrgEvent } from "@/features/panel/types";
 import {
   Card,
@@ -49,6 +50,7 @@ import {
   selectClass,
   tableButtonClass,
 } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { datetimeLocalToIso, formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
@@ -392,6 +394,7 @@ export default function Funds() {
   const orgId = useOrgId();
   const me = usePanelMe();
   const demo = Boolean(me.data?.is_demo);
+  const canFinance = useOrgRole(orgId).can("finance");
   const events = useOrgEvents(orgId);
   const [eventId, setEventId] = useState("");
   const ledger = useLedger(orgId, eventId);
@@ -452,7 +455,7 @@ export default function Funds() {
       key: "actions",
       header: pt("fin.col.actions"),
       cell: (r) =>
-        canReverse(r) ? (
+        canFinance && canReverse(r) ? (
           <Button
             size="sm"
             variant="ghost"
@@ -475,40 +478,43 @@ export default function Funds() {
         title={pt("funds.title")}
         chip={demo ? <DemoChip /> : null}
         actions={
-          <>
-            <Button variant="secondary" onClick={() => setKind("sponsor")}>
-              <PlusIcon aria-hidden="true" weight="bold" />
-              {pt("funds.addSponsor")}
-            </Button>
-            <Button variant="secondary" onClick={() => setKind("expense")}>
-              <PlusIcon aria-hidden="true" weight="bold" />
-              {pt("funds.addExpense")}
-            </Button>
-            <Button variant="secondary" onClick={() => setKind("payout")}>
-              <BankIcon aria-hidden="true" weight="bold" />
-              {pt("fin.payout.open")}
-            </Button>
-            <Button
-              variant="outline"
-              loading={exporting}
-              onClick={async () => {
-                setExporting(true);
-                try {
-                  await exportLedger(orgId, eventId);
-                  toast(pt("funds.exported"));
-                } catch (err) {
-                  toast(financeError(err), "danger");
-                } finally {
-                  setExporting(false);
-                }
-              }}
-            >
-              <DownloadSimpleIcon aria-hidden="true" weight="bold" />
-              {pt("funds.export")}
-            </Button>
-          </>
+          canFinance ? (
+            <>
+              <Button variant="secondary" onClick={() => setKind("sponsor")}>
+                <PlusIcon aria-hidden="true" weight="bold" />
+                {pt("funds.addSponsor")}
+              </Button>
+              <Button variant="secondary" onClick={() => setKind("expense")}>
+                <PlusIcon aria-hidden="true" weight="bold" />
+                {pt("funds.addExpense")}
+              </Button>
+              <Button variant="secondary" onClick={() => setKind("payout")}>
+                <BankIcon aria-hidden="true" weight="bold" />
+                {pt("fin.payout.open")}
+              </Button>
+              <Button
+                variant="outline"
+                loading={exporting}
+                onClick={async () => {
+                  setExporting(true);
+                  try {
+                    await exportLedger(orgId, eventId);
+                    toast(pt("funds.exported"));
+                  } catch (err) {
+                    toast(financeError(err), "danger");
+                  } finally {
+                    setExporting(false);
+                  }
+                }}
+              >
+                <DownloadSimpleIcon aria-hidden="true" weight="bold" />
+                {pt("funds.export")}
+              </Button>
+            </>
+          ) : undefined
         }
       />
+      <RoleNotice orgId={orgId} action="finance" />
       <label className={cn(fieldLabelClass, "max-w-sm")}>
         {pt("funds.event")}
         <select

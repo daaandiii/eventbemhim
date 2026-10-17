@@ -139,7 +139,7 @@ func (e *env) org(slug, code string, members ...uuid.UUID) uuid.UUID {
 	id := uuid.NewV7()
 	e.exec(`INSERT INTO organizations (id, slug, name, short_code) VALUES ($1::uuid, $2, $3, $4)`, id.String(), slug, "Org "+slug, code)
 	for _, m := range members {
-		e.exec(`INSERT INTO org_members (org_id, user_id) VALUES ($1::uuid, $2::uuid)`, id.String(), m.String())
+		e.exec(`INSERT INTO org_members (org_id, user_id, role) VALUES ($1::uuid, $2::uuid, 'ketua')`, id.String(), m.String())
 	}
 	return id
 }

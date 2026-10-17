@@ -20,7 +20,7 @@ func pass(h http.Handler) http.Handler { return h }
 
 func newRouter(s *Service) chi.Router {
 	r := chi.NewRouter()
-	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Admin: pass, httpx.Participant: pass, httpx.OrgMember: pass, httpx.Internal: pass})
+	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Admin: pass, httpx.Participant: pass, httpx.OrgMember: httpx.KetuaGuard(pass), httpx.Internal: pass})
 	s.Routes(reg)
 	if err := reg.CheckPolicies(); err != nil {
 		panic(err)

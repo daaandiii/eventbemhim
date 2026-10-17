@@ -26,6 +26,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
 	"github.com/daaandiii/eventbemhim/backend/internal/deps"
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
+	"github.com/daaandiii/eventbemhim/backend/internal/org"
 	"github.com/daaandiii/eventbemhim/backend/internal/registration"
 	"github.com/daaandiii/eventbemhim/backend/internal/reqctx"
 )
@@ -386,6 +387,7 @@ type memberView struct {
 	UserID   string    `json:"user_id"`
 	Email    string    `json:"email"`
 	FullName string    `json:"full_name"`
+	Role     string    `json:"role"`
 	AddedBy  *string   `json:"added_by"`
 	AddedAt  time.Time `json:"added_at"`
 }
@@ -424,7 +426,7 @@ func (h *handler) listMembers(w http.ResponseWriter, r *http.Request) {
 		if err := orgExists(ctx, tx, orgID); err != nil {
 			return err
 		}
-		rows, err := tx.Query(ctx, `SELECT m.org_id::text, m.user_id::text, u.email::text, u.full_name, m.added_by::text, m.added_at
+		rows, err := tx.Query(ctx, `SELECT m.org_id::text, m.user_id::text, u.email::text, u.full_name, m.role, m.added_by::text, m.added_at
 			FROM org_members m JOIN users u ON u.id = m.user_id
 			WHERE m.org_id = $1::uuid ORDER BY m.added_at, m.user_id`, orgID.String())
 		if err != nil {
@@ -433,7 +435,7 @@ func (h *handler) listMembers(w http.ResponseWriter, r *http.Request) {
 		defer rows.Close()
 		for rows.Next() {
 			var v memberView
-			if err := rows.Scan(&v.OrgID, &v.UserID, &v.Email, &v.FullName, &v.AddedBy, &v.AddedAt); err != nil {
+			if err := rows.Scan(&v.OrgID, &v.UserID, &v.Email, &v.FullName, &v.Role, &v.AddedBy, &v.AddedAt); err != nil {
 				return err
 			}
 			items = append(items, v)
@@ -459,12 +461,8 @@ func (h *handler) listMembers(w http.ResponseWriter, r *http.Request) {
 
 type memberCreate struct {
 	Email string `json:"email"`
+	Role  string `json:"role,omitempty"`
 }
-
-var (
-	errUserNotEligible = errors.New("pengguna tidak memenuhi syarat")
-	errAlreadyMember   = errors.New("sudah anggota")
-)
 
 func (h *handler) addMember(w http.ResponseWriter, r *http.Request) {
 	orgID, ok := orgParam(r)
@@ -476,55 +474,56 @@ func (h *handler) addMember(w http.ResponseWriter, r *http.Request) {
 	if !httpx.DecodeOrProblem(w, r, &req) {
 		return
 	}
-	email := strings.ToLower(strings.TrimSpace(req.Email))
-	if email == "" || len(email) > 254 || !strings.Contains(email, "@") {
+	email := org.NormalizeEmail(req.Email)
+	if email == "" {
 		httpx.Problem(w, r, http.StatusBadRequest, "INVALID_EMAIL", "Format email tidak valid.")
 		return
 	}
+	var role httpx.Role
+	if req.Role != "" {
+		var ok bool
+		if role, ok = httpx.ParseRole(req.Role); !ok {
+			httpx.Problem(w, r, http.StatusUnprocessableEntity, "INVALID_ROLE", "Pilih peran: ketua, bendahara, sekretaris, gerbang, atau anggota.")
+			return
+		}
+	}
 	ctx := r.Context()
 	actor, _ := reqctx.ActorFrom(ctx)
+	var addedBy *uuid.UUID
+	if id, perr := uuid.Parse(actor.ID); perr == nil {
+		addedBy = &id
+	}
 	var v memberView
 	err := h.db.InTx(ctx, func(tx *db.Tx) error {
-		if err := orgExists(ctx, tx, orgID); err != nil {
+		if err := org.LockOrg(ctx, tx, orgID); err != nil {
 			return err
 		}
-		var userText, fullName, emailOut string
-		err := tx.QueryRow(ctx, `SELECT id::text, full_name, email::text FROM users
-			WHERE email = $1 AND erased_at IS NULL AND email_verified_at IS NOT NULL`, email).Scan(&userText, &fullName, &emailOut)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errUserNotEligible
+		if role == "" {
+			// Bawaan: anggota pertama/tanpa ketua menjadi ketua agar org tidak tanpa ketua (BL-60).
+			n, err := org.KetuaCount(ctx, tx, orgID)
+			if err != nil {
+				return err
+			}
+			role = httpx.RoleAnggota
+			if n == 0 {
+				role = httpx.RoleKetua
+			}
 		}
+		m, err := org.AddMember(ctx, tx, orgID, email, role, addedBy, h.now())
 		if err != nil {
 			return err
 		}
-		var addedBy any
-		if _, perr := uuid.Parse(actor.ID); perr == nil {
-			addedBy = actor.ID
-		}
-		err = tx.QueryRow(ctx, `INSERT INTO org_members (org_id, user_id, added_by, added_at)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4) ON CONFLICT DO NOTHING
-			RETURNING org_id::text, user_id::text, added_by::text, added_at`,
-			orgID.String(), userText, addedBy, h.now()).Scan(&v.OrgID, &v.UserID, &v.AddedBy, &v.AddedAt)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return errAlreadyMember
-		}
-		if err != nil {
-			return err
-		}
-		v.Email, v.FullName = emailOut, fullName
-		uid, _ := uuid.Parse(userText)
-		e := entry(ctx, "admin.org_member.added", nil)
-		e.EntityType, e.EntityID, e.OrgID, e.SubjectUserID = "org_member", orgID.String()+"/"+userText, &orgID, &uid
+		v = memberView{OrgID: m.OrgID, UserID: m.UserID, Email: m.Email, FullName: m.FullName, Role: m.Role, AddedBy: m.AddedBy, AddedAt: m.AddedAt}
+		uid, _ := uuid.Parse(m.UserID)
+		e := entry(ctx, "admin.org_member.added", map[string]any{"role": string(role)})
+		e.EntityType, e.EntityID, e.OrgID, e.SubjectUserID = "org_member", orgID.String()+"/"+m.UserID, &orgID, &uid
 		tx.Audit(e)
 		return nil
 	})
 	switch {
-	case errors.Is(err, errOrgNotFound):
+	case errors.Is(err, org.ErrNotFound):
 		orgNotFound(w, r)
-	case errors.Is(err, errUserNotEligible):
-		httpx.Problem(w, r, http.StatusUnprocessableEntity, "USER_NOT_ELIGIBLE", "Pengguna dengan email tersebut belum terdaftar atau belum memverifikasi email.")
-	case errors.Is(err, errAlreadyMember):
-		httpx.Problem(w, r, http.StatusConflict, "ALREADY_MEMBER", "Pengguna sudah menjadi anggota org ini.")
+	case err != nil && org.WriteMemberError(w, r, err):
 	case err != nil:
 		h.internalError(w, r, "add member", err)
 	default:
@@ -547,20 +546,40 @@ func (h *handler) removeMember(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	err = h.db.InTx(ctx, func(tx *db.Tx) error {
-		tag, err := tx.Exec(ctx, `DELETE FROM org_members WHERE org_id = $1::uuid AND user_id = $2::uuid`, orgID.String(), userID.String())
+		if err := org.LockOrg(ctx, tx, orgID); err != nil {
+			if errors.Is(err, org.ErrNotFound) {
+				return errNotMember
+			}
+			return err
+		}
+		var role string
+		err := tx.QueryRow(ctx, `DELETE FROM org_members WHERE org_id = $1::uuid AND user_id = $2::uuid RETURNING role`,
+			orgID.String(), userID.String()).Scan(&role)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return errNotMember
+		}
 		if err != nil {
 			return err
 		}
-		if tag.RowsAffected() == 0 {
-			return errNotMember
+		// Org yang masih punya anggota wajib punya ketua (BL-60); anggota terakhir boleh dikeluarkan.
+		var left, ketua int
+		if err := tx.QueryRow(ctx, `SELECT count(*)::int, count(*) FILTER (WHERE role = 'ketua')::int
+			FROM org_members WHERE org_id = $1::uuid`, orgID.String()).Scan(&left, &ketua); err != nil {
+			return err
 		}
-		e := entry(ctx, "admin.org_member.removed", nil)
+		if left > 0 && ketua == 0 {
+			return org.ErrLastKetua
+		}
+		e := entry(ctx, "admin.org_member.removed", map[string]any{"role": role})
 		e.EntityType, e.EntityID, e.OrgID, e.SubjectUserID = "org_member", orgID.String()+"/"+userID.String(), &orgID, &userID
 		tx.Audit(e)
 		return nil
 	})
 	if errors.Is(err, errNotMember) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Anggota tidak ditemukan.")
+		return
+	}
+	if err != nil && org.WriteMemberError(w, r, err) {
 		return
 	}
 	if err != nil {

@@ -1,6 +1,9 @@
 import { type ComponentType, lazy, Suspense } from "react";
 import type { RouteObject } from "react-router";
 import { PageLoading } from "@/components/PageLoading";
+import { RequireOrgAction } from "@/features/panel/RoleNotice";
+import type { OrgAction } from "@/features/panel/roles";
+import { useOrgId } from "@/pages/panel/guard";
 
 /*
  * Rute panel panitia. Dipasang di bawah segmen "panel":
@@ -28,11 +31,30 @@ const Receipt = lazy(() => import("@/pages/panel/Receipt"));
 const EventCertificates = lazy(() => import("@/pages/panel/EventCertificates"));
 const EventFinance = lazy(() => import("@/pages/panel/EventFinance"));
 const EventAnnouncements = lazy(() => import("@/pages/panel/EventAnnouncements"));
+const Members = lazy(() => import("@/pages/panel/Members"));
 
 function page(Component: ComponentType) {
   return (
     <Suspense fallback={<PageLoading />}>
       <Component />
+    </Suspense>
+  );
+}
+
+/** Halaman yang hanya boleh dibuka peran tertentu (BL-60): peran lain melihat keadaan tanpa akses. */
+function Gated({ action, Component }: { action: OrgAction; Component: ComponentType }) {
+  const orgId = useOrgId();
+  return (
+    <RequireOrgAction orgId={orgId} action={action}>
+      <Component />
+    </RequireOrgAction>
+  );
+}
+
+function gated(Component: ComponentType, action: OrgAction) {
+  return (
+    <Suspense fallback={<PageLoading />}>
+      <Gated action={action} Component={Component} />
     </Suspense>
   );
 }
@@ -57,10 +79,11 @@ export const panelOrgRoutes: RouteObject[] = [
   { path: "peserta/:userId", element: page(Participant360) },
   { path: "dana", element: page(Funds) },
   { path: "refund", element: page(Refunds) },
-  { path: "audit", element: page(Audit) },
+  { path: "anggota", element: page(Members) },
+  { path: "audit", element: gated(Audit, "viewAudit") },
   { path: "pengaturan", element: page(OrgSettings) },
-  { path: "tinjauan-pembayaran", element: page(PaymentReview) },
-  { path: "pembayaran/:paymentId/kuitansi", element: page(Receipt) },
+  { path: "tinjauan-pembayaran", element: gated(PaymentReview, "paymentReview") },
+  { path: "pembayaran/:paymentId/kuitansi", element: gated(Receipt, "receipt") },
 ];
 
 /** Rute panel relatif terhadap "/panel": pemilih org di indeks, panel org di ":orgId". */

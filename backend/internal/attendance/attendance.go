@@ -36,13 +36,13 @@ const GateOpenBefore = 3 * time.Hour
 func Register(r *httpx.Registrar, d deps.Deps) {
 	h := &handler{d: d}
 	base := "/orgs/{orgID}/events/{eventId}"
-	r.Handle(http.MethodPost, base+"/gates", httpx.OrgMember, h.createGate)
-	r.Handle(http.MethodGet, base+"/gates", httpx.OrgMember, h.listGates)
-	r.Handle(http.MethodDelete, base+"/gates/{deviceID}", httpx.OrgMember, h.deleteGate)
-	r.Handle(http.MethodGet, base+"/gates/scans", httpx.OrgMember, h.recentScans)
-	r.Handle(http.MethodPost, base+"/gates/resync", httpx.OrgMember, h.resync)
-	r.Handle(http.MethodGet, base+"/attendance-summary", httpx.OrgMember, h.summary)
-	r.Handle(http.MethodPost, base+"/attendances/manual", httpx.OrgMember, h.manual)
+	r.HandleOrg(http.MethodPost, base+"/gates", httpx.OrgRole(httpx.RoleKetua, httpx.RoleGerbang), h.createGate)
+	r.HandleOrg(http.MethodGet, base+"/gates", httpx.AllRoles, h.listGates)
+	r.HandleOrg(http.MethodDelete, base+"/gates/{deviceID}", httpx.OrgRole(httpx.RoleKetua, httpx.RoleGerbang), h.deleteGate)
+	r.HandleOrg(http.MethodGet, base+"/gates/scans", httpx.AllRoles, h.recentScans)
+	r.HandleOrg(http.MethodPost, base+"/gates/resync", httpx.OrgRole(httpx.RoleKetua, httpx.RoleGerbang), h.resync)
+	r.HandleOrg(http.MethodGet, base+"/attendance-summary", httpx.AllRoles, h.summary)
+	r.HandleOrg(http.MethodPost, base+"/attendances/manual", httpx.OrgRole(httpx.RoleKetua, httpx.RoleGerbang), h.manual)
 }
 
 type handler struct{ d deps.Deps }

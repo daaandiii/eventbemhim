@@ -13,7 +13,9 @@ import {
   useResendTicketEmail,
 } from "@/features/panel/participants/api";
 import { emailStateBadge, pesertaErrorMessage } from "@/features/panel/participants/format";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { Disclosure } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime } from "@/lib/idfmt";
 
 function SummaryRow({ label, summary }: { label: string; summary: EmailSummary }) {
@@ -75,6 +77,7 @@ export function RegistrationEmailStatus({
 }) {
   const emails = useRegistrationEmails(orgId, registrationId);
   const resend = useResendTicketEmail(orgId, registrationId);
+  const canResend = useOrgRole(orgId).can("announce");
   const [message, setMessage] = useState<{ tone: "ok" | "error"; text: string } | null>(null);
   const [lastResend, setLastResend] = useState<TicketEmailResend | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,7 +129,9 @@ export function RegistrationEmailStatus({
       <SummaryRow label={pt("pp.email.ticket")} summary={data.ticket} />
       <SummaryRow label={pt("pp.email.certificate")} summary={data.certificate} />
 
-      {erased ? null : (
+      {erased ? null : !canResend ? (
+        <RoleNotice orgId={orgId} action="announce" />
+      ) : (
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
             <Button

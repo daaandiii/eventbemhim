@@ -9,7 +9,14 @@ import { Field, Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { t } from "@/copy/id";
-import { PageHeader, tableButtonClass, textLinkClass } from "@/features/panel/ui";
+import { isOrgRole, ORG_ROLES, roleLabel } from "@/features/panel/roles";
+import {
+  fieldLabelClass,
+  PageHeader,
+  selectClass,
+  tableButtonClass,
+  textLinkClass,
+} from "@/features/panel/ui";
 import { formatDateShort } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
@@ -34,6 +41,7 @@ export default function OrgMembersPage() {
   const add = useAddMember(orgId);
   const remove = useRemoveMember(orgId);
   const [email, setEmail] = useState("");
+  const [role, setRole] = useState("");
   const [emailError, setEmailError] = useState<string>();
   const [target, setTarget] = useState<OrgMember | null>(null);
 
@@ -45,12 +53,16 @@ export default function OrgMembersPage() {
       return;
     }
     setEmailError(undefined);
-    add.mutate(value, {
-      onSuccess: () => {
-        toast(t("admin.members.added"));
-        setEmail("");
+    add.mutate(
+      { email: value, role: role || undefined },
+      {
+        onSuccess: () => {
+          toast(t("admin.members.added"));
+          setEmail("");
+          setRole("");
+        },
       },
-    });
+    );
   };
 
   const confirmRemove = () => {
@@ -75,6 +87,11 @@ export default function OrgMembersPage() {
       cell: (m) => <span className="font-bold">{m.full_name}</span>,
     },
     { key: "email", header: t("admin.members.col.email"), cell: (m) => m.email },
+    {
+      key: "role",
+      header: t("admin.members.col.role"),
+      cell: (m) => (isOrgRole(m.role) ? roleLabel[m.role] : (m.role ?? "-")),
+    },
     {
       key: "added",
       header: t("admin.members.col.added"),
@@ -131,6 +148,17 @@ export default function OrgMembersPage() {
             />
           )}
         </Field>
+        <label className={cn(fieldLabelClass, "sm:w-52")}>
+          {t("admin.members.role")}
+          <select value={role} onChange={(e) => setRole(e.target.value)} className={selectClass}>
+            <option value="">{t("admin.members.roleAuto")}</option>
+            {ORG_ROLES.map((r) => (
+              <option key={r} value={r}>
+                {roleLabel[r]}
+              </option>
+            ))}
+          </select>
+        </label>
         <Button
           type="submit"
           className="sm:mt-[26px]"

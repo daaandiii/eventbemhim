@@ -616,6 +616,9 @@ export const id = {
   "admin.members.col.name": "Nama",
   "admin.members.col.email": "Email",
   "admin.members.col.added": "Ditambahkan",
+  "admin.members.col.role": "Peran",
+  "admin.members.role": "Peran",
+  "admin.members.roleAuto": "Otomatis (ketua bila belum ada)",
   "admin.members.empty": "Belum ada panitia. Tambahkan dengan email akun yang sudah terverifikasi.",
   "admin.integration.lead":
     "Kesehatan tiap sistem, antrean pesan, pesan gagal, dan alur yang macet. Masalah di sini tidak menghentikan pendaftaran, tetapi perlu ditindaklanjuti.",
@@ -757,6 +760,8 @@ export const id = {
   "err.timeout": "Server terlalu lama merespons. Coba lagi sebentar lagi.",
   "err.401": "Sesi Anda berakhir. Silakan masuk lagi.",
   "err.403": "Anda tidak punya akses ke halaman ini.",
+  "err.forbiddenRole":
+    "Peran Anda di organisasi ini tidak mengizinkan tindakan ini. Hubungi ketua organisasi.",
   "err.404.title": "Halaman tidak ditemukan",
   "err.404.body": "Periksa alamatnya, atau kembali ke beranda.",
   "err.409": "Data ini baru saja berubah. Muat ulang untuk melihat versi terbaru.",

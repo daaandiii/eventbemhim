@@ -33,9 +33,17 @@ type PrincipalLoader interface {
 	LoadPrincipal(ctx context.Context, userID uuid.UUID, tv int) (*Principal, error)
 }
 
-// OrgMembership memeriksa keanggotaan org. Diimplementasi paket auth (A2-auth).
+// OrgMembership memeriksa keanggotaan org. Diimplementasi paket org.
 type OrgMembership interface {
 	IsMember(ctx context.Context, orgID, userID uuid.UUID) (bool, error)
+}
+
+// OrgRoleResolver (opsional) memberi peran anggota (BL-60). member true dan
+// role "" berarti admin efektif non-anggota (aksesnya sudah diaudit).
+// Implementasi OrgMembership tanpa antarmuka ini diperlakukan sebagai ketua
+// (dipakai fake di tes lama).
+type OrgRoleResolver interface {
+	MemberRole(ctx context.Context, orgID, userID uuid.UUID) (role string, member bool, err error)
 }
 
 type ctxKey int
@@ -147,7 +155,8 @@ func RequireAdmin(next http.Handler) http.Handler {
 const OrgParam = "orgID"
 
 // RequireOrgMember (policy OrgMember) meloloskan anggota org pada URL param
-// {orgID}. Non-anggota mendapat 404 agar keberadaan org tidak bocor.
+// {orgID}. Non-anggota mendapat 404 agar keberadaan org tidak bocor. Peran
+// anggota disimpan sebagai httpx.OrgAccess untuk pemeriksa peran (HandleOrg).
 func RequireOrgMember(m OrgMembership) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -161,7 +170,14 @@ func RequireOrgMember(m OrgMembership) func(http.Handler) http.Handler {
 				httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Organisasi tidak ditemukan.")
 				return
 			}
-			member, err := m.IsMember(r.Context(), orgID, p.UserID)
+			var role string
+			var member bool
+			if rr, ok := m.(OrgRoleResolver); ok {
+				role, member, err = rr.MemberRole(r.Context(), orgID, p.UserID)
+			} else {
+				member, err = m.IsMember(r.Context(), orgID, p.UserID)
+				role = string(httpx.RoleKetua)
+			}
 			if err != nil {
 				httpx.Problem(w, r, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE", "Layanan sedang sibuk. Silakan coba lagi.")
 				return
@@ -170,7 +186,9 @@ func RequireOrgMember(m OrgMembership) func(http.Handler) http.Handler {
 				httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Organisasi tidak ditemukan.")
 				return
 			}
-			next.ServeHTTP(w, r)
+			parsed, known := httpx.ParseRole(role)
+			access := httpx.OrgAccess{Role: parsed, Member: known, Admin: p.IsAdmin}
+			next.ServeHTTP(w, r.WithContext(httpx.WithOrgAccess(r.Context(), access)))
 		})
 	}
 }

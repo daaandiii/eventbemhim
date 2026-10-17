@@ -645,7 +645,7 @@ func (e *prodEnv) testStatusAndResend(t *testing.T) {
 			next.ServeHTTP(w, r.WithContext(authn.WithPrincipal(r.Context(), p)))
 		})
 	}
-	rr := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: inject, httpx.Participant: inject,
+	rr := httpx.NewRegistrar(chi.NewRouter(), map[httpx.Policy]httpx.Guard{httpx.OrgMember: httpx.KetuaGuard(inject), httpx.Participant: inject,
 		httpx.Admin: inject, httpx.Internal: inject})
 	notify.Register(rr, deps.Deps{DB: e.d, Log: e.log, Clock: deps.SystemClock{}})
 	call := func(method, path string) (int, map[string]any, http.Header) {

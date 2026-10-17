@@ -29,8 +29,10 @@ import {
 import { LiveAttendance } from "@/features/panel/components";
 import { entryMethodLabel } from "@/features/panel/format";
 import { WalkinDialog } from "@/features/panel/participants/WalkinDialog";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import type { OrgEvent } from "@/features/panel/types";
 import { Card, FormError, Section, selectClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatClock, formatNumber } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
 
@@ -140,6 +142,7 @@ function WalkinCard({ orgId, event }: { orgId: string; event: OrgEvent }) {
 /** Kehadiran event: penghitung langsung, ringkasan, cara masuk, walk-in, check-in manual. */
 export default function Attendance() {
   const { event, orgId } = useEventOutlet();
+  const role = useOrgRole(orgId);
   const me = usePanelMe();
   const demo = Boolean(me.data?.is_demo);
   const summary = useAttendanceSummary(orgId, event.id, 15_000);
@@ -217,8 +220,18 @@ export default function Attendance() {
           </div>
         ) : null}
       </Section>
-      {event.status === "published" ? <WalkinCard orgId={orgId} event={event} /> : null}
-      {event.status === "published" ? <ManualCheckin orgId={orgId} eventId={event.id} /> : null}
+      {event.status === "published" && role.can("walkin") ? (
+        <WalkinCard orgId={orgId} event={event} />
+      ) : null}
+      {event.status === "published" && role.can("gate") ? (
+        <ManualCheckin orgId={orgId} eventId={event.id} />
+      ) : null}
+      {event.status === "published" ? (
+        <>
+          <RoleNotice orgId={orgId} action="walkin" />
+          <RoleNotice orgId={orgId} action="gate" />
+        </>
+      ) : null}
     </div>
   );
 }

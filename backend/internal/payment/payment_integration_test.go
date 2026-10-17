@@ -160,7 +160,7 @@ func newRouter(s *Service) http.Handler {
 			next.ServeHTTP(w, req)
 		})
 	}
-	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Participant: guard, httpx.OrgMember: guard,
+	reg := httpx.NewRegistrar(r, map[httpx.Policy]httpx.Guard{httpx.Participant: guard, httpx.OrgMember: httpx.KetuaGuard(guard),
 		httpx.Admin: guard, httpx.Internal: guard})
 	Routes(reg, s)
 	ledger.Register(reg, deps.Deps{DB: s.DB, Log: s.Log})

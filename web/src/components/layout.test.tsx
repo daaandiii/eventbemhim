@@ -21,6 +21,7 @@ function loginWithPanel() {
           org_id: "11111111-1111-4111-8111-111111111111",
           org_slug: "bem-unipi",
           org_name: "BEM UNIPI",
+          role: "ketua",
           added_at: "2026-10-01T00:00:00Z",
         },
       ],

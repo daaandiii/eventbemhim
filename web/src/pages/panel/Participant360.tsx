@@ -27,6 +27,7 @@ import { paymentMethodLabel } from "@/features/panel/participants/format";
 import { ManualPaymentDialog } from "@/features/panel/participants/ManualPaymentDialog";
 import type { P360Registration, TimelineItem } from "@/features/panel/types";
 import { Card, Section, textLinkClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
@@ -55,7 +56,9 @@ function StatusCard({
   const paidPayment = item.payments.find(
     (p) => Boolean((p as { paid_at?: string | null }).paid_at) || p.status.toUpperCase() === "PAID",
   );
-  const canManual = reg.status === "pending_payment" && reg.amount_idr > 0;
+  const role = useOrgRole(orgId);
+  const canManual = role.can("finance") && reg.status === "pending_payment" && reg.amount_idr > 0;
+  const canReceipt = role.can("receipt");
   const [manualOpen, setManualOpen] = useState(false);
   return (
     <article className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-card">
@@ -121,9 +124,9 @@ function StatusCard({
           </dd>
         </div>
       </dl>
-      {paidPayment || canManual ? (
+      {(paidPayment && canReceipt) || canManual ? (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-4 md:px-6">
-          {paidPayment ? (
+          {paidPayment && canReceipt ? (
             <Link
               to={panelPath(orgId, `pembayaran/${paidPayment.id}/kuitansi`)}
               className={textLinkClass}

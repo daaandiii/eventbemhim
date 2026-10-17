@@ -17,7 +17,7 @@ func TestRouterPolicies(t *testing.T) {
 	h := newRouter(log, fakeDB{}, routerOpts{mount: func(r *httpx.Registrar) {
 		app.Routes(r, deps.Deps{Log: log})
 		r.Handle(http.MethodGet, "/uji-peserta", httpx.Participant, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
-		r.Handle(http.MethodGet, "/orgs/{orgID}/uji-x", httpx.OrgMember, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
+		r.HandleOrg(http.MethodGet, "/orgs/{orgID}/uji-x", httpx.AllRoles, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) })
 	}})
 	for path, want := range map[string]int{"/api/v1/uji-peserta": 401, "/api/v1/orgs/abc/uji-x": 401, "/api/v1/ping": 200} {
 		w := httptest.NewRecorder()

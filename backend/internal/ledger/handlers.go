@@ -33,18 +33,18 @@ type handler struct {
 // rekonsiliasi, pengecualian refund, ringkasan LPJ, dan laporan pembayaran event.
 func Register(r *httpx.Registrar, d deps.Deps) {
 	h := &handler{d: d}
-	r.Handle(http.MethodGet, "/orgs/{orgID}/ledger", httpx.OrgMember, h.list)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/ledger/sponsor", httpx.OrgMember, h.manual(KindSponsor, DirIn))
-	r.Handle(http.MethodPost, "/orgs/{orgID}/ledger/expense", httpx.OrgMember, h.manual(KindExpense, DirOut))
-	r.Handle(http.MethodPost, "/orgs/{orgID}/ledger/payout", httpx.OrgMember, h.payout)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/ledger/{entryID}/reverse", httpx.OrgMember, h.reverse)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/ledger/export", httpx.OrgMember, h.export)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/ledger/reconciliation", httpx.OrgMember, h.reconciliation)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/refunds", httpx.OrgMember, h.refunds)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/refunds/{refundID}/mark-completed", httpx.OrgMember, h.markCompleted)
-	r.Handle(http.MethodPost, "/orgs/{orgID}/refunds/{refundID}/decide", httpx.OrgMember, h.decideRefund)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/finance-summary", httpx.OrgMember, h.financeSummary)
-	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/payments/export", httpx.OrgMember, h.paymentReport)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/ledger", httpx.AllRoles, h.list)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/ledger/sponsor", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.manual(KindSponsor, DirIn))
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/ledger/expense", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.manual(KindExpense, DirOut))
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/ledger/payout", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.payout)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/ledger/{entryID}/reverse", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.reverse)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/ledger/export", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.export)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/ledger/reconciliation", httpx.AllRoles, h.reconciliation)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/refunds", httpx.AllRoles, h.refunds)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/refunds/{refundID}/mark-completed", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.markCompleted)
+	r.HandleOrg(http.MethodPost, "/orgs/{orgID}/refunds/{refundID}/decide", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.decideRefund)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/finance-summary", httpx.AllRoles, h.financeSummary)
+	r.HandleOrg(http.MethodGet, "/orgs/{orgID}/events/{eventId}/payments/export", httpx.OrgRole(httpx.RoleKetua, httpx.RoleBendahara), h.paymentReport)
 }
 
 func (h *handler) now() time.Time {

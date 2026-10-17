@@ -27,7 +27,7 @@ const (
 	policyInvalid Policy = iota
 	Public               // tanpa autentikasi
 	Participant          // pengguna login (Bearer JWT)
-	OrgMember            // anggota org pada URL param {orgID}
+	OrgMember            // anggota org pada URL param {orgID} dengan peran (HandleOrg)
 	Admin                // admin efektif
 	HMACTripay           // callback Tripay; handler memverifikasi signature
 	HMACAbsensi          // webhook Absensi (Standard Webhooks); handler memverifikasi
@@ -62,6 +62,8 @@ type Registrar struct {
 	router chi.Router
 	guards map[Policy]Guard
 	routes map[string]Policy // "METHOD /api/v1/pattern"
+	// orgRoles mencatat himpunan peran rute OrgMember (HandleOrg, BL-60).
+	orgRoles map[string]RoleSet
 }
 
 // passthrough dipakai policy yang verifikasinya ada di handler (HMAC) atau
@@ -78,7 +80,7 @@ func NewRegistrar(r chi.Router, guards map[Policy]Guard) *Registrar {
 			g[p] = fn
 		}
 	}
-	return &Registrar{router: r, guards: g, routes: map[string]Policy{}}
+	return &Registrar{router: r, guards: g, routes: map[string]Policy{}, orgRoles: map[string]RoleSet{}}
 }
 
 // Router mengembalikan router root.
@@ -94,8 +96,16 @@ func fullPattern(pattern string) string {
 	return Prefix + pattern
 }
 
-// Handle mendaftarkan handler dengan policy p di Prefix+pattern.
+// Handle mendaftarkan handler dengan policy p di Prefix+pattern. Rute
+// OrgMember wajib lewat HandleOrg (dengan himpunan peran); Handle panic.
 func (r *Registrar) Handle(method, pattern string, p Policy, h http.HandlerFunc) {
+	if p == OrgMember {
+		panic(fmt.Sprintf("httpx: rute org %s %s wajib didaftarkan lewat HandleOrg dengan peran", method, pattern))
+	}
+	r.handle(method, pattern, p, h)
+}
+
+func (r *Registrar) handle(method, pattern string, p Policy, h http.Handler) {
 	guard, ok := r.guards[p]
 	if p == policyInvalid || !ok {
 		panic(fmt.Sprintf("httpx: rute %s %s tanpa guard untuk policy %s", method, pattern, p))
@@ -115,17 +125,28 @@ func (r *Registrar) PolicyOf(method, fullRoute string) (Policy, bool) {
 	return p, ok
 }
 
+// orgRoutePrefix adalah awalan rute panel org; semuanya wajib ber-peran.
+const orgRoutePrefix = Prefix + "/orgs/{orgID}"
+
 // CheckPolicies menelusuri router (chi.Walk) dan mengembalikan error bila ada
-// rute di bawah Prefix yang tidak didaftarkan lewat Handle.
+// rute di bawah Prefix yang tidak didaftarkan lewat Handle/HandleOrg, atau
+// rute di bawah /orgs/{orgID} yang bukan OrgMember dengan himpunan peran.
 func (r *Registrar) CheckPolicies() error {
-	var missing []string
+	var missing, noRole []string
 	err := chi.Walk(r.router, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		route = strings.TrimSuffix(route, "/*")
 		if route != Prefix && !strings.HasPrefix(route, Prefix+"/") {
 			return nil
 		}
-		if _, ok := r.PolicyOf(method, route); !ok {
+		p, ok := r.PolicyOf(method, route)
+		if !ok {
 			missing = append(missing, method+" "+route)
+			return nil
+		}
+		if route == orgRoutePrefix || strings.HasPrefix(route, orgRoutePrefix+"/") || p == OrgMember {
+			if s, ok := r.OrgRolesOf(method, route); p != OrgMember || !ok || s == 0 {
+				noRole = append(noRole, method+" "+route)
+			}
 		}
 		return nil
 	})
@@ -134,6 +155,9 @@ func (r *Registrar) CheckPolicies() error {
 	}
 	if len(missing) > 0 {
 		return fmt.Errorf("rute tanpa policy: %s", strings.Join(missing, ", "))
+	}
+	if len(noRole) > 0 {
+		return fmt.Errorf("rute org tanpa kebijakan peran: %s", strings.Join(noRole, ", "))
 	}
 	return nil
 }

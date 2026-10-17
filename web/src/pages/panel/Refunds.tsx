@@ -39,7 +39,9 @@ import {
   rupiah,
 } from "@/features/panel/finance/format";
 import type { RefundCase, RefundStatusFilter } from "@/features/panel/finance/types";
+import { RoleNotice } from "@/features/panel/RoleNotice";
 import { FormError, PageHeader, tableButtonClass, tableLinkClass } from "@/features/panel/ui";
+import { useOrgRole } from "@/features/panel/useOrgRole";
 import { formatDateTime } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { panelPath, useOrgId } from "@/pages/panel/guard";
@@ -209,6 +211,7 @@ export default function Refunds() {
   const [status, setStatus] = useState<RefundStatusFilter>("pending");
   const cases = useRefundCases(orgId, status);
   const pendingCount = useRefundCount(orgId, "pending");
+  const canFinance = useOrgRole(orgId).can("finance");
   const [target, setTarget] = useState<{ row: RefundCase; mode: Mode } | null>(null);
   const rows = cases.data?.pages.flatMap((p) => p.items) ?? [];
   const total = cases.data?.pages[0]?.pagination?.total;
@@ -319,7 +322,7 @@ export default function Refunds() {
       header: pt("fin.col.actions"),
       cell: (r) => (
         <div className="flex flex-col items-start gap-1">
-          {r.status === "pending" ? (
+          {canFinance && r.status === "pending" ? (
             <Button
               size="sm"
               variant="outline"
@@ -330,7 +333,7 @@ export default function Refunds() {
               {pt("fin.decide.open")}
             </Button>
           ) : null}
-          {r.status === "declined" ? (
+          {canFinance && r.status === "declined" ? (
             <Button
               size="sm"
               variant="outline"
@@ -341,14 +344,18 @@ export default function Refunds() {
               {pt("fin.complete.open")}
             </Button>
           ) : null}
-          <Link
-            to={panelPath(orgId, `pembayaran/${r.payment_id}/kuitansi`)}
-            className={tableLinkClass}
-            aria-label={pt("fin.receipt.linkFor", { nama: r.participant_name })}
-          >
-            <ReceiptIcon aria-hidden="true" weight="bold" className="size-4" />
-            {pt("fin.receipt.link")}
-          </Link>
+          {canFinance ? (
+            <Link
+              to={panelPath(orgId, `pembayaran/${r.payment_id}/kuitansi`)}
+              className={tableLinkClass}
+              aria-label={pt("fin.receipt.linkFor", { nama: r.participant_name })}
+            >
+              <ReceiptIcon aria-hidden="true" weight="bold" className="size-4" />
+              {pt("fin.receipt.link")}
+            </Link>
+          ) : (
+            <span className="text-sm text-muted-foreground">-</span>
+          )}
         </div>
       ),
     },
@@ -357,6 +364,7 @@ export default function Refunds() {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader title={pt("fin.refunds.title")} lead={pt("fin.refunds.lead")} />
+      <RoleNotice orgId={orgId} action="finance" />
       <Alert tone="info" icon={InfoIcon} title={pt("fin.policy.title")}>
         <p>{pt("fin.policy.body")}</p>
         <p className="mt-1">{pt("fin.policy.tripay")}</p>
