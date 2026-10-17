@@ -43,6 +43,7 @@ test('ieeeEntry: standar memuat DOI dan tanggal akses, materi kuliah tanpa URL',
 test('groupFileName membersihkan placeholder dan spasi', () => {
   assert.equal(groupFileName({ kelompok: { nomor: 3, nama: 'Gate3 Integrators' } }), 'Tugas_Kelompok3_Gate3Integrators');
   assert.equal(groupFileName({ kelompok: { nomor: 3, nama: '[[ISI]]' } }), 'Tugas_Kelompok3_NamaKelompok');
+  assert.equal(groupFileName({ kelompok: { nomor: 3, nama: '' } }), 'Tugas_Kelompok3');
 });
 
 test('riskLevel mengikuti matriks Tabel I-2 NIST SP 800-30 Rev. 1', () => {

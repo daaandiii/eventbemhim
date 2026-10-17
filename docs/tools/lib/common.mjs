@@ -50,10 +50,20 @@ export function loadIdentity(dir = LAPORAN) {
 
 /** Nama kelompok aman untuk nama berkas: huruf/angka saja, spasi dihapus. */
 export function groupFileName(identity) {
-  const raw = (identity?.kelompok?.nama || 'NamaKelompok').trim();
-  const clean = raw.replace(/\[\[.*?\]\]|\[|\]/g, '').replace(/[^A-Za-z0-9]+/g, '');
   const nomor = identity?.kelompok?.nomor ?? 3;
+  const nama = identity?.kelompok?.nama;
+  // nama kosong ("") = kelompok tanpa nama: cukup Tugas_Kelompok<N> (keputusan user 17-10).
+  if (typeof nama === 'string' && nama.trim() === '') return `Tugas_Kelompok${nomor}`;
+  const raw = (nama || 'NamaKelompok').trim();
+  const clean = raw.replace(/\[\[.*?\]\]|\[|\]/g, '').replace(/[^A-Za-z0-9]+/g, '');
   return `Tugas_Kelompok${nomor}_${clean || 'NamaKelompok'}`;
+}
+
+/** Label kelompok di cover: "Kelompok N" atau "Kelompok N: Nama" bila nama diisi. */
+export function groupLabel(identity) {
+  const k = identity?.kelompok || {};
+  const nama = typeof k.nama === 'string' ? k.nama.trim() : '';
+  return nama ? `Kelompok ${k.nomor ?? ''}: ${nama}` : `Kelompok ${k.nomor ?? ''}`;
 }
 
 /** constants.json -> { key: value } (nilai bisa string/angka). */

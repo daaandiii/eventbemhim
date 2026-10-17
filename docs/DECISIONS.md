@@ -51,3 +51,10 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 
 - Dosen menyetujui semua penyesuaian ("menyesuaikan saja"): Tripay sebagai pengganti anjuran Midtrans/Xendit, kelompok 7 orang, cara hitung batas 20 halaman, dan kebijakan AI. Laporan dan ADR cukup menyebut penyesuaian ini tanpa butir "menunggu konsultasi".
 - Wawancara panitia tidak diwajibkan ketentuan dosen (Bab 2 hanya meminta analisis current state dan pain points). Placeholder wawancara dihapus; Bab 2 memakai uraian studi kasus pada dokumen tugas, dengan langkah yang tidak disebut dokumen ditandai "asumsi".
+
+## Identitas laporan dan privasi (user, 2026-10-17 malam)
+
+- Tanpa nama kelompok: cover menulis "Kelompok 3", nama berkas `Tugas_Kelompok3.pdf/.pptx` (identitas `kelompok.nama` = "").
+- Tanggal pengumpulan belum pasti (setelah UTS): cover memakai "Oktober 2026"; render ulang bila tanggal pasti diketahui.
+- Data tujuh anggota + NPM lengkap di `docs/laporan/identitas.local.json` (gitignored).
+- Pemberitahuan privasi: pengendali tetap "Panitia penyelenggara (contoh: BEM UNIPI / HIMA Teknologi Informasi)" seperti versi saat ini (pilihan a); BL-12 hanya memperbarui sisi faktual bila perlu.

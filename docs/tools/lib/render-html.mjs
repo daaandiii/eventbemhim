@@ -3,6 +3,7 @@
 // mendekati hasil Word.
 import fs from 'node:fs';
 import path from 'node:path';
+import { groupLabel } from './common.mjs';
 import { isLabeledItem, runsText } from './markdown.mjs';
 import { columnWidths } from './render-docx.mjs';
 
@@ -146,7 +147,7 @@ export function coverHtml(identity, opts = {}) {
 <p class="judul">Studi Kasus: ${escHtml(k.studi_kasus || '')}</p>
 ${logo}
 <p>Disusun oleh:</p>
-<p><strong>Kelompok ${escHtml(k.nomor ?? '')}: ${escHtml(k.nama || '')}</strong></p>
+<p><strong>${escHtml(groupLabel(identity))}</strong></p>
 <table class="anggota"><tbody><tr><td><strong>Nama</strong></td><td><strong>NPM</strong></td></tr>${anggota}</tbody></table>
 <p>Dosen Pengampu: ${escHtml(identity.dosen || '')}</p>
 <p class="inst">PROGRAM STUDI ${escHtml((inst.prodi || '').toUpperCase())}<br>${escHtml((inst.fakultas || '').toUpperCase())}<br>${escHtml(inst.kampus || '')}<br>${escHtml(inst.tahun_akademik || '')}</p>

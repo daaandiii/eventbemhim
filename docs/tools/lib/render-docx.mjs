@@ -8,6 +8,7 @@ import {
   AlignmentType, BorderStyle, Document, Footer, HeightRule, ImageRun, LevelFormat, LineRuleType, PageNumber, Paragraph,
   ShadingType, Table, TableCell, TableOfContents, TableRow, TextRun, WidthType,
 } from 'docx';
+import { groupLabel } from './common.mjs';
 import { isLabeledItem } from './markdown.mjs';
 import { imageSize } from './images.mjs';
 
@@ -217,7 +218,7 @@ export function coverParagraphs(identity, { logo } = {}) {
   ];
   if (logo && fs.existsSync(logo)) out.push(imageParagraph(logo, 4.5, { keepNext: false }));
   out.push(c('Disusun oleh:', { before: 240 }));
-  out.push(c(`Kelompok ${k.nomor ?? ''}: ${k.nama || ''}`, { bold: true }));
+  out.push(c(groupLabel(identity), { bold: true }));
   const rows = [['Nama', 'NPM'], ...(identity.anggota || []).map((a) => [a.nama, a.npm])].map(
     (r, i) =>
       new TableRow({

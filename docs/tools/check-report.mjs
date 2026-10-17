@@ -60,7 +60,7 @@ export function analyzePages(pages, { identity, maxPages = 19, final = false } =
   // Cover: 4 unsur.
   const cover = (pages[0] || '').replace(/\s+/g, ' ');
   const unsur = {
-    'nama kelompok': /Kelompok\s+\d+\s*:\s*\S+/.test(cover),
+    'nama kelompok': /Kelompok\s+\d+/.test(cover),
     'anggota + NPM': /\bNPM\b/.test(cover) && (identity?.anggota || []).some((a) => cover.includes(a.nama)),
     'studi kasus': /Studi Kasus/i.test(cover),
     tanggal: /Tanggal\s*:/.test(cover),
