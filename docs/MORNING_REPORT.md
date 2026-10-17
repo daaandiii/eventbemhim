@@ -1,6 +1,6 @@
 # MORNING REPORT — Eventbemhim
 
-> Laporan bergulir, diperbarui orkestrator di setiap milestone/gate. Pembaruan terakhir: **2026-10-17 07:35 WIB**.
+> Laporan bergulir, diperbarui orkestrator di setiap milestone/gate. Pembaruan terakhir: **2026-10-17 07:50 WIB** (FINAL).
 
 ## Status
 
@@ -12,18 +12,18 @@
 | G2 06:30 | Irisan vertikal API + CLI | TERCAPAI 05:49, diverifikasi ulang 06:31 (20 PASS) |
 | G3 07:30 | Feature freeze | TERCAPAI 07:30 (`91e3993`) |
 | G4 08:30 | Dokumen final | TERCAPAI 07:40: PDF 19 halaman (2,71 MB), PPTX 15 slide (830 detik), semua pemeriksaan lulus |
-| G5 08:50 | Tag `demo-ready` | menunggu |
+| G5 08:50 | Tag `demo-ready` | TERCAPAI 07:46 (tag `demo-ready` di `42fb0f9`) |
 
-| Definition of Done (`make dod`) | Status 07:19 |
+| Definition of Done (`make dod`) | Status 07:44 (semua PASS) |
 |---|---|
 | D1 compose sehat, satu port 127.0.0.1:3017 | PASS |
 | D2 endpoint publik 200, internal & /metrics 404 | PASS |
-| D3a E2E lokal + semua templat email | PASS (vertical-slice 20/20, email-flows 16/16) |
-| D3b Tripay sandbox nyata + mailtest ≤2 email | PASS: Tripay nyata; mailtest terkirim 1 email ke admin pukul 07:28 (cek kotak masuk Anda) |
+| D3a E2E lokal + semua templat email | PASS (vertical-slice 20/20, email-flows 16/16, 9 templat email) |
+| D3b Tripay sandbox nyata + mailtest ≤2 email | PASS: 38 transaksi Tripay sandbox nyata; mailtest 1 email ke admin pukul 07:28 (cek kotak masuk Anda) |
 | D4 `make test` & `make e2e` + CI | PASS (335 tes lulus, CI `main` hijau, Playwright 20/20) |
 | D5 keamanan | PASS (gitleaks 0, PII bersih, TestSecurity 10/10, 0 temuan high terbuka) |
 | D6 dokumen | PASS: laporan 19 hlm + slide 15 final dari metrik nyata (399/399 uji lulus); berkas di `docs/laporan/final/` (tidak di-commit) |
-| D7 atribusi + laporan pagi | diperbarui dengan laporan ini |
+| D7 atribusi + laporan pagi | PASS: semua commit atas nama Anda tanpa trailer, `main` terdorong |
 
 Yang sudah dibangun:
 - **Core (Go):**
@@ -70,7 +70,7 @@ make dod                            # tabel Definition of Done
 
 Simulasi bayar lokal (callback bertanda tangan): `docker compose --profile tools run --rm -T tripaysim -reference <REFERENSI> -fetch -scenario paid` (butuh `TRIPAY_CALLBACK_VERIFY=off`, sudah diset di `.env` lokal).
 
-Disarankan sebelum demo: `make demo-reset DEMO_MODE=true CONFIRM=1`. Perintah ini menyegarkan jadwal Event A dan membersihkan event `e2e-*` sisa uji; data demo lain dibuat ulang. Sengaja belum dijalankan karena destruktif.
+Data demo sudah di-reset bersih oleh orkestrator sekitar pukul 07:55 (`make demo-reset`), jadi sisa event uji `e2e-*` sudah hilang. Jadwal Event A dihitung relatif dari waktu reset dan berlangsung ±8 jam. Sebelum demo di kelas nanti, jalankan lagi `make demo-reset DEMO_MODE=true CONFIRM=1` agar jadwalnya segar. Perintah ini menghapus data demo, jadi hanya untuk mesin demo.
 
 ## Langkah manual
 
@@ -125,7 +125,7 @@ Rincian lengkap ada di `docs/ops/manual-steps.md`.
 2. **Pernyataan AI di laporan:** sesuai keputusan Anda, tidak dicantumkan.
 3. **Akses repo untuk dosen:** kolaborator di repo personal selalu mendapat akses tulis. Akses baca saja butuh organisasi GitHub.
 4. **Kapan email ke semua peserta boleh aktif** (lihat Langkah manual nomor 6).
-5. **Apakah perlu `make demo-reset` sebelum demo** (disarankan).
+5. **Kapan menjalankan `make demo-reset`** lagi menjelang demo di kelas, agar jadwal Event A segar.
 
 ## Placeholder tersisa
 

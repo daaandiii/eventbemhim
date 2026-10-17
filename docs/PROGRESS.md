@@ -12,10 +12,11 @@
 | G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | TERCAPAI 05:49 (vertical-slice 20/20, bd8f547); diverifikasi ulang 06:31: 20 PASS 0 FAIL |
 | G3 | 07:30 | FEATURE FREEZE | TERCAPAI 07:30 (91e3993; make e2e 20+16+20, dod D1-D6 PASS) |
 | G4 | 08:30 | M10b dokumen final dari kondisi nyata | TERCAPAI 07:40 (PDF 19 hlm 2,71 MB; PPTX 15 slide 830 dtk; check:report/format/claims/refs LULUS; e607521) |
-| G5 | 08:50 | M11b + tag `demo-ready` | menunggu |
+| G5 | 08:50 | M11b + tag `demo-ready` | TERCAPAI 07:46 (make dod D1-D7 PASS 07:44; tag demo-ready @42fb0f9) |
 
 ## Sedang berjalan
 
+- 07:50 — **G5 tercapai** (tag demo-ready). Penutupan: make dod final, demo-reset data demo, prosedur DONE.
 - 07:43 — G4 tercapai 07:40; tes flaky DLQ diperbaiki (4995209); `make dod` penuh berjalan untuk G5 (log: artifacts/dod-g5.log).
 - 07:30 — **G3 freeze** `91e3993`; mailtest 1 email terkirim (D3b); MORNING_REPORT lengkap (D7). Berikutnya: docs-final-g4 (G4 08:30), lalu M11b + tag demo-ready (G5 08:50).
 - 06:01 — Workflow **Gelombang 2** berjalan: task `ws0tj33oy`, run `wf_a7ad61b5-04e` (Tahap 1: w-panel, w-admin-core, api-gaps, seed-dod, docs-m10, pdp-ops; Tahap 2: sec-m9, e2e-playwright; integ-g3; docs-final-g4). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang2-eventbemhim-wf_a7ad61b5-04e.js`.
@@ -45,7 +46,7 @@
 - [x] M8 Pengujian (07:19)
 - [x] M9 Hardening (07:19)
 - [x] M10a Draf dokumen / M10b Final (07:40)
-- [ ] M11a Freeze / M11b Final
+- [x] M11a Freeze / M11b Final (07:46)
 
 ## SHOULD (§10.3) — status
 
