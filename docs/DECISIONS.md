@@ -37,3 +37,12 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 - **Biner `claude`** adalah symlink berversi (auto-update ke 2.1.302 pukul 04:10; sesi berjalan tetap 2.1.301). Deteksi sesi hidup memakai PID + lstart, bukan `pgrep -x`.
 - **Render PDF laporan**: karena otomasi Word timeout, PDF final dirender lewat Chrome/Playwright (channel chrome) dari HTML ber-CSS cetak A4 (margin 4/3/3/3 cm, Times New Roman 12, spasi 1,5) yang isinya sama dengan DOCX (docx-js). DOCX tetap dihasilkan sebagai sumber editable. Bila pagi hari Word sudah bisa diotomasi, `make laporan WORD=1` boleh dipakai untuk render ulang. Jumlah halaman dicek pada PDF final.
 - **Disk** 13 GiB bebas saat T0 (snapshot TM bertambah ke 11). Tidak ada yang dihapus (keputusan user); disk-guard aktif.
+
+## Keputusan user siap produksi (2026-10-17 ±11:55 WIB)
+
+- **Kebijakan refund: tiket tidak dapat di-refund** atas permintaan peserta. Tidak ada pembatalan oleh peserta untuk registrasi lunas (BL-76 dibatalkan) dan tidak ada formulir rekening peserta. Default orkestrator yang dicatat ke user: tiga pengecualian tetap dicatat sistem untuk diputuskan manual oleh panitia (dikembalikan di luar sistem atau tidak dikembalikan, dengan alasan, diaudit): pembayaran ganda, pembayaran terlambat saat kuota penuh, dan event dibatalkan penyelenggara. Alasannya, Tripay tidak punya API refund, kasus itu bukan kesalahan peserta, dan klausula baku yang menolak pengembalian uang dibatasi UU 8/1999 Pasal 18. Checkout akan meminta persetujuan "tiket tidak dapat di-refund" (dicatat di consents, purpose terms).
+- **Cloudflare tetap SSL Flexible.** Risiko diterima user: lalu lintas Cloudflare → origin tidak terenkripsi. Konsekuensi teknis: origin/gateway tidak boleh me-redirect http→https atau bergantung pada `X-Forwarded-Proto=https` (risiko redirect loop); flag Secure cookie tetap dari skema `PUBLIC_BASE_URL`.
+- **Rotasi kredensial dikerjakan user sendiri** (BL-20).
+- **Tanpa tujuan backup di luar host**: backup terenkripsi lokal di server dengan retensi; tujuan remote opsional.
+- **URL belum dibagikan ke peserta.** Pembukaan email untuk semua penerima dan `DEMO_MODE=false` di server menunggu konfirmasi user.
+- **Tugas kuliah tetap wajib tuntas**, termasuk laporan, slide, demo, dan cara pengumpulannya (`docs/ops/pengumpulan.md`). Dokumen dirender ulang setelah fitur siap produksi masuk.
