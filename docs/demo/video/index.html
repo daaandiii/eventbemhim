@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>EventBEMHIM motion</title>
+<style>
+@font-face { font-family: 'Bricolage'; font-weight: 600; src: url('/web/node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bricolage'; font-weight: 700; src: url('/web/node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Bricolage'; font-weight: 800; src: url('/web/node_modules/@fontsource/bricolage-grotesque/files/bricolage-grotesque-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 500; src: url('/web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-500-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 600; src: url('/web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-600-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 700; src: url('/web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-700-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Jakarta'; font-weight: 800; src: url('/web/node_modules/@fontsource/plus-jakarta-sans/files/plus-jakarta-sans-latin-800-normal.woff2') format('woff2'); }
+@font-face { font-family: 'Mono'; font-weight: 600; src: url('/web/node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2') format('woff2'); }
+
+:root {
+  --ink: #0F2A22; --ink2: #163A2F; --ink3: #1E4A3D; --out: #0B1F19;
+  --teal: #0A6370; --teal2: #074D57; --teal3: #0D7888;
+  --lime: #D4F06A; --lime2: #A8C445;
+  --bg: #F2F6F5; --paper: #FFFFFF; --mist: #DCE7E4;
+  --rust: #8A2B0B; --rust2: #5C1C07;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #0F2A22; }
+body { font-family: 'Jakarta', 'Avenir Next', 'Helvetica Neue', sans-serif; color: var(--bg); -webkit-font-smoothing: antialiased; }
+#stage { position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; background: var(--ink); }
+#cam { position: absolute; inset: 0; transform-origin: 50% 50%; }
+.scene { position: absolute; inset: 0; overflow: hidden; }
+.abs { position: absolute; }
+.disp { font-family: 'Bricolage', 'Avenir Next Condensed', sans-serif; font-weight: 800; letter-spacing: -0.02em; line-height: .95; }
+.kicker { font-family: 'Jakarta', sans-serif; font-weight: 800; font-size: 22px; letter-spacing: .22em; text-transform: uppercase; display: flex; align-items: center; gap: 16px; white-space: nowrap; }
+.kicker::before { content: ''; width: 44px; height: 4px; border-radius: 2px; background: currentColor; display: block; }
+.mask { overflow: hidden; display: block; padding: 0.06em 0.12em 0.14em 0.04em; margin: -0.06em -0.12em -0.14em -0.04em; }
+.mask > .line { display: block; will-change: transform; white-space: nowrap; }
+.outline-num { font-family: 'Bricolage', sans-serif; font-weight: 800; color: transparent; -webkit-text-fill-color: transparent; -webkit-text-stroke: 3px currentColor; line-height: .9; }
+#overlay, #trans, #grain, #vig, #flash { position: absolute; inset: 0; pointer-events: none; }
+#grain { mix-blend-mode: overlay; background-size: 512px 512px; }
+#vig { background: radial-gradient(ellipse 75% 70% at 50% 46%, rgba(0,0,0,0) 58%, rgba(4,16,12,.55) 100%); }
+#flash { background: #fff; opacity: 0; }
+.panel { position: absolute; top: -50%; height: 200%; width: 160%; left: 0; transform-origin: 0 50%; }
+.bar { position: absolute; top: 0; height: 100%; }
+svg { overflow: visible; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="cam"><div id="root" class="scene"></div></div>
+  <div id="vig"></div>
+  <div id="grain"></div>
+  <div id="trans"></div>
+  <div id="flash"></div>
+</div>
+<script type="module" src="./comp.js"></script>
+</body>
+</html>

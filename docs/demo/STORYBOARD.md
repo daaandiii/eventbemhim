@@ -11,7 +11,7 @@ Sumber: PLAN.md §10.6 (storyboard demo ≤4:30) dan §10.7 (seed dan data demo)
 | Akun | `make demo-accounts`: peserta `peserta@example.com`, panitia `panitia.bem@example.com`, admin = alamat pertama `ADMIN_EMAILS`; sandi = `DEMO_PASSWORD` di `.env` (tidak ditampilkan di layar) |
 | Peramban | Chrome 1280 x 720, zoom 100%, bahasa Indonesia, mode tamu (tanpa ekstensi, tanpa riwayat) |
 | Pemindai | UI absensi di `/absensi/` pada jendela kedua; pada rekaman manual pakai input manual kode pendek tiket atau pindai QR dari layar ponsel; kamera palsu dari berkas Y4M hanya untuk rekaman otomatis |
-| Rekaman | skrip `record-demo.mjs` (PLAN §10.6, butir SHOULD) belum dibuat; sementara rekam layar manual (QuickTime atau OBS) 1280 x 720, 25 fps, caption ditambahkan saat penyuntingan; encode libx264 crf 20 yuv420p +faststart; cek `ffprobe` ≤ 270 detik; MP4 disimpan terpisah dari PPTX |
+| Rekaman | skrip `docs/demo/video/record-demo.mjs` + `assemble.mjs` (lihat `docs/demo/video/README.md`) menghasilkan video final otomatis; alternatif rekam layar manual (QuickTime atau OBS) 1280 x 720, 25 fps, caption ditambahkan saat penyuntingan; encode libx264 crf 20 yuv420p +faststart; cek `ffprobe` ≤ 270 detik; MP4 disimpan terpisah dari PPTX |
 
 Larangan di layar: sandi, token, kunci API, isi `.env`, alamat surel asli, dan nomor rekening. Kode tiket dan `request_id` boleh tampil karena data sintetis.
 
