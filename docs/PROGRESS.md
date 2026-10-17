@@ -16,6 +16,8 @@
 
 ## Sedang berjalan
 
+- 11:40 — **Siap produksi, fase 1 (backend/infra)** berjalan paralel: task `wiju80n0w`, run `wf_f7cfcbe5-293`, 8 jalur (A akun/pagar demo, B pembayaran, C email, D event/sertifikat, E1 peserta, E2 pemindai, F1 backup/deploy/CI, F2 observability) → review 2 lensa → perbaikan. Backlog: `.agent/backlog/prod-readiness.json` (87 butir). Fase 2 (bagian web + BL-84/85/86 + RBAC BL-60) menyusul setelah redesain B di-merge.
+- 11:00 — Redesain tampilan B (Teal Berani) berjalan: task `wgr5ylqnd`, run `wf_cca32f3e-f34`.
 - 07:50 — **G5 tercapai** (tag demo-ready). Penutupan: make dod final, demo-reset data demo, prosedur DONE.
 - 07:43 — G4 tercapai 07:40; tes flaky DLQ diperbaiki (4995209); `make dod` penuh berjalan untuk G5 (log: artifacts/dod-g5.log).
 - 07:30 — **G3 freeze** `91e3993`; mailtest 1 email terkirim (D3b); MORNING_REPORT lengkap (D7). Berikutnya: docs-final-g4 (G4 08:30), lalu M11b + tag demo-ready (G5 08:50).

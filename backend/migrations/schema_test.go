@@ -2,6 +2,7 @@ package migrations
 
 import (
 	"io/fs"
+	"regexp"
 	"sort"
 	"strings"
 	"testing"
@@ -14,14 +15,25 @@ func TestMigrationFilesWellFormed(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{
+	// Migrasi yang sudah rilis tidak boleh hilang, berganti nama, atau disisipi;
+	// migrasi baru wajib bernomor lebih besar dan bernama <5 digit>_<slug>.sql.
+	released := []string{
 		"00001_init.sql", "00002_platform.sql", "00010_identity.sql", "00020_events_registrations.sql",
 		"00030_payments_ledger.sql", "00040_tickets.sql", "00050_attendance_certificates.sql", "00060_views.sql",
 		"00070_event_slug.sql",
 	}
 	sort.Strings(names)
-	if strings.Join(names, ",") != strings.Join(want, ",") {
-		t.Fatalf("berkas migrasi = %v, mau %v", names, want)
+	if len(names) < len(released) || strings.Join(names[:len(released)], ",") != strings.Join(released, ",") {
+		t.Fatalf("berkas migrasi = %v, harus diawali %v", names, released)
+	}
+	wellNamed := regexp.MustCompile(`^\d{5}_[a-z0-9_]+\.sql$`)
+	for i, n := range names {
+		if !wellNamed.MatchString(n) {
+			t.Errorf("%s: nama migrasi harus <5 digit>_<slug>.sql", n)
+		}
+		if i > 0 && n[:5] == names[i-1][:5] {
+			t.Errorf("%s dan %s: nomor versi ganda", names[i-1], n)
+		}
 	}
 	for _, n := range names {
 		b, err := fs.ReadFile(FS, n)

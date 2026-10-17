@@ -30,6 +30,8 @@ web/playwright-report/
 docs/laporan/final/
 docs/slides/final/
 artifacts/
+# Penanda host demo (pagar seed/demo-reset); tidak boleh ikut ter-commit.
+.demo-host
 *.mp4
 *.webm
 *.y4m

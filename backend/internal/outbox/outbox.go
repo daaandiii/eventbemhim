@@ -33,6 +33,15 @@ const (
 	AuthResetRequested    = "auth.reset_requested"        // {auth_code_id}
 	AuthAccountExists     = "auth.account_exists"         // {user_id}
 	AuthGoogleLinked      = "auth.google_linked"          // {user_id}
+
+	// Siap produksi: diemisi paket pembayaran/event, dikonsumsi notifikasi.
+	PaymentPending    = "payment.pending"     // {payment_id} attempt UNPAID, instruksi bayar tersedia
+	PaymentReceived   = "payment.received"    // {payment_id} PAID terverifikasi
+	RefundCreated     = "refund.created"      // {refund_id}
+	RefundCompleted   = "refund.completed"    // {refund_id}
+	EventCancelled    = "event.cancelled"     // {event_id}
+	EventRescheduled  = "event.rescheduled"   // {event_id, version}
+	EventVenueChanged = "event.venue_changed" // {event_id, version}
 )
 
 // Event adalah satu pesan outbox.
