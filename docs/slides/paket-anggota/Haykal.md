@@ -1,4 +1,4 @@
-# Paket Presentasi: Haykal (USULAN)
+# Paket Presentasi: Haykal Dipanka (USULAN)
 
 Dibangkitkan `docs/tools/build-paket.mjs` dari `docs/slides/outline.json` dan `docs/slides/QA.md`; jangan disunting manual. Pembagian pembicara berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks.
 
@@ -54,7 +54,7 @@ Naskah: Jelaskan dekomposisi lima langkah [2] menjadi bounded context [10]. Tunj
 - *Gateway* nginx menjadi satu pintu masuk: *rate limit*, header keamanan, dan blokir *endpoint* internal dari publik.
 - PostgreSQL, RabbitMQ, dan basis data mitra hanya di jaringan internal; port publik 3017 (diagram topologi G3.4 di slide 9; berkasnya tercantum di Lampiran).
 
-Pendukung untuk: Q17 (pemilik Sobirin).
+Pendukung untuk: Q17 (pemilik Muhamad Sobirin).
 
 ## Cek sebelum tampil
 

@@ -1,4 +1,4 @@
-# Paket Presentasi: Dandi (USULAN)
+# Paket Presentasi: Muhamad Dandi Aulia (USULAN)
 
 Dibangkitkan `docs/tools/build-paket.mjs` dari `docs/slides/outline.json` dan `docs/slides/QA.md`; jangan disunting manual. Pembagian pembicara berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks.
 
@@ -36,7 +36,7 @@ Naskah: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup de
 
 ## Tanya jawab
 
-Pendukung untuk: Q2 (pemilik Rayhan).
+Pendukung untuk: Q2 (pemilik Rayhan Nur Fauzan).
 
 ## Cek sebelum tampil
 

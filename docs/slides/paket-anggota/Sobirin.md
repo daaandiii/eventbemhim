@@ -1,4 +1,4 @@
-# Paket Presentasi: Sobirin (USULAN)
+# Paket Presentasi: Muhamad Sobirin (USULAN)
 
 Dibangkitkan `docs/tools/build-paket.mjs` dari `docs/slides/outline.json` dan `docs/slides/QA.md`; jangan disunting manual. Pembagian pembicara berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks.
 
@@ -59,7 +59,7 @@ Naskah: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendafta
 - Metrik `registrations_stuck{stage}` dan `v_registration_lifecycle` menunjukkan tahap yang tertahan.
 - `correlation_id` dan `request_id` dipakai mencari jejak di *log* api, *worker*, dan *webhook* mitra; panel Integrasi menampilkan DLQ untuk dikirim ulang.
 
-Pendukung untuk: Q7 (pemilik Haykal).
+Pendukung untuk: Q7 (pemilik Haykal Dipanka).
 
 ## Cek sebelum tampil
 

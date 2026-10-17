@@ -1,4 +1,4 @@
-# Paket Presentasi: Eka (USULAN)
+# Paket Presentasi: Eka Wibawa (USULAN)
 
 Dibangkitkan `docs/tools/build-paket.mjs` dari `docs/slides/outline.json` dan `docs/slides/QA.md`; jangan disunting manual. Pembagian pembicara berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks.
 
@@ -56,7 +56,7 @@ Naskah: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara 
 - Kursi diambil dalam transaksi dengan `SELECT ... FOR UPDATE` pada baris *event*, lalu jumlah aktif dibandingkan kapasitas.
 - Kursi ditahan sementara (`hold_until`) selama pembayaran berjalan; kedaluwarsa dilepas oleh *sweeper*.
 
-Pendukung untuk: Q19 (pemilik Tomi).
+Pendukung untuk: Q19 (pemilik Muhamad Bustomi).
 
 ## Cek sebelum tampil
 

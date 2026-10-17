@@ -1,4 +1,4 @@
-# Paket Presentasi: Ihza (USULAN)
+# Paket Presentasi: Muhammad Ihza Fendriyani (USULAN)
 
 Dibangkitkan `docs/tools/build-paket.mjs` dari `docs/slides/outline.json` dan `docs/slides/QA.md`; jangan disunting manual. Pembagian pembicara berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks.
 

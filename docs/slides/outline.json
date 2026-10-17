@@ -27,10 +27,10 @@
         "Arsitektur dan Integrasi Sistem, kelas {{i.institusi.kelas}}"
       ],
       "gambar": "docs/laporan/img/unipi.png",
-      "pembicara": "Dandi",
+      "pembicara": "Muhamad Dandi Aulia",
       "durasi_detik": 20,
       "bab": "Cover",
-      "notes": "Dandi: Salam pembuka, perkenalan kelompok dan anggota, lalu sebutkan studi kasus event BEM/HIMA."
+      "notes": "Muhamad Dandi Aulia: Salam pembuka, perkenalan kelompok dan anggota, lalu sebutkan studi kasus event BEM/HIMA."
     },
     {
       "no": 2,
@@ -41,10 +41,10 @@
         "Contoh penyelenggara; belum diujicobakan pada kegiatan nyata"
       ],
       "gambar": null,
-      "pembicara": "Dandi",
+      "pembicara": "Muhamad Dandi Aulia",
       "durasi_detik": 45,
       "bab": "1.1, 1.2",
-      "notes": "Dandi: Jelaskan masalah silo data [@p1] [@p3], lalu tujuan T1 sampai T5. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata."
+      "notes": "Muhamad Dandi Aulia: Jelaskan masalah silo data [@p1] [@p3], lalu tujuan T1 sampai T5. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata."
     },
     {
       "no": 3,
@@ -55,10 +55,10 @@
         "Setiap pihak menyimpan datanya sendiri"
       ],
       "gambar": "docs/diagrams/png/G2.1.png",
-      "pembicara": "Rayhan",
+      "pembicara": "Rayhan Nur Fauzan",
       "durasi_detik": 45,
       "bab": "2.1",
-      "notes": "Rayhan: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi menunggu konfirmasi wawancara."
+      "notes": "Rayhan Nur Fauzan: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi menunggu konfirmasi wawancara."
     },
     {
       "no": 4,
@@ -70,10 +70,10 @@
         "PP6 data pribadi tanpa tata kelola → NFR-05"
       ],
       "gambar": null,
-      "pembicara": "Rayhan",
+      "pembicara": "Rayhan Nur Fauzan",
       "durasi_detik": 45,
       "bab": "2.2",
-      "notes": "Rayhan: Bacakan rantai pain, dampak, akar masalah, dan ID kebutuhan dari Tabel 2.4. Sebutkan bahwa FR dan NFR punya kriteria terukur di Tabel 2.5 dan 2.6."
+      "notes": "Rayhan Nur Fauzan: Bacakan rantai pain, dampak, akar masalah, dan ID kebutuhan dari Tabel 2.4. Sebutkan bahwa FR dan NFR punya kriteria terukur di Tabel 2.5 dan 2.6."
     },
     {
       "no": 5,
@@ -84,10 +84,10 @@
         "Inti modular monolith, mitra absensi terpisah, Tripay eksternal"
       ],
       "gambar": "docs/diagrams/png/G3.1.png",
-      "pembicara": "Haykal",
+      "pembicara": "Haykal Dipanka",
       "durasi_detik": 50,
       "bab": "3.1",
-      "notes": "Haykal: Jelaskan blueprint dari atas ke bawah: bisnis, aplikasi, data, teknologi [@p2]. Tunjuk lencana L1 sampai L4 dan artinya [@p5]."
+      "notes": "Haykal Dipanka: Jelaskan blueprint dari atas ke bawah: bisnis, aplikasi, data, teknologi [@p2]. Tunjuk lencana L1 sampai L4 dan artinya [@p5]."
     },
     {
       "no": 6,
@@ -98,10 +98,10 @@
         "Mitra tanpa akses DB inti (data coupling)"
       ],
       "gambar": "docs/diagrams/png/G3.2.png",
-      "pembicara": "Haykal",
+      "pembicara": "Haykal Dipanka",
       "durasi_detik": 50,
       "bab": "3.2",
-      "notes": "Haykal: Jelaskan dekomposisi lima langkah [@p3] menjadi bounded context [@p4]. Tunjukkan rantai event lunas, tiket terbit, hadir, sertifikat, serta dua ACL."
+      "notes": "Haykal Dipanka: Jelaskan dekomposisi lima langkah [@p3] menjadi bounded context [@p4]. Tunjukkan rantai event lunas, tiket terbit, hadir, sertifikat, serta dua ACL."
     },
     {
       "no": 7,
@@ -112,10 +112,10 @@
         "Midtrans/Xendit cukup adaptor baru lewat payment.Provider"
       ],
       "gambar": null,
-      "pembicara": "Eka",
+      "pembicara": "Eka Wibawa",
       "durasi_detik": 50,
       "bab": "3.3",
-      "notes": "Eka: Bandingkan pilihan dengan anjuran dosen (Node.js/Express, Python/FastAPI, PHP, SQLite, HTMX). Jelaskan ADR-0002 dan Branch by Abstraction [@p4]. Label: transaksi sandbox nyata + callback ditandatangani tripaysim."
+      "notes": "Eka Wibawa: Bandingkan pilihan dengan anjuran dosen (Node.js/Express, Python/FastAPI, PHP, SQLite, HTMX). Jelaskan ADR-0002 dan Branch by Abstraction [@p4]. Label: transaksi sandbox nyata + callback ditandatangani tripaysim."
     },
     {
       "no": 8,
@@ -126,10 +126,10 @@
         "Koreografi internal, koordinasi di batas sistem"
       ],
       "gambar": "docs/diagrams/png/G3.3.png",
-      "pembicara": "Eka",
+      "pembicara": "Eka Wibawa",
       "durasi_detik": 50,
       "bab": "3.4",
-      "notes": "Eka: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [@p5]."
+      "notes": "Eka Wibawa: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [@p5]."
     },
     {
       "no": 9,
@@ -141,10 +141,10 @@
         "UU PDP: persetujuan, ekspor, hapus"
       ],
       "gambar": "docs/diagrams/png/G3.4.png",
-      "pembicara": "Sobirin",
+      "pembicara": "Muhamad Sobirin",
       "durasi_detik": 45,
       "bab": "3.5",
-      "notes": "Sobirin: Petakan enam fungsi NIST CSF 2.0 [@nist-csf2] ke kontrol. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [@uu-pdp]."
+      "notes": "Muhamad Sobirin: Petakan enam fungsi NIST CSF 2.0 [@nist-csf2] ke kontrol. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [@uu-pdp]."
     },
     {
       "no": 10,
@@ -155,10 +155,10 @@
         "Panel Integrasi: kesehatan sistem dan DLQ"
       ],
       "gambar": "docs/laporan/img/e2e-04-panel-dashboard.png",
-      "pembicara": "Sobirin",
+      "pembicara": "Muhamad Sobirin",
       "durasi_detik": 45,
       "bab": "3.6",
-      "notes": "Sobirin: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra."
+      "notes": "Muhamad Sobirin: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra."
     },
     {
       "no": 11,
@@ -169,10 +169,10 @@
         "Tutup event → sertifikat → /verify"
       ],
       "gambar": "docs/laporan/img/e2e-06-scanner-valid.png",
-      "pembicara": "Tomi",
+      "pembicara": "Muhamad Bustomi",
       "durasi_detik": 240,
       "bab": "4.2",
-      "notes": "Tomi: Putar video demo (berkas MP4 terpisah dari PPTX) atau jalankan live mengikuti docs/demo/STORYBOARD.md: tiga sistem, daftar dan consent, bayar dengan caption callback disimulasikan (CLI bertanda tangan HMAC), tiket terbit, pindai VALID lalu SUDAH DIPAKAI, tutup event dan sertifikat, view 360 dengan request_id, audit dan DLQ, URL. Batas demo empat menit tiga puluh detik."
+      "notes": "Muhamad Bustomi: Putar video demo (berkas MP4 terpisah dari PPTX) atau jalankan live mengikuti docs/demo/STORYBOARD.md: tiga sistem, daftar dan consent, bayar dengan caption callback disimulasikan (CLI bertanda tangan HMAC), tiket terbit, pindai VALID lalu SUDAH DIPAKAI, tutup event dan sertifikat, view 360 dengan request_id, audit dan DLQ, URL. Batas demo empat menit tiga puluh detik."
     },
     {
       "no": 12,
@@ -184,10 +184,10 @@
         "Cakupan Go: unit {{m.go_coverage_pct}}%, gabungan {{m.go_coverage_pct_with_integration}}%"
       ],
       "gambar": "docs/laporan/img/e2e-05-view-360.png",
-      "pembicara": "Tomi",
+      "pembicara": "Muhamad Bustomi",
       "durasi_detik": 40,
       "bab": "4.2",
-      "notes": "Tomi: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, mass assignment, serta replay callback dan webhook; CI GitHub saat ini baru menjalankan uji unit, uji integrasi dijalankan lewat make dan pemeriksaan DoD."
+      "notes": "Muhamad Bustomi: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, mass assignment, serta replay callback dan webhook; CI GitHub saat ini baru menjalankan uji unit, uji integrasi dijalankan lewat make dan pemeriksaan DoD."
     },
     {
       "no": 13,
@@ -198,10 +198,10 @@
         "Parallel Run dengan Google Form pada event pilot"
       ],
       "gambar": "docs/diagrams/png/G4.1.png",
-      "pembicara": "Ihza",
+      "pembicara": "Muhammad Ihza Fendriyani",
       "durasi_detik": 45,
       "bab": "4.1",
-      "notes": "Ihza: Jelaskan lima fase P3 [@p3], posisi TOGAF Fase F [@togaf10], dan langkah Strangler Fig serta Parallel Run [@p4]. Tanpa label milestone internal."
+      "notes": "Muhammad Ihza Fendriyani: Jelaskan lima fase P3 [@p3], posisi TOGAF Fase F [@togaf10], dan langkah Strangler Fig serta Parallel Run [@p4]. Tanpa label milestone internal."
     },
     {
       "no": 14,
@@ -213,10 +213,10 @@
         "R7 jaringan putus: kode pendek manual"
       ],
       "gambar": null,
-      "pembicara": "Ihza",
+      "pembicara": "Muhammad Ihza Fendriyani",
       "durasi_detik": 35,
       "bab": "4.3",
-      "notes": "Ihza: Bacakan Tabel 4.4 [@nist-800-30r1]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sebut label Terimplementasi atau Rencana untuk setiap mitigasi, terutama R4, R7, dan R8 yang perlu mitigasi Rencana sebelum uji coba nyata."
+      "notes": "Muhammad Ihza Fendriyani: Bacakan Tabel 4.4 [@nist-800-30r1]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sebut label Terimplementasi atau Rencana untuk setiap mitigasi, terutama R4, R7, dan R8 yang perlu mitigasi Rencana sebelum uji coba nyata."
     },
     {
       "no": 15,
@@ -228,10 +228,10 @@
         "Video: {{i.video_url}}"
       ],
       "gambar": null,
-      "pembicara": "Dandi",
+      "pembicara": "Muhamad Dandi Aulia",
       "durasi_detik": 25,
       "bab": "Bab V, Lampiran",
-      "notes": "Dandi: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup dengan URL repositori dan video, lalu buka sesi tanya jawab."
+      "notes": "Muhamad Dandi Aulia: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup dengan URL repositori dan video, lalu buka sesi tanya jawab."
     }
   ]
 }

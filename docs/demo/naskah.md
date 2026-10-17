@@ -1,6 +1,6 @@
 # Naskah Narasi Demo (4:30)
 
-Dibacakan bersama `STORYBOARD.md`. Sasaran tempo sekitar 120 kata per menit; total narasi sekitar 500 kata agar tersisa jeda untuk transisi layar. Pembicara usulan: Tomi (USULAN pembagian presentasi). Angka uji tidak diucapkan di demo; angka ada di slide Bukti Implementasi dan bersumber dari `metrics.json`.
+Dibacakan bersama `STORYBOARD.md`. Sasaran tempo sekitar 120 kata per menit; total narasi sekitar 500 kata agar tersisa jeda untuk transisi layar. Pembicara usulan: Muhamad Bustomi (USULAN pembagian presentasi). Angka uji tidak diucapkan di demo; angka ada di slide Bukti Implementasi dan bersumber dari `metrics.json`.
 
 ## Adegan 1 (0:00-0:20) Tiga sistem
 

@@ -1,6 +1,6 @@
 # Storyboard Video Demo EventBEMHIM
 
-Sumber: PLAN.md §10.6 (storyboard demo ≤4:30) dan §10.7 (seed dan data demo). Durasi total 4:30 (270 detik), di bawah batas dosen 5 menit. Naskah narasi ada di `naskah.md`; pembicara usulan untuk slide demo adalah Tomi (USULAN pembagian presentasi, bukan klaim kepengarangan).
+Sumber: PLAN.md §10.6 (storyboard demo ≤4:30) dan §10.7 (seed dan data demo). Durasi total 4:30 (270 detik), di bawah batas dosen 5 menit. Naskah narasi ada di `naskah.md`; pembicara usulan untuk slide demo adalah Muhamad Bustomi (USULAN pembagian presentasi, bukan klaim kepengarangan).
 
 ## Persiapan
 
