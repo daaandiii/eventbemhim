@@ -88,6 +88,20 @@ func TestMessageDuplikatWIB(t *testing.T) {
 	}
 }
 
+func TestMessageJendelaWIB(t *testing.T) {
+	from := time.Date(2026, 10, 16, 23, 0, 0, 0, time.UTC)   // 17/10 06.00 WIB
+	until := time.Date(2026, 10, 17, 11, 30, 0, 0, time.UTC) // 17/10 18.30 WIB
+	if got := Message(ResultBelumDibuka, nil, nil, &from, &until); got != "Tiket baru berlaku mulai 17/10 pukul 06.00 WIB." {
+		t.Fatalf("BELUM_DIBUKA = %q", got)
+	}
+	if got := Message(ResultKedaluwarsa, nil, nil, &from, &until); got != "Masa berlaku tiket berakhir 17/10 pukul 18.30 WIB. Arahkan ke meja panitia." {
+		t.Fatalf("KEDALUWARSA = %q", got)
+	}
+	if got := Message(ResultKedaluwarsa, nil, nil, nil); !strings.Contains(got, "meja panitia") {
+		t.Fatalf("KEDALUWARSA tanpa jendela = %q", got)
+	}
+}
+
 func TestIsManualFailure(t *testing.T) {
 	if isManualFailure(ResultValid) || isManualFailure(ResultAlreadyRecorded) {
 		t.Fatal("VALID/ALREADY_RECORDED bukan kegagalan")

@@ -145,6 +145,31 @@ func TestPanelAttendanceFlow(t *testing.T) {
 		t.Fatalf("event org lain harus 404: %d", code)
 	}
 
+	// Sinkronkan ulang gerbang: 202 + jumlah tiket, putaran latar memanggil resyncFn, diaudit; org lain 404.
+	var resynced atomic.Int32
+	orig := resyncFn
+	resyncFn = func(_ context.Context, _ deps.Deps, eventID string) (int, error) {
+		if eventID == ev {
+			resynced.Add(1)
+		}
+		return 1, nil
+	}
+	t.Cleanup(func() { resyncFn = orig })
+	if code, out = call("POST", evPath+"/gates/resync", ""); code != 202 || out["queued"] != float64(1) {
+		t.Fatalf("resync gerbang: %d %v", code, out)
+	}
+	resyncWG.Wait()
+	if resynced.Load() != 1 {
+		t.Fatalf("resyncFn dipanggil %d kali", resynced.Load())
+	}
+	var resyncAudits int
+	if err := owner.QueryRow(ctx, `SELECT count(*) FROM audit_log WHERE action = 'gates.resync_requested' AND entity_id = $1`, ev).Scan(&resyncAudits); err != nil || resyncAudits != 1 {
+		t.Fatalf("audit resync: %d %v", resyncAudits, err)
+	}
+	if code, _ = call("POST", "/orgs/"+otherOrg+"/events/"+ev+"/gates/resync", ""); code != 404 {
+		t.Fatalf("resync event org lain harus 404: %d", code)
+	}
+
 	// Check-in manual: alasan wajib, sukses sekali, kedua 409.
 	if code, _ = call("POST", evPath+"/attendances/manual", `{"registration_id":"`+reg+`","reason":"x"}`); code != 422 {
 		t.Fatalf("alasan pendek: %d", code)

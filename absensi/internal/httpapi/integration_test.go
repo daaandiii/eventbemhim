@@ -503,8 +503,9 @@ func TestIntegrationRateLimits(t *testing.T) {
 		}
 	}
 	rec, _ := e.scan(key, map[string]any{"client_scan_id": uuid4(), "short_code": "77777777", "scanned_at": time.Now().UTC()})
-	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
-		t.Fatalf("percobaan ke-11 = %d (Retry-After %q)", rec.Code, rec.Header().Get("Retry-After"))
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" ||
+		!strings.Contains(rec.Body.String(), `"code":"MANUAL_ENTRY_LOCKED"`) {
+		t.Fatalf("percobaan ke-11 = %d (Retry-After %q) %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
 	}
 	// QR (kamera) tidak terkena batas input manual.
 	if _, res := e.scan(key, scanCode("kode-qr-rahasia-000009")); res.Result != "VALID" {
@@ -515,12 +516,14 @@ func TestIntegrationRateLimits(t *testing.T) {
 	e2 := newEnv(t, DefaultLimits())
 	_, key2 := e2.newDevice(uuid4(), "Gerbang B")
 	codes := []int{}
+	var last string
 	for i := 0; i < 4; i++ {
 		rec, _ := e2.scan(key2, scanCode("kode-qr-tidak-ada-00009"))
 		codes = append(codes, rec.Code)
+		last = rec.Body.String()
 	}
-	if codes[0] != 200 || codes[2] != 200 || codes[3] != http.StatusTooManyRequests {
-		t.Fatalf("status 4 permintaan beruntun = %v", codes)
+	if codes[0] != 200 || codes[2] != 200 || codes[3] != http.StatusTooManyRequests || !strings.Contains(last, `"code":"RATE_LIMITED"`) {
+		t.Fatalf("status 4 permintaan beruntun = %v %s", codes, last)
 	}
 }
 

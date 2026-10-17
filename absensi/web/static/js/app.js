@@ -7,6 +7,7 @@ import {
   formatJam,
   formatShortCodeInput,
   formatTanggalJam,
+  isManualLocked,
   isRetryableStatus,
   localInvalidFormat,
   normalizeShortCode,
@@ -886,7 +887,9 @@ function handleLiveResponse(r, item, source) {
     onRevoked(r.data);
     return;
   }
-  if (r.status === 429 && source === 'manual') {
+  // 429 MANUAL_ENTRY_LOCKED = input kode pendek dikunci sementara; 429 lain
+  // (RATE_LIMITED) bersifat sementara dan diantrekan ulang sesuai Retry-After.
+  if (r.status === 429 && source === 'manual' && isManualLocked(r.data)) {
     onManualLocked(r.retryAfterMs);
     return;
   }

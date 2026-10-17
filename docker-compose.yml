@@ -48,6 +48,11 @@ services:
     <<: *hardened
     build:
       context: ./web
+      # Konfigurasi publik SPA (bukan rahasia), dibakar Vite ke bundle saat build (web/Dockerfile).
+      args:
+        VITE_PDP_CONTROLLER_NAME: ${PDP_CONTROLLER_NAME:-}
+        VITE_PDP_CONTACT_EMAIL: ${PDP_CONTACT_EMAIL:-}
+        VITE_CERT_OFFICIAL: ${CERT_OFFICIAL:-false}
     image: eventbemhim/web:local
     restart: unless-stopped
     environment:
@@ -449,6 +454,9 @@ services:
       AUDIT_HMAC_KEY: ${AUDIT_HMAC_KEY:?AUDIT_HMAC_KEY wajib diisi}
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-}
+      # Lama Event A demo (jam, 1..72) dan basis URL verifikasi di PDF sertifikat (kosong = http://127.0.0.1:3017).
+      DEMO_EVENT_HOURS: ${DEMO_EVENT_HOURS:-8}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
     tmpfs:
       - /tmp:size=8m,mode=1777
     networks: [core]

@@ -57,7 +57,57 @@ func TestPaymentIntegration(t *testing.T) {
 	t.Run("CreateTimeoutThenPaidAndLateTx2", testCreateTimeoutThenPaidAndLateTx2)
 	t.Run("RefundBeforeAndAfterAttendance", testRefundBeforeAndAfterAttendance)
 	t.Run("SweeperWhenTripayDown", testSweeperWhenTripayDown)
+	t.Run("ExpiredCallbackThenHoldReemits", testExpiredCallbackThenHoldReemits)
 	t.Run("ParallelNoDeadlock", testParallelNoDeadlock)
+}
+
+// Callback EXPIRED datang saat hold masih berlaku: registrasi tetap
+// pending_payment (peserta boleh membuat attempt baru). Saat hold habis,
+// sweeper meng-expire registrasi dan mengemit ulang payment.expired agar
+// consumer notify (berbasis state) mengirim email pembayaran kedaluwarsa.
+func testExpiredCallbackThenHoldReemits(t *testing.T) {
+	e := setup(t)
+	f := e.seedEvent(10)
+	u := e.seedUser()
+	reg := e.seedReg(f, u)
+	v := e.pay(u, reg, "BRIVA")
+	e.mustOK(e.callback(v.MerchantRef, "EXPIRED", 0))
+	if e.payStatus(v.ID) != StatusExpired || e.regStatus(reg) != "pending_payment" {
+		t.Fatalf("callback EXPIRED: %s %s", e.payStatus(v.ID), e.regStatus(reg))
+	}
+	q := `SELECT count(*) FROM outbox WHERE event_type = 'payment.expired' AND aggregate_id = $1`
+	if n := e.count(q, v.ID); n != 1 {
+		t.Fatalf("outbox payment.expired setelah callback: %d", n)
+	}
+	// Sweeper sebelum hold habis: tidak ada perubahan.
+	if err := e.svc.SweepOnce(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if e.regStatus(reg) != "pending_payment" || e.count(q, v.ID) != 1 {
+		t.Fatalf("sebelum hold habis: %s %d", e.regStatus(reg), e.count(q, v.ID))
+	}
+	e.exec(`UPDATE registrations SET hold_until = now() - interval '1 minute' WHERE id = $1::uuid`, reg)
+	if err := e.svc.SweepOnce(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if e.regStatus(reg) != "expired" {
+		t.Fatalf("hold habis: %s", e.regStatus(reg))
+	}
+	if n := e.count(q, v.ID); n != 2 {
+		t.Fatalf("outbox payment.expired setelah registrasi expired: %d", n)
+	}
+	// Registrasi tanpa attempt sama sekali: di-expire tanpa payment.expired.
+	u2 := e.seedUser()
+	r2 := e.seedReg(f, u2)
+	e.exec(`UPDATE registrations SET hold_until = now() - interval '1 minute' WHERE id = $1::uuid`, r2)
+	before := e.count(`SELECT count(*) FROM outbox WHERE event_type = 'payment.expired'`)
+	if err := e.svc.SweepOnce(e.ctx); err != nil {
+		t.Fatal(err)
+	}
+	if e.regStatus(r2) != "expired" || e.count(`SELECT count(*) FROM outbox WHERE event_type = 'payment.expired'`) != before {
+		t.Fatalf("tanpa attempt: %s", e.regStatus(r2))
+	}
+	e.verifyAudit()
 }
 
 func setup(t *testing.T) *env {
@@ -596,8 +646,9 @@ func testSweeperWhenTripayDown(t *testing.T) {
 	if e.regStatus(reg) != "expired" {
 		t.Fatalf("registrasi tanpa attempt aktif harus expired: %s", e.regStatus(reg))
 	}
-	if e.count(`SELECT count(*) FROM outbox WHERE event_type = 'payment.expired' AND aggregate_id = $1`, v.ID) != 1 {
-		t.Fatal("outbox payment.expired")
+	// expireHard + ExpireRegistrations (emit ulang agar email berbasis state terkirim; notify dedupe per payment).
+	if n := e.count(`SELECT count(*) FROM outbox WHERE event_type = 'payment.expired' AND aggregate_id = $1`, v.ID); n != 2 {
+		t.Fatalf("outbox payment.expired: %d", n)
 	}
 	// Tripay pulih: status EXPIRED dari detail -> diterapkan via sweeper.
 	e.fake.SetDown(false)

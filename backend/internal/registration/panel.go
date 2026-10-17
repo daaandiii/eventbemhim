@@ -240,6 +240,7 @@ type UpcomingEvent struct {
 	SeatsAvailable int       `json:"seats_available"`
 	PriceIDR       int64     `json:"price_idr"`
 	IsFree         bool      `json:"is_free"`
+	IsDemo         bool      `json:"is_demo"`
 }
 
 // StuckStage adalah jumlah registrasi yang macet di satu tahap.
@@ -307,7 +308,8 @@ func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
 	out.UpcomingEvents = []UpcomingEvent{}
 	erows, err := h.d.DB.Pool.Query(ctx, `SELECT e.id::text, `+regview.SlugSQL+`, e.title, e.status, e.starts_at, e.ends_at, e.timezone,
 			e.capacity, e.price_idr,
-			(SELECT count(*) FROM registrations rr WHERE rr.event_id = e.id AND rr.status IN ('pending_payment', 'confirmed'))::int
+			(SELECT count(*) FROM registrations rr WHERE rr.event_id = e.id AND rr.status IN ('pending_payment', 'confirmed'))::int,
+			COALESCE((SELECT u.is_demo FROM users u WHERE u.id = e.created_by), false)
 		FROM events e WHERE e.org_id = $1::uuid AND e.status = 'published' AND e.ends_at > $2
 		ORDER BY e.starts_at ASC LIMIT 5`, oid, now)
 	if err != nil {
@@ -316,7 +318,7 @@ func (h *handler) dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	for erows.Next() {
 		var e UpcomingEvent
-		if err := erows.Scan(&e.ID, &e.Slug, &e.Title, &e.Status, &e.StartsAt, &e.EndsAt, &e.Timezone, &e.Capacity, &e.PriceIDR, &e.SeatsTaken); err != nil {
+		if err := erows.Scan(&e.ID, &e.Slug, &e.Title, &e.Status, &e.StartsAt, &e.EndsAt, &e.Timezone, &e.Capacity, &e.PriceIDR, &e.SeatsTaken, &e.IsDemo); err != nil {
 			erows.Close()
 			h.internalError(w, r, "dashboard upcoming scan", err)
 			return

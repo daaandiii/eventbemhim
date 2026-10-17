@@ -25,7 +25,10 @@ import (
 const ReauthWindow = 5 * time.Minute
 
 // erasedEmailLabel adalah label turunan kunci AUTH_CODE_KEY untuk email_enc.
-const erasedEmailLabel = "eventbemhim/user-erased-email"
+// WAJIB sama dengan label konsumen di internal/notify (OpenErasedEmail); dulu
+// berbeda ("eventbemhim/user-erased-email") sehingga user.erased masuk DLQ
+// ("email_enc tidak bisa dibuka"). Dijaga TestErasedEmailContractWithNotify.
+const erasedEmailLabel = "eventbemhim/erased-email"
 
 func loadEraseKey(d deps.Deps) []byte {
 	v := os.Getenv("AUTH_CODE_KEY")
@@ -43,7 +46,7 @@ func loadEraseKey(d deps.Deps) []byte {
 }
 
 // SealErasedEmail mengenkripsi email untuk payload user.erased (AES-GCM,
-// kunci = DeriveKey(AUTH_CODE_KEY, "eventbemhim/user-erased-email"), AAD = user_id).
+// kunci = DeriveKey(AUTH_CODE_KEY, "eventbemhim/erased-email"), AAD = user_id).
 // Hasil base64url tanpa padding.
 func SealErasedEmail(authCodeKey []byte, userID uuid.UUID, email string) (string, error) {
 	sealed, err := authn.Seal(authn.DeriveKey(authCodeKey, erasedEmailLabel), []byte(email), []byte(userID.String()))

@@ -284,7 +284,17 @@ func TestAttendanceToCertificateFlow(t *testing.T) {
 	}
 	var vr map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &vr)
-	if vr["status"] != "valid" || vr["name"] != "Siti Nurhaliza" || len(vr) != 4 {
+	// Verifikasi publik hanya memuat status, nama, judul event, dan tanggal
+	// (bidang kontrak recipient_name/event_title/event_date berisi nilai yang sama).
+	allowed := map[string]bool{"status": true, "name": true, "event": true, "date": true,
+		"recipient_name": true, "event_title": true, "event_date": true}
+	for k := range vr {
+		if !allowed[k] {
+			t.Fatalf("verify membocorkan bidang %q: %v", k, vr)
+		}
+	}
+	if vr["status"] != "valid" || vr["name"] != "Siti Nurhaliza" || vr["recipient_name"] != "Siti Nurhaliza" ||
+		vr["event_title"] != vr["event"] || vr["event_date"] != vr["date"] {
 		t.Fatalf("verify body: %v", vr)
 	}
 	rec = httptest.NewRecorder()

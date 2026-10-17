@@ -13,6 +13,7 @@ import {
   formatJam,
   formatShortCodeInput,
   formatTanggalJam,
+  isManualLocked,
   isRetryableStatus,
   localInvalidFormat,
   normalizeCode,
@@ -319,4 +320,11 @@ test('vendor terpasang dengan lisensi dan hash wasm cocok', async () => {
   ]) {
     assert.ok(statSync(join(staticDir, f)).size > 500, f);
   }
+});
+
+test('isManualLocked membedakan kunci input manual dari pembatasan laju', () => {
+  assert.equal(isManualLocked({ code: 'MANUAL_ENTRY_LOCKED' }), true);
+  assert.equal(isManualLocked({ code: 'RATE_LIMITED' }), false);
+  assert.equal(isManualLocked({ code: 'ENROLL_LOCKED' }), false);
+  assert.equal(isManualLocked(null), true);
 });

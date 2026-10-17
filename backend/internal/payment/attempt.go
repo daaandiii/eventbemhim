@@ -36,11 +36,21 @@ type View struct {
 	RefundState    *string         `json:"refund_state"`
 	CreatedAt      time.Time       `json:"created_at"`
 	Warning        string          `json:"warning,omitempty"`
+
+	// Bidang skema Payment di OpenAPI (dipakai web). Bidang lama di atas
+	// (reference, amount, fee_customer, total_amount, superseded) tetap dikirim
+	// untuk kompatibilitas skrip e2e dan ditandai deprecated di kontrak.
+	AmountIDR      int64      `json:"amount_idr"`
+	FeeCustomerIDR *int64     `json:"fee_customer_idr,omitempty"`
+	TotalIDR       int64      `json:"total_idr"`
+	ProviderRef    *string    `json:"provider_ref"`
+	SupersededAt   *time.Time `json:"superseded_at"`
+	UpdatedAt      time.Time  `json:"updated_at"`
 }
 
 const viewCols = `p.id::text, p.registration_id::text, p.merchant_ref, p.provider_ref, p.method, p.status, p.amount,
 	p.fee_customer, p.total_amount, p.pay_code, p.checkout_url, p.qr_string, p.qr_url, p.instructions,
-	p.expires_at, p.paid_at, p.superseded_at IS NOT NULL, p.simulated, p.refund_state, p.created_at`
+	p.expires_at, p.paid_at, p.superseded_at, p.simulated, p.refund_state, p.created_at, p.updated_at`
 
 type queryRower interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
@@ -51,16 +61,33 @@ func scanView(row pgx.Row) (*View, error) {
 	var instr []byte
 	err := row.Scan(&v.ID, &v.RegistrationID, &v.MerchantRef, &v.Reference, &v.Method, &v.Status, &v.Amount,
 		&v.FeeCustomer, &v.TotalAmount, &v.PayCode, &v.CheckoutURL, &v.QRString, &v.QRURL, &instr,
-		&v.ExpiresAt, &v.PaidAt, &v.Superseded, &v.Simulated, &v.RefundState, &v.CreatedAt)
+		&v.ExpiresAt, &v.PaidAt, &v.SupersededAt, &v.Simulated, &v.RefundState, &v.CreatedAt, &v.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
+	v.fillContract()
 	if len(instr) > 0 {
 		v.Instructions = instr
 	} else {
 		v.Instructions = json.RawMessage("[]")
 	}
 	return &v, nil
+}
+
+// fillContract mengisi bidang kontrak OpenAPI dari bidang internal.
+func (v *View) fillContract() {
+	v.Superseded = v.SupersededAt != nil
+	v.AmountIDR = v.Amount
+	v.FeeCustomerIDR = v.FeeCustomer
+	v.ProviderRef = v.Reference
+	switch {
+	case v.TotalAmount != nil:
+		v.TotalIDR = *v.TotalAmount
+	case v.FeeCustomer != nil:
+		v.TotalIDR = v.Amount + *v.FeeCustomer
+	default:
+		v.TotalIDR = v.Amount
+	}
 }
 
 // GetView membaca attempt milik userID (userID kosong = tanpa cek pemilik).

@@ -71,11 +71,12 @@ ci: ## Setara CI lokal: gofmt + vet + test + lint & build web
 seed: ## Isi data demo (idempoten) ke stack yang sedang berjalan
 	$(COMPOSE) --profile tools run --rm seed
 
-e2e: ## Irisan vertikal (+ Playwright bila ada) terhadap stack berjalan; ringkasan JSON ke artifacts/
+e2e: ## Irisan vertikal + alur email (+ Playwright bila ada) terhadap stack berjalan; ringkasan JSON ke artifacts/
 	@mkdir -p $(ART); rc=0; \
 	bash scripts/e2e/vertical-slice.sh 2>&1 | tee $(ART)/e2e-vertical-slice.log; rc=$${PIPESTATUS[0]}; \
 	jq -n --arg s "$$(grep -E '^Ringkasan:' $(ART)/e2e-vertical-slice.log | tail -1)" --argjson rc $$rc --arg at "$$(date -u +%FT%TZ)" \
 		'{suite:"vertical-slice", exit:$$rc, summary:$$s, at:$$at}' > $(ART)/e2e-vertical-slice.json; \
+	bash scripts/e2e/email-flows.sh 2>&1 | tee $(ART)/email-flows.log; [ "$${PIPESTATUS[0]}" = 0 ] || rc=1; \
 	if ls web/playwright.config.* >/dev/null 2>&1; then \
 		(cd web && npx playwright test --reporter=json > ../$(ART)/playwright.json) || rc=1; \
 	else echo "playwright: web/playwright.config.* belum ada (dilewati)"; fi; \

@@ -116,53 +116,53 @@ function EventDetailView({ event }: { event: EventDetailType }) {
         {event.summary ? (
           <p className="max-w-[68ch] text-lg text-muted-foreground">{event.summary}</p>
         ) : null}
+        {/* Satu lapis div per grup dt/dd langsung di bawah dl (aturan axe dlitem); ikon aria-hidden di kolom 1. */}
         <dl className="grid gap-4 sm:grid-cols-2">
-          <div className="flex gap-3">
+          <div className="grid grid-cols-[1.5rem_1fr] content-start gap-x-3">
             <CalendarBlankIcon
               aria-hidden="true"
-              className="mt-0.5 size-6 shrink-0 text-muted-foreground"
+              className="row-span-2 mt-0.5 size-6 text-muted-foreground"
             />
-            <div>
-              <dt className="text-sm font-bold text-muted-foreground">{t("event.when")}</dt>
-              <dd>
-                {formatDateLong(event.starts_at)}
-                <br />
-                {formatTimeRange(event.starts_at, event.ends_at)}
-              </dd>
-            </div>
+            <dt className="col-start-2 text-sm font-bold text-muted-foreground">
+              {t("event.when")}
+            </dt>
+            <dd className="col-start-2">
+              {formatDateLong(event.starts_at)}
+              <br />
+              {formatTimeRange(event.starts_at, event.ends_at)}
+            </dd>
           </div>
           {event.venue ? (
-            <div className="flex gap-3">
+            <div className="grid grid-cols-[1.5rem_1fr] content-start gap-x-3">
               <MapPinIcon
                 aria-hidden="true"
-                className="mt-0.5 size-6 shrink-0 text-muted-foreground"
+                className="row-span-2 mt-0.5 size-6 text-muted-foreground"
               />
-              <div>
-                <dt className="text-sm font-bold text-muted-foreground">{t("event.where")}</dt>
-                <dd>{event.venue}</dd>
-              </div>
+              <dt className="col-start-2 text-sm font-bold text-muted-foreground">
+                {t("event.where")}
+              </dt>
+              <dd className="col-start-2">{event.venue}</dd>
             </div>
           ) : null}
-          <div className="flex gap-3">
+          <div className="grid grid-cols-[1.5rem_1fr] content-start gap-x-3">
             <UsersThreeIcon
               aria-hidden="true"
-              className="mt-0.5 size-6 shrink-0 text-muted-foreground"
+              className="row-span-2 mt-0.5 size-6 text-muted-foreground"
             />
-            <div>
-              <dt className="text-sm font-bold text-muted-foreground">{t("event.org")}</dt>
-              <dd>{event.org.name}</dd>
-            </div>
+            <dt className="col-start-2 text-sm font-bold text-muted-foreground">
+              {t("event.org")}
+            </dt>
+            <dd className="col-start-2">{event.org.name}</dd>
           </div>
-          <div className="flex gap-3">
-            <span aria-hidden="true" className="size-6 shrink-0" />
-            <div>
-              <dt className="text-sm font-bold text-muted-foreground">{t("event.price")}</dt>
-              <dd className="font-bold tabular-nums">{price}</dd>
-              <dd className="text-sm text-muted-foreground">
-                {t("event.quota", { n: event.capacity })},{" "}
-                {t("event.seatsLeft", { n: Math.max(0, event.seats_available) })}
-              </dd>
-            </div>
+          <div className="grid grid-cols-[1.5rem_1fr] content-start gap-x-3">
+            <dt className="col-start-2 text-sm font-bold text-muted-foreground">
+              {t("event.price")}
+            </dt>
+            <dd className="col-start-2 font-bold tabular-nums">{price}</dd>
+            <dd className="col-start-2 text-sm text-muted-foreground">
+              {t("event.quota", { n: event.capacity })},{" "}
+              {t("event.seatsLeft", { n: Math.max(0, event.seats_available) })}
+            </dd>
           </div>
         </dl>
         {event.description ? (

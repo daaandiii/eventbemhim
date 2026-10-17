@@ -8,6 +8,7 @@ package regview
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strconv"
@@ -44,25 +45,28 @@ type EventRef struct {
 
 // Payment (skema Payment, tanpa data pelanggan).
 type Payment struct {
-	ID             string     `json:"id"`
-	RegistrationID string     `json:"registration_id"`
-	Status         string     `json:"status"`
-	Method         string     `json:"method"`
-	AmountIDR      int64      `json:"amount_idr"`
-	FeeCustomerIDR *int64     `json:"fee_customer_idr,omitempty"`
-	TotalIDR       int64      `json:"total_idr"`
-	MerchantRef    string     `json:"merchant_ref"`
-	ProviderRef    *string    `json:"provider_ref"`
-	CheckoutURL    *string    `json:"checkout_url"`
-	PayCode        *string    `json:"pay_code"`
-	QRString       *string    `json:"qr_string"`
-	QRURL          *string    `json:"qr_url"`
-	ExpiresAt      *time.Time `json:"expires_at"`
-	PaidAt         *time.Time `json:"paid_at"`
-	SupersededAt   *time.Time `json:"superseded_at"`
-	Simulated      bool       `json:"simulated"`
-	CreatedAt      time.Time  `json:"created_at"`
-	UpdatedAt      time.Time  `json:"updated_at"`
+	ID             string  `json:"id"`
+	RegistrationID string  `json:"registration_id"`
+	Status         string  `json:"status"`
+	Method         string  `json:"method"`
+	AmountIDR      int64   `json:"amount_idr"`
+	FeeCustomerIDR *int64  `json:"fee_customer_idr,omitempty"`
+	TotalIDR       int64   `json:"total_idr"`
+	MerchantRef    string  `json:"merchant_ref"`
+	ProviderRef    *string `json:"provider_ref"`
+	CheckoutURL    *string `json:"checkout_url"`
+	PayCode        *string `json:"pay_code"`
+	QRString       *string `json:"qr_string"`
+	QRURL          *string `json:"qr_url"`
+	// Instructions: langkah bayar dari respons create Tripay (tersimpan di payments.instructions),
+	// agar halaman pendaftaran tetap menampilkannya setelah dimuat ulang. Selalu array.
+	Instructions json.RawMessage `json:"instructions"`
+	ExpiresAt    *time.Time      `json:"expires_at"`
+	PaidAt       *time.Time      `json:"paid_at"`
+	SupersededAt *time.Time      `json:"superseded_at"`
+	Simulated    bool            `json:"simulated"`
+	CreatedAt    time.Time       `json:"created_at"`
+	UpdatedAt    time.Time       `json:"updated_at"`
 }
 
 // Ticket (skema Ticket, TANPA code/short_code).
@@ -188,7 +192,7 @@ func baseSelect() string {
 	EXTRACT(EPOCH FROM e.close_grace)::bigint, e.registration_closes_at,
 	u.full_name, u.email::text, u.npm,
 	p.id::text, p.status, p.method, p.amount, p.fee_customer, p.total_amount, p.merchant_ref, p.provider_ref,
-	p.checkout_url, p.pay_code, p.qr_string, p.qr_url, p.expires_at, p.paid_at, p.superseded_at, p.simulated,
+	p.checkout_url, p.pay_code, p.qr_string, p.qr_url, p.instructions, p.expires_at, p.paid_at, p.superseded_at, p.simulated,
 	p.created_at, p.updated_at,
 	t.id::text, t.status, t.version, t.absensi_synced_version, t.issued_at, t.used_at,
 	a.id::text, a.source, a.entry_method, a.external_scan_id, a.scanned_at, a.received_at,
@@ -293,6 +297,7 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 		pProvRef, pCheckout, pPayCode, pQR, pQRU *string
 		pExp, pPaid, pSup, pCreated, pUpdated    *time.Time
 		pSim                                     *bool
+		pInstr                                   []byte
 
 		tID, tStatus             *string
 		tVer, tSynced            *int
@@ -311,7 +316,7 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 		&graceSec, &regCloses,
 		&it.FullName, &it.Email, &it.NPM,
 		&pID, &pStatus, &pMethod, &pAmount, &pFeeCust, &pTotal, &pMerchant, &pProvRef,
-		&pCheckout, &pPayCode, &pQR, &pQRU, &pExp, &pPaid, &pSup, &pSim,
+		&pCheckout, &pPayCode, &pQR, &pQRU, &pInstr, &pExp, &pPaid, &pSup, &pSim,
 		&pCreated, &pUpdated,
 		&tID, &tStatus, &tVer, &tSynced, &tIssued, &tUsed,
 		&aID, &aSource, &aMethod, &aExt, &aScanned, &aReceived,
@@ -329,6 +334,7 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 			AmountIDR: derefI(pAmount), FeeCustomerIDR: pFeeCust, MerchantRef: deref(pMerchant), ProviderRef: pProvRef,
 			CheckoutURL: pCheckout, PayCode: pPayCode, QRString: pQR, QRURL: pQRU,
 			ExpiresAt: utcp(pExp), PaidAt: utcp(pPaid), SupersededAt: utcp(pSup), Simulated: pSim != nil && *pSim}
+		p.Instructions = instructionsJSON(pInstr)
 		p.TotalIDR = p.AmountIDR
 		if pTotal != nil {
 			p.TotalIDR = *pTotal
@@ -404,6 +410,16 @@ func derefN(v *int) int {
 		return 0
 	}
 	return *v
+}
+
+// instructionsJSON mengembalikan payments.instructions bila berupa array JSON,
+// selain itu (NULL, null JSON, bentuk lain) array kosong sesuai kontrak.
+func instructionsJSON(raw []byte) json.RawMessage {
+	var arr []json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &arr) != nil || arr == nil {
+		return json.RawMessage("[]")
+	}
+	return json.RawMessage(raw)
 }
 
 // MaskEmail memasking email untuk panel: "an***@gmail.com".

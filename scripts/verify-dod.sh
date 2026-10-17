@@ -139,16 +139,31 @@ check_d3a() {
   if [[ "$rc" == 99 ]]; then problems+=" e2e:belum-pernah-dijalankan"
   elif [[ "$rc" != 0 ]]; then problems+=" e2e:${summary:-gagal(exit $rc)}"; fi
 
-  # email_log: semua templat (kecuali mailtest = D3b) harus pernah tercatat (tanpa alamat).
-  local tpl want_tpl missing_tpl="" t
+  # Alur pemicu templat email di luar irisan vertikal (verify, reset, account_exists, payment_expired,
+  # certificate_reissued, erased): scripts/e2e/email-flows.sh. Log sengaja bukan e2e-*.log agar
+  # angka e2e di docs/laporan/metrics.json (metrics.mjs) tidak berubah diam-diam.
+  local mlog="$ART/email-flows.log" mrc=0 msummary=""
+  if [[ "$DOD_FAST" != "1" ]]; then
+    bash "$ROOT/scripts/e2e/email-flows.sh" >"$mlog" 2>&1 || mrc=$?
+    msummary="$(grep -E '^Ringkasan:' "$mlog" 2>/dev/null | tail -1)"
+    [[ "$mrc" != 0 ]] && problems+=" email-flows:${msummary:-gagal(exit $mrc)}"
+  fi
+
+  # email_log: semua templat harus pernah tercatat (tanpa alamat), kecuali yang butuh pihak luar:
+  # mailtest (SMTP nyata, D3b) dan google_linked (login Google live; PLAN §13: butuh tindakan manusia -> §14).
+  local tpl want_tpl missing_tpl="" t note_ext=""
   tpl="$(psql_core "SELECT string_agg(DISTINCT template, ' ') FROM email_log")"
   want_tpl="$(grep -oE 'Tpl[A-Za-z]+ += "[a-z_]+"' "$ROOT/backend/internal/mailer/templates.go" 2>/dev/null | sed -E 's/.*"([a-z_]+)"/\1/')"
   for t in $want_tpl; do
-    [[ "$t" == "mailtest" ]] && continue
+    case "$t" in
+      mailtest) continue ;;
+      google_linked) [[ " $tpl " == *" $t "* ]] || note_ext="; google_linked: butuh login Google live (§14)"; continue ;;
+    esac
     [[ " $tpl " == *" $t "* ]] || missing_tpl+="${missing_tpl:+,}$t"
   done
   [[ -n "$missing_tpl" ]] && problems+=" email_log-belum:${missing_tpl}"
   tpl="$(wc -w <<<"$tpl" | tr -d ' ')"
+  note_ext="${msummary:+; email-flows ${msummary#Ringkasan: }}${note_ext}"
 
   # Mailpit hanya ada di compose tes.
   local mp note_mp="mailpit:compose-tes-tidak-aktif"
@@ -157,9 +172,9 @@ check_d3a() {
     if [[ "${mp:-0}" -ge 1 ]] 2>/dev/null; then note_mp="mailpit:${mp}-pesan"; else problems+=" mailpit:0-pesan"; fi
   fi
   if [[ -z "$problems" ]]; then
-    record D3a PASS "${summary:-e2e lulus}; email_log ${tpl} templat; ${note_mp}"
+    record D3a PASS "${summary:-e2e lulus}; email_log ${tpl} templat${note_ext}; ${note_mp}"
   else
-    record D3a FAIL "${problems# }; ${note_mp}"
+    record D3a FAIL "${problems# }${note_ext}; ${note_mp}"
   fi
 }
 

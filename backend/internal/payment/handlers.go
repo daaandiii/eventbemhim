@@ -11,6 +11,8 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
+	"time"
 	"uuid"
 
 	"github.com/go-chi/chi/v5"
@@ -58,6 +60,34 @@ type handler struct {
 	s *Service
 }
 
+// auditSampler membatasi entri audit untuk callback bersignature salah (sec-m9, OWASP API4).
+// Tanpa batas, banjir callback palsu dari banyak IP menulis satu entri audit berantai per
+// permintaan (semua append audit diserialisasi lewat audit_head). Jumlah yang ditahan ikut
+// dicatat di entri berikutnya (suppressed_since_last).
+type auditSampler struct {
+	mu         sync.Mutex
+	every      time.Duration
+	last       time.Time
+	suppressed int64
+}
+
+// invalidSignatureAudit: maksimal satu entri payment.callback_rejected per menit per proses.
+var invalidSignatureAudit = &auditSampler{every: time.Minute}
+
+// allow mengembalikan true (beserta jumlah yang ditahan sejak entri terakhir) bila entri
+// audit boleh ditulis pada waktu now.
+func (a *auditSampler) allow(now time.Time) (bool, int64) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if !a.last.IsZero() && !now.Before(a.last) && now.Sub(a.last) < a.every {
+		a.suppressed++
+		return false, 0
+	}
+	n := a.suppressed
+	a.last, a.suppressed = now, 0
+	return true, n
+}
+
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error, op string) {
 	var de *Error
 	if errors.As(err, &de) {
@@ -102,7 +132,7 @@ func (h *handler) channels(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE", "Daftar metode pembayaran belum bisa dimuat. Silakan coba lagi beberapa saat.")
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"items": chs})
+	httpx.JSON(w, http.StatusOK, map[string]any{"items": h.s.Cfg.ViewChannels(chs, amount)})
 }
 
 type createReq struct {
@@ -224,10 +254,13 @@ func (h *handler) callback(w http.ResponseWriter, r *http.Request) {
 	switch {
 	case errors.Is(perr, ErrInvalidSignature):
 		s.finishCallback(ctx, cbID, "", "rejected", "invalid_signature")
-		if err := s.DB.WriteAuditStandalone(ctx, audit.Entry{ActorType: "provider", ActorID: "tripay", SourceSystem: "tripay",
-			Action: "payment.callback_rejected", EntityType: "payment_callback", EntityID: cbID,
-			Details: map[string]any{"reason": "invalid_signature", "body_sha256": rec.sha}}); err != nil {
-			s.log().ErrorContext(ctx, "payment: audit callback ditolak", "err", err)
+		// Audit disampel (PLAN §8.5: counter + sampel); baris payment_callbacks tetap per permintaan.
+		if ok, suppressed := invalidSignatureAudit.allow(s.now()); ok {
+			if err := s.DB.WriteAuditStandalone(ctx, audit.Entry{ActorType: "provider", ActorID: "tripay", SourceSystem: "tripay",
+				Action: "payment.callback_rejected", EntityType: "payment_callback", EntityID: cbID,
+				Details: map[string]any{"reason": "invalid_signature", "body_sha256": rec.sha, "suppressed_since_last": suppressed}}); err != nil {
+				s.log().ErrorContext(ctx, "payment: audit callback ditolak", "err", err)
+			}
 		}
 		tripayReply(w, http.StatusUnauthorized, false, "Invalid signature")
 		return

@@ -108,6 +108,8 @@ type EventSummary struct {
 	SeatsAvailable       int        `json:"seats_available"`
 	PriceIDR             int64      `json:"price_idr"`
 	IsFree               bool       `json:"is_free"`
+	// IsDemo: event dibuat akun demo (users.is_demo pembuat); UI memberi label "Data demo".
+	IsDemo bool `json:"is_demo"`
 }
 
 // ViewerState (skema ViewerState).
@@ -130,6 +132,15 @@ type Event struct {
 	ClosedAt          *time.Time   `json:"closed_at"`
 	Viewer            *ViewerState `json:"viewer"`
 }
+
+// CancelLockRegistrationsSQL mengunci registrasi aktif event (langkah 1 urutan baku).
+const CancelLockRegistrationsSQL = `SELECT id FROM registrations WHERE event_id = $1::uuid
+	AND status IN ('pending_payment', 'confirmed') ORDER BY id FOR UPDATE`
+
+// CancelLockPaymentsSQL mengunci attempt aktif milik registrasi yang sudah dikunci (langkah 2).
+const CancelLockPaymentsSQL = `SELECT p.id FROM payments p JOIN registrations r ON r.id = p.registration_id
+	WHERE r.event_id = $1::uuid AND r.status IN ('pending_payment', 'confirmed')
+	  AND p.status IN ('CREATING', 'UNPAID') ORDER BY p.id FOR UPDATE OF p`
 
 // DefaultCertTitle dipakai bila cert_title kosong.
 const DefaultCertTitle = "Sertifikat Peserta"
@@ -161,6 +172,7 @@ type row struct {
 	Org               OrgRef
 	Taken             int
 	PublishedAtWasSet bool
+	IsDemo            bool
 }
 
 func (h *handler) selectSQL() string {
@@ -177,7 +189,8 @@ func (h *handler) selectSQL() string {
 	(EXTRACT(EPOCH FROM e.close_grace) / 60)::int, e.cert_title, e.cert_signatories::text, e.requires_npm, e.allow_minors,
 	e.version, e.created_at, e.updated_at, e.closed_at, e.published_at IS NOT NULL,
 	o.id::text, o.slug::text, o.name, o.short_code,
-	(SELECT count(*) FROM registrations rr WHERE rr.event_id = e.id AND rr.status IN ('pending_payment', 'confirmed'))::int
+	(SELECT count(*) FROM registrations rr WHERE rr.event_id = e.id AND rr.status IN ('pending_payment', 'confirmed'))::int,
+	COALESCE((SELECT u.is_demo FROM users u WHERE u.id = e.created_by), false)
 FROM events e JOIN organizations o ON o.id = e.org_id`
 }
 
@@ -188,7 +201,7 @@ func scanRow(rows pgx.Row) (row, error) {
 		&e.StartsAt, &e.EndsAt, &e.Timezone, &e.RegOpens, &e.RegCloses, &e.Capacity, &e.PriceIDR,
 		&e.GraceMin, &e.CertTitle, &sig, &e.RequiresNPM, &e.AllowMinors,
 		&e.Version, &e.CreatedAt, &e.UpdatedAt, &e.ClosedAt, &e.PublishedAtWasSet,
-		&e.Org.ID, &e.Org.Slug, &e.Org.Name, &e.Org.ShortCode, &e.Taken)
+		&e.Org.ID, &e.Org.Slug, &e.Org.Name, &e.Org.ShortCode, &e.Taken, &e.IsDemo)
 	if err != nil {
 		return row{}, err
 	}
@@ -225,6 +238,7 @@ func (e row) summary() EventSummary {
 		StartsAt: e.StartsAt.UTC(), EndsAt: e.EndsAt.UTC(), Timezone: e.Timezone,
 		RegistrationOpensAt: utcp(e.RegOpens), RegistrationClosesAt: utcp(e.RegCloses),
 		Capacity: e.Capacity, SeatsTaken: e.Taken, SeatsAvailable: avail, PriceIDR: e.PriceIDR, IsFree: e.PriceIDR == 0,
+		IsDemo: e.IsDemo,
 	}
 }
 
@@ -806,10 +820,14 @@ func (h *handler) update(w http.ResponseWriter, r *http.Request) {
 	scheduleChange := req.StartsAt != nil || req.EndsAt != nil
 	err = h.d.DB.InTx(r.Context(), func(tx *db.Tx) error {
 		ctx := r.Context()
-		// Urutan kunci baku: registrations → tickets → events.
+		// Urutan kunci baku: registrations → payments → tickets → events (sama dengan
+		// callback PAID: lockReg → lockPayment → events). Attempt aktif hanya dikunci
+		// untuk registrasi yang sudah dikunci, sehingga tidak ada siklus dengan PAID.
 		if newStatus == "cancelled" {
-			if _, err := tx.Exec(ctx, `SELECT id FROM registrations WHERE event_id = $1::uuid
-				AND status IN ('pending_payment', 'confirmed') ORDER BY id FOR UPDATE`, eventID.String()); err != nil {
+			if _, err := tx.Exec(ctx, CancelLockRegistrationsSQL, eventID.String()); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, CancelLockPaymentsSQL, eventID.String()); err != nil {
 				return err
 			}
 		}

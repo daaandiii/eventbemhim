@@ -101,8 +101,10 @@ func writeError(w http.ResponseWriter, r *http.Request, logger *slog.Logger, err
 	writeProblem(w, r, http.StatusInternalServerError, "INTERNAL_ERROR", "Terjadi galat di sistem absensi. Silakan coba lagi.", nil)
 }
 
-func tooMany(w http.ResponseWriter, r *http.Request, wait time.Duration, detail string) {
-	writeError(w, r, nil, &service.Error{Status: http.StatusTooManyRequests, Code: "TOO_MANY_REQUESTS", Detail: detail, RetryAfter: wait})
+// tooMany menulis Problem 429 dengan kode spesifik (service.CodeRateLimited,
+// service.CodeEnrollLocked, service.CodeManualLocked) dan Retry-After.
+func tooMany(w http.ResponseWriter, r *http.Request, wait time.Duration, code, detail string) {
+	writeError(w, r, nil, &service.Error{Status: http.StatusTooManyRequests, Code: code, Detail: detail, RetryAfter: wait})
 }
 
 // decodeJSON mengurai body JSON tunggal dengan DisallowUnknownFields. Ukuran

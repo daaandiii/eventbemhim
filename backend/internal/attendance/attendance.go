@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 	"uuid"
@@ -18,6 +19,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/daaandiii/eventbemhim/backend/internal/absensiclient"
+	"github.com/daaandiii/eventbemhim/backend/internal/absensisync"
 	"github.com/daaandiii/eventbemhim/backend/internal/audit"
 	"github.com/daaandiii/eventbemhim/backend/internal/authn"
 	"github.com/daaandiii/eventbemhim/backend/internal/db"
@@ -38,6 +40,7 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodGet, base+"/gates", httpx.OrgMember, h.listGates)
 	r.Handle(http.MethodDelete, base+"/gates/{deviceID}", httpx.OrgMember, h.deleteGate)
 	r.Handle(http.MethodGet, base+"/gates/scans", httpx.OrgMember, h.recentScans)
+	r.Handle(http.MethodPost, base+"/gates/resync", httpx.OrgMember, h.resync)
 	r.Handle(http.MethodGet, base+"/attendance-summary", httpx.OrgMember, h.summary)
 	r.Handle(http.MethodPost, base+"/attendances/manual", httpx.OrgMember, h.manual)
 }
@@ -455,4 +458,67 @@ func (h *handler) manual(w http.ResponseWriter, r *http.Request) {
 		cancel()
 	}
 	httpx.JSON(w, http.StatusCreated, map[string]any{"attendance_id": attID, "ticket_id": ticketID})
+}
+
+// ResyncTimeout membatasi satu putaran "Sinkronkan ulang gerbang" di latar.
+const ResyncTimeout = 5 * time.Minute
+
+var (
+	resyncRunning sync.Map       // event_id -> struct{}; satu putaran per event
+	resyncWG      sync.WaitGroup // dipakai tes untuk menunggu putaran selesai
+)
+
+// resyncFn dapat diganti tes; default absensisync.ResyncEvent (PUT berversi, idempoten).
+var resyncFn = func(ctx context.Context, d deps.Deps, eventID string) (int, error) {
+	return absensisync.New(d).ResyncEvent(ctx, eventID)
+}
+
+// resync: POST /orgs/{orgID}/events/{eventId}/gates/resync. Menjadwalkan PUT
+// ulang semua pass event ke mitra absensi di latar (202 + jumlah tiket), diaudit
+// "gates.resync_requested". Kegagalan per tiket dicatat absensisync dan diulang sweeper.
+func (h *handler) resync(w http.ResponseWriter, r *http.Request) {
+	e, ok := h.loadEvent(w, r)
+	if !ok {
+		return
+	}
+	if _, ok := h.absensi(w, r); !ok {
+		return
+	}
+	if e.Status == "draft" {
+		httpx.Problem(w, r, http.StatusConflict, "EVENT_NOT_ACTIVE", "Event masih draf, belum ada tiket untuk disinkronkan.")
+		return
+	}
+	var total int
+	if err := h.d.DB.Pool.QueryRow(r.Context(), `SELECT count(*)::int FROM tickets WHERE event_id = $1::uuid`, e.ID).Scan(&total); err != nil {
+		h.internalError(w, r, "resync count", err)
+		return
+	}
+	if _, busy := resyncRunning.LoadOrStore(e.ID, struct{}{}); busy {
+		httpx.Problem(w, r, http.StatusConflict, "RESYNC_IN_PROGRESS", "Sinkronisasi ulang gerbang untuk event ini sedang berjalan. Silakan tunggu sebentar.")
+		return
+	}
+	if p, ok := actor(r); ok {
+		if err := h.d.DB.WriteAuditStandalone(r.Context(), audit.Entry{
+			ActorType: "user", ActorID: p.UserID.String(), SourceSystem: "panel",
+			Action: "gates.resync_requested", EntityType: "event", EntityID: e.ID,
+			OrgID: uuidPtr(e.OrgID), EventID: uuidPtr(e.ID), Details: map[string]any{"tickets": total},
+		}); err != nil {
+			h.log().Warn("audit gates.resync_requested gagal", slog.String("error", err.Error()))
+		}
+	}
+	resyncWG.Add(1)
+	go func(eventID string, parent context.Context) {
+		defer resyncWG.Done()
+		defer resyncRunning.Delete(eventID)
+		ctx, cancel := context.WithTimeout(context.WithoutCancel(parent), ResyncTimeout)
+		defer cancel()
+		n, err := resyncFn(ctx, h.d, eventID)
+		attrs := []any{slog.String("event_id", eventID), slog.Int("synced", n), slog.Int("total", total)}
+		if err != nil {
+			h.log().Warn("attendance: resync gerbang sebagian gagal", append(attrs, slog.String("error", err.Error()))...)
+			return
+		}
+		h.log().Info("attendance: resync gerbang selesai", attrs...)
+	}(e.ID, r.Context())
+	httpx.JSON(w, http.StatusAccepted, map[string]any{"queued": total})
 }

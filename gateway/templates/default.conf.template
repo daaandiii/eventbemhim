@@ -60,10 +60,19 @@ map $uri $gw_permissions_policy {
     default       "camera=(), microphone=(), geolocation=(), payment=(), usb=()";
 }
 
-# CSP Report-Only (wajib enforce paling lambat M9).
-map $uri $gw_csp_report_only {
+# CSP ENFORCE (M9, keputusan docs/decisions/sec-m9.md).
+# - Nonce per respons = $request_id (16 byte acak buatan nginx). JANGAN memakai $req_id:
+#   nilainya bisa berasal dari header X-Request-ID klien.
+# - SPA: nonce hanya untuk <style> runtime Radix (react-remove-scroll) dan satu skrip
+#   inline yang disuntikkan sub_filter di location / (window.__webpack_nonce__).
+# - img-src Tripay: ikon kanal (icon_url) dan QR (qr_url) ditampilkan langsung dari Tripay.
+# - frame-src/object-src blob:: pratinjau PDF sertifikat di panel (iframe blob:).
+# - /api/: JSON saja, tidak pernah dirender sebagai dokumen.
+# - /absensi/: wasm zxing ('wasm-unsafe-eval') + Trusted Types.
+map $uri $gw_csp {
     "~^/absensi/" "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; require-trusted-types-for 'script'";
-    default       "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
+    "~^/api/"     "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+    default       "default-src 'self'; script-src 'self' 'nonce-$request_id'; style-src 'self' 'nonce-$request_id'; img-src 'self' data: blob: https://tripay.co.id https://assets.tripay.co.id; font-src 'self'; connect-src 'self'; frame-src blob:; object-src blob:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 }
 
 # Rate limit per IP (longgar untuk Wi-Fi kampus/CGNAT).
@@ -112,7 +121,7 @@ server {
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     add_header Cross-Origin-Opener-Policy "same-origin" always;
     add_header Permissions-Policy $gw_permissions_policy always;
-    add_header Content-Security-Policy-Report-Only $gw_csp_report_only always;
+    add_header Content-Security-Policy $gw_csp always;
     add_header Strict-Transport-Security $gw_hsts always;
     add_header X-Request-ID $req_id always;
 
@@ -159,9 +168,13 @@ server {
     location ^~ /absensi/api/v1/status                 { return 404; }
 
     # ---- Core API ----
-    # Callback Tripay: dikecualikan dari rate limit (allowlist IP dicek aplikasi), body kecil.
+    # Callback Tripay: body kecil; allowlist IP dicek aplikasi. Batas per IP sama dengan zona
+    # api (50r/s, burst 100): IP Tripay tidak pernah mendekatinya, tetapi banjir callback palsu
+    # dari satu IP (tiap callback bersignature salah = 1 baris payment_callbacks, audit
+    # disampel di aplikasi) tertahan di gateway (sec-m9, OWASP API4).
     location = /api/v1/payments/callback/tripay {
         client_max_body_size 64k;
+        limit_req zone=gw_api burst=100 nodelay;
         proxy_pass http://api;
     }
 
@@ -216,7 +229,22 @@ server {
     }
 
     # ---- SPA ----
+    # Aset Vite ber-hash: diteruskan apa adanya (kompresi dan validator cache dari web).
+    location /assets/ {
+        proxy_pass http://web;
+    }
+
+    # Dokumen SPA: nonce CSP disuntikkan ke <head>. Respons web harus tanpa kompresi agar
+    # sub_filter bekerja (gzip gateway tetap mengompresi ke klien) dan tanpa 304 agar badan
+    # HTML lama (nonce lama) tidak dipakai ulang; sub_filter juga membuang ETag/Last-Modified.
     location / {
+        include /etc/nginx/snippets/proxy-common.conf;
+        proxy_set_header Accept-Encoding   "";
+        proxy_set_header If-None-Match     "";
+        proxy_set_header If-Modified-Since "";
+        # sub_filter_types bawaan = text/html saja (JS/CSS/gambar tidak disentuh).
+        sub_filter_once on;
+        sub_filter '<head>' '<head><script nonce="$request_id">window.__webpack_nonce__=document.currentScript.nonce</script>';
         proxy_pass http://web;
     }
 }

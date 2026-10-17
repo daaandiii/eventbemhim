@@ -116,7 +116,7 @@ func (a *api) deviceKey(next http.Handler) http.Handler {
 		}
 		if a.limits != nil && a.limits.DeviceRate != nil {
 			if ok, wait := a.limits.DeviceRate.Allow(d.ID, a.now()); !ok {
-				tooMany(w, r, wait, "Permintaan dari perangkat ini terlalu cepat. Tunggu sebentar.")
+				tooMany(w, r, wait, service.CodeRateLimited, "Permintaan dari perangkat ini terlalu cepat. Tunggu sebentar.")
 				return
 			}
 		}
@@ -258,7 +258,7 @@ func (a *api) enrollDevice(w http.ResponseWriter, r *http.Request) {
 	ip := clientIP(r, a.trusted)
 	if a.limits != nil && a.limits.EnrollFailures != nil {
 		if ok, wait := a.limits.EnrollFailures.Allow(ip, a.now()); !ok {
-			tooMany(w, r, wait, "Terlalu banyak percobaan pemasangan yang gagal. Tunggu sebentar lalu coba lagi.")
+			tooMany(w, r, wait, service.CodeEnrollLocked, "Terlalu banyak percobaan pemasangan yang gagal. Tunggu sebentar lalu coba lagi.")
 			return
 		}
 	}

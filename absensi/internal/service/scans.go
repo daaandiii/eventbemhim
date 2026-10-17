@@ -184,8 +184,24 @@ func absDur(d time.Duration) time.Duration {
 	return d
 }
 
+// Kode Problem 429 dibedakan agar klien tahu penyebabnya:
+// CodeManualLocked = input kode pendek dikunci sementara (10 gagal/menit),
+// CodeRateLimited = laju permintaan perangkat (3 r/s), CodeEnrollLocked =
+// percobaan pemasangan gagal per IP.
+const (
+	CodeManualLocked = "MANUAL_ENTRY_LOCKED"
+	CodeRateLimited  = "RATE_LIMITED"
+	CodeEnrollLocked = "ENROLL_LOCKED"
+)
+
+// jamWIB memformat waktu sebagai "dd/mm pukul HH.MM WIB".
+func jamWIB(t time.Time) string {
+	return t.In(wib).Format("02/01") + " pukul " + t.In(wib).Format("15.04") + " WIB"
+}
+
 // Message menyusun teks UI berbahasa Indonesia untuk hasil pemindaian.
-func Message(result string, firstUsedAt *time.Time, firstLabel *string, validFrom *time.Time) string {
+// validFrom/validUntil (jendela pass) dipakai BELUM_DIBUKA/KEDALUWARSA.
+func Message(result string, firstUsedAt *time.Time, firstLabel *string, validFrom *time.Time, validUntil ...*time.Time) string {
 	switch result {
 	case ResultValid:
 		return "Tiket valid. Silakan masuk."
@@ -206,11 +222,13 @@ func Message(result string, firstUsedAt *time.Time, firstLabel *string, validFro
 		return "Tiket sudah dicabut. Arahkan ke meja panitia."
 	case ResultBelumDibuka:
 		if validFrom != nil {
-			return fmt.Sprintf("Tiket belum berlaku. Mulai berlaku %s pukul %s WIB.",
-				validFrom.In(wib).Format("02/01"), validFrom.In(wib).Format("15.04"))
+			return fmt.Sprintf("Tiket baru berlaku mulai %s.", jamWIB(*validFrom))
 		}
 		return "Tiket belum berlaku."
 	case ResultKedaluwarsa:
+		if len(validUntil) > 0 && validUntil[0] != nil {
+			return fmt.Sprintf("Masa berlaku tiket berakhir %s. Arahkan ke meja panitia.", jamWIB(*validUntil[0]))
+		}
 		return "Masa berlaku tiket sudah lewat. Arahkan ke meja panitia."
 	case ResultTidakDikenal:
 		return "Kode tidak dikenal. Arahkan ke meja panitia."
@@ -231,16 +249,16 @@ func buildResult(r scanRow, p *passInfo, replayed bool) ScanResult {
 		ScanID: r.id, ClientScanID: r.clientScanID, TicketRef: r.passID, EventRef: r.eventRef,
 		EntryMethod: r.entryMethod, ScannedAt: r.scannedAt.UTC(), ReceivedAt: r.receivedAt.UTC(),
 	}
-	var validFrom *time.Time
+	var validFrom, validUntil *time.Time
 	if p != nil {
-		vf := p.validFrom
-		validFrom = &vf
+		vf, vu := p.validFrom, p.validUntil
+		validFrom, validUntil = &vf, &vu
 		if (r.result == ResultDuplikat || r.result == ResultAlreadyRecorded) && p.usedAt != nil {
 			res.FirstUsedAt = utcPtr(p.usedAt)
 			res.FirstUsedDeviceLabel = p.firstLabel
 		}
 	}
-	res.Message = Message(r.result, res.FirstUsedAt, res.FirstUsedDeviceLabel, validFrom)
+	res.Message = Message(r.result, res.FirstUsedAt, res.FirstUsedDeviceLabel, validFrom, validUntil)
 	return res
 }
 
@@ -333,7 +351,7 @@ func (s *Service) Scan(ctx context.Context, dev Device, in ScanInput) (ScanResul
 		if s.ManualFailures != nil {
 			if ok, wait := s.ManualFailures.Allow(dev.ID, received); !ok {
 				return ScanResult{}, &Error{
-					Status: http.StatusTooManyRequests, Code: "TOO_MANY_REQUESTS", RetryAfter: wait,
+					Status: http.StatusTooManyRequests, Code: CodeManualLocked, RetryAfter: wait,
 					Detail: "Terlalu banyak kode salah dari perangkat ini. Tunggu sebentar lalu coba lagi.",
 				}
 			}

@@ -116,6 +116,15 @@ export function uuidv4(cryptoObj = globalThis.crypto) {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 
+/**
+ * Problem 429 karena input kode pendek dikunci sementara (bukan laju perangkat).
+ * Body tanpa kode (server lama) dianggap kunci manual agar perilaku lama tetap.
+ */
+export function isManualLocked(problem) {
+  const code = problem && typeof problem.code === 'string' ? problem.code : '';
+  return code === '' || code === 'MANUAL_ENTRY_LOCKED' || code === 'TOO_MANY_REQUESTS';
+}
+
 /** Status yang boleh diulang dengan client_scan_id yang sama (UX-05). */
 export function isRetryableStatus(status) {
   return status === 0 || status === 408 || status === 425 || status === 429 || status >= 500;

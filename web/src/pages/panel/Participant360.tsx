@@ -8,7 +8,12 @@ import { t } from "@/copy/id";
 import { pt } from "@/copy/panel";
 import { useParticipant360 } from "@/features/panel/api";
 import { Section, SourceBadge } from "@/features/panel/components";
-import { entryMethodLabel, regStatusLabel } from "@/features/panel/format";
+import {
+  entryMethodLabel,
+  paymentStatusLabel,
+  regStatusLabel,
+  ticketStatusLabel,
+} from "@/features/panel/format";
 import type { P360Registration, TimelineItem } from "@/features/panel/types";
 import { formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -34,7 +39,9 @@ function StatusCard({ item }: { item: P360Registration }) {
           <dt className="font-bold text-muted-foreground">{pt("p360.payment")}</dt>
           <dd>
             {pay
-              ? `${pay.status} ${pay.method}, ${formatRupiah(pay.total_idr)}${pay.simulated ? " (sandbox)" : ""}`
+              ? `${paymentStatusLabel(pay.status)} ${pay.method}, ${formatRupiah(pay.total_idr)}${
+                  pay.simulated ? ` (${t("status.payment.simulated")})` : ""
+                }`
               : reg.amount_idr === 0
                 ? pt("common.free")
                 : pt("p360.none")}
@@ -42,7 +49,14 @@ function StatusCard({ item }: { item: P360Registration }) {
         </div>
         <div>
           <dt className="font-bold text-muted-foreground">{pt("p360.ticket")}</dt>
-          <dd>{reg.ticket ? `${reg.ticket.status}, v${reg.ticket.version}` : pt("p360.none")}</dd>
+          <dd>
+            {reg.ticket
+              ? pt("p360.ticketLine", {
+                  status: ticketStatusLabel(reg.ticket.status),
+                  versi: reg.ticket.version,
+                })
+              : pt("p360.none")}
+          </dd>
         </div>
         <div>
           <dt className="font-bold text-muted-foreground">{pt("p360.attendance")}</dt>

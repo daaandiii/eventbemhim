@@ -328,6 +328,23 @@ type myCertificate struct {
 	EventStarts time.Time  `json:"event_starts_at"`
 	OrgName     string     `json:"org_name"`
 	PDFURL      string     `json:"pdf_url"`
+
+	// Bidang skema Certificate (OpenAPI, dipakai web).
+	RegistrationID string       `json:"registration_id"`
+	RecipientName  string       `json:"recipient_name"`
+	CurrentVersion int          `json:"current_version"`
+	Event          certEventRef `json:"event"`
+}
+
+// certEventRef (skema EventRef).
+type certEventRef struct {
+	ID       string    `json:"id"`
+	Slug     string    `json:"slug"`
+	Title    string    `json:"title"`
+	StartsAt time.Time `json:"starts_at"`
+	EndsAt   time.Time `json:"ends_at"`
+	OrgName  string    `json:"org_name"`
+	Status   string    `json:"status"`
 }
 
 func (h *handler) mine(w http.ResponseWriter, r *http.Request) {
@@ -337,7 +354,8 @@ func (h *handler) mine(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := h.d.DB.Pool.Query(r.Context(), `SELECT c.id::text, c.serial, c.verify_code, c.current_version,
-		c.issued_at, c.revoked_at, e.id::text, e.title, e.starts_at, o.name
+		c.issued_at, c.revoked_at, e.id::text, e.title, e.starts_at, o.name,
+		c.registration_id::text, COALESCE(c.recipient_name, ''), COALESCE(e.slug::text, e.id::text), e.ends_at, e.status
 		FROM certificates c JOIN events e ON e.id = c.event_id JOIN organizations o ON o.id = c.org_id
 		WHERE c.user_id = $1::uuid AND c.erased_at IS NULL ORDER BY c.issued_at DESC LIMIT 200`, p.UserID.String())
 	if err != nil {
@@ -349,10 +367,14 @@ func (h *handler) mine(w http.ResponseWriter, r *http.Request) {
 	for rows.Next() {
 		var c myCertificate
 		if err := rows.Scan(&c.ID, &c.Serial, &c.VerifyCode, &c.Version, &c.IssuedAt, &c.RevokedAt,
-			&c.EventID, &c.EventTitle, &c.EventStarts, &c.OrgName); err != nil {
+			&c.EventID, &c.EventTitle, &c.EventStarts, &c.OrgName,
+			&c.RegistrationID, &c.RecipientName, &c.Event.Slug, &c.Event.EndsAt, &c.Event.Status); err != nil {
 			h.internalError(w, r, "mine scan", err)
 			return
 		}
+		c.CurrentVersion = c.Version
+		c.Event.ID, c.Event.Title, c.Event.StartsAt, c.Event.OrgName = c.EventID, c.EventTitle, c.EventStarts.UTC(), c.OrgName
+		c.Event.EndsAt = c.Event.EndsAt.UTC()
 		c.Status = "valid"
 		if c.RevokedAt != nil {
 			c.Status = "revoked"
@@ -424,6 +446,17 @@ type verifyResponse struct {
 	Name   *string `json:"name"`
 	Event  string  `json:"event"`
 	Date   string  `json:"date"` // tanggal event (WIB), YYYY-MM-DD
+
+	// Bidang skema CertificateVerification (OpenAPI, dipakai web); isi sama.
+	RecipientName *string `json:"recipient_name"`
+	EventTitle    string  `json:"event_title"`
+	EventDate     string  `json:"event_date"`
+}
+
+// contract mengisi bidang kontrak dari bidang lama.
+func (v verifyResponse) contract() verifyResponse {
+	v.RecipientName, v.EventTitle, v.EventDate = v.Name, v.Event, v.Date
+	return v
 }
 
 // verify adalah verifikasi publik: hanya nama, event, tanggal, dan status.
@@ -459,7 +492,7 @@ func (h *handler) verify(w http.ResponseWriter, r *http.Request) {
 	case revoked:
 		resp.Status = "revoked"
 	}
-	httpx.JSON(w, http.StatusOK, resp)
+	httpx.JSON(w, http.StatusOK, resp.contract())
 }
 
 func wib() *time.Location { return idfmt.WIB }

@@ -355,7 +355,20 @@ describe("panel panitia", () => {
             certificate: null,
             created_at: "2026-10-15T00:00:00Z",
           },
-          payments: [],
+          payments: [
+            {
+              id: "p1",
+              status: "PAID",
+              method: "BRIVA",
+              amount_idr: 25000,
+              total_idr: 29250,
+              merchant_ref: "EBH-1",
+              expires_at: null,
+              paid_at: "2026-10-15T00:05:00Z",
+              simulated: true,
+              created_at: "2026-10-15T00:01:00Z",
+            },
+          ],
           attendance: {
             id: "a1",
             ticket_id: "t1",
@@ -402,6 +415,9 @@ describe("panel panitia", () => {
     expect(screen.getByText("Tripay")).toBeInTheDocument();
     expect(screen.getByText("req-abc")).toBeInTheDocument();
     expect(screen.getByText("corr-xyz")).toBeInTheDocument();
+    // Label MICROCOPY, bukan enum mentah ("PAID BRIVA", "used, v2").
+    expect(screen.getByText(/^Lunas BRIVA, Rp\s?29\.250 \(Simulasi\)$/)).toBeInTheDocument();
+    expect(screen.getByText("Sudah dipakai, versi 2")).toBeInTheDocument();
   });
 
   it("refund: catatan wajib sebelum ditandai selesai", async () => {

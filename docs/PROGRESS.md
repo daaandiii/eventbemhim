@@ -9,7 +9,7 @@
 | Gate | Jam (WIB) | Target | Status |
 |---|---|---|---|
 | G1 | 04:55 | M0 hijau + push | TERCAPAI 04:48 (2af938d) |
-| G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | TERCAPAI 05:49 (vertical-slice 20/20, bd8f547) |
+| G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | TERCAPAI 05:49 (vertical-slice 20/20, bd8f547); diverifikasi ulang 06:31: 20 PASS 0 FAIL |
 | G3 | 07:30 | FEATURE FREEZE | menunggu |
 | G4 | 08:30 | M10b dokumen final dari kondisi nyata | menunggu |
 | G5 | 08:50 | M11b + tag `demo-ready` | menunggu |

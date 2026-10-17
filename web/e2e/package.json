@@ -1,0 +1,9 @@
+{
+  "name": "eventbemhim-web-e2e",
+  "private": true,
+  "description": "Dependensi khusus e2e Playwright (axe). @playwright/test dipakai dari web/node_modules.",
+  "type": "module",
+  "devDependencies": {
+    "@axe-core/playwright": "4.13.0"
+  }
+}

@@ -208,6 +208,13 @@ func (s *Service) expireHard(ctx context.Context, paymentID, reason string) erro
 
 // ExpireRegistrations meng-expire registrasi pending_payment yang hold-nya
 // habis dan tidak punya attempt CREATING/UNPAID.
+//
+// Email "pembayaran kedaluwarsa" berbasis state: notify hanya mengirim bila
+// registrasi sudah expired. payment.expired dari callback/cek status biasanya
+// dikonsumsi saat registrasi masih pending_payment (hold belum habis atau
+// sweeper belum jalan), sehingga email tidak pernah terkirim. Karena itu
+// payment.expired diemit ulang di sini untuk attempt EXPIRED terakhir;
+// dedupe_key notify (payment_id:payment_expired) mencegah email ganda.
 func (s *Service) ExpireRegistrations(ctx context.Context) error {
 	return s.DB.InTx(ctx, func(tx *db.Tx) error {
 		rows, err := tx.Query(ctx, `SELECT r.id::text FROM registrations r
@@ -231,6 +238,18 @@ func (s *Service) ExpireRegistrations(ctx context.Context) error {
 				return err
 			}
 			tx.Audit(ActorSweeper.entry("registration.expired", "registration", id, reg, map[string]any{"reason": "hold_expired"}))
+			var lastExpired string
+			err = tx.QueryRow(ctx, `SELECT id::text FROM payments WHERE registration_id = $1::uuid AND status = 'EXPIRED'
+				ORDER BY created_at DESC LIMIT 1`, id).Scan(&lastExpired)
+			switch {
+			case errors.Is(err, pgx.ErrNoRows):
+			case err != nil:
+				return err
+			default:
+				if err := tx.Emit(outboxExpired(lastExpired)); err != nil {
+					return err
+				}
+			}
 		}
 		return nil
 	})

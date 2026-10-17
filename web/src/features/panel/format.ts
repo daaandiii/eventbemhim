@@ -1,3 +1,4 @@
+import { type CopyKey, t } from "@/copy/id";
 import { type PanelCopyKey, pt } from "@/copy/panel";
 import type { Tone } from "@/features/journey/journey";
 import type {
@@ -68,6 +69,34 @@ const REG_KEYS: Record<string, true> = {
   "reg.status.expired": true,
   "reg.status.cancelled": true,
   "reg.status.refunded": true,
+};
+
+/** Label status attempt pembayaran (MICROCOPY §10); kode tak dikenal ditampilkan apa adanya. */
+export function paymentStatusLabel(status: string): string {
+  const key = `status.payment.${status.toUpperCase()}` as CopyKey;
+  return key in PAYMENT_KEYS ? t(key) : status;
+}
+
+const PAYMENT_KEYS: Record<string, true> = {
+  "status.payment.CREATING": true,
+  "status.payment.UNPAID": true,
+  "status.payment.PAID": true,
+  "status.payment.EXPIRED": true,
+  "status.payment.FAILED": true,
+  "status.payment.CREATE_FAILED": true,
+  "status.payment.REFUND": true,
+};
+
+/** Label status tiket (issued/used/void) untuk panel. */
+export function ticketStatusLabel(status: string): string {
+  const key = `ticket.status.${status}` as PanelCopyKey;
+  return key in TICKET_KEYS ? pt(key) : status;
+}
+
+const TICKET_KEYS: Record<string, true> = {
+  "ticket.status.issued": true,
+  "ticket.status.used": true,
+  "ticket.status.void": true,
 };
 
 export function deviceStatusView(status: DeviceStatus | string): { tone: Tone; label: string } {

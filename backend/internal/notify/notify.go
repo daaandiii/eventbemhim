@@ -177,22 +177,24 @@ func (s *Service) ticketReady(ctx context.Context, ticketID uuid.UUID) error {
 }
 
 func (s *Service) paymentExpired(ctx context.Context, paymentID uuid.UUID) error {
-	var email, name, title, eventID, regStatus string
+	var email, name, title, eventID, regStatus, payStatus string
 	var erased bool
 	var expires *time.Time
 	err := s.Pool.QueryRow(ctx, `SELECT u.email::text, u.full_name, (u.erased_at IS NOT NULL), e.title, e.id::text,
-			p.expires_at, r.status
+			p.expires_at, r.status, upper(p.status)
 		FROM payments p JOIN registrations r ON r.id = p.registration_id
 		JOIN users u ON u.id = r.user_id JOIN events e ON e.id = p.event_id
-		WHERE p.id = $1::uuid`, paymentID.String()).Scan(&email, &name, &erased, &title, &eventID, &expires, &regStatus)
+		WHERE p.id = $1::uuid`, paymentID.String()).Scan(&email, &name, &erased, &title, &eventID, &expires, &regStatus, &payStatus)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if erased || regStatus != "expired" {
-		return nil // sudah dibayar lewat upaya lain, dibatalkan, atau data dihapus
+	// Consumer berbasis state: email hanya bila attempt ini masih EXPIRED dan
+	// pendaftaran masih kedaluwarsa (bukan PAID terlambat, refund, batal, atau dihapus).
+	if !ShouldSendPaymentExpired(erased, regStatus, payStatus) {
+		return nil
 	}
 	at := s.Now()
 	if expires != nil {
@@ -202,6 +204,12 @@ func (s *Service) paymentExpired(ctx context.Context, paymentID uuid.UUID) error
 		DedupeKey: paymentID.String() + ":payment_expired",
 		Data:      map[string]any{"Name": name, "Event": title, "TanggalJam": tanggalJam(at), "URLEvent": s.Cfg.Abs("/events/" + eventID)}})
 	return err
+}
+
+// ShouldSendPaymentExpired: email "pembayaran kedaluwarsa" hanya untuk attempt
+// berstatus EXPIRED pada pendaftaran yang masih expired dan pemilik belum dihapus.
+func ShouldSendPaymentExpired(erased bool, regStatus, payStatus string) bool {
+	return !erased && regStatus == "expired" && strings.EqualFold(payStatus, "EXPIRED")
 }
 
 // ReasonLabel menerjemahkan reason_code terbit ulang ke frasa Indonesia.
@@ -359,6 +367,11 @@ func (s *Service) erased(ctx context.Context, userID uuid.UUID, emailEnc string)
 
 const erasedEmailLabel = "eventbemhim/erased-email"
 
+// erasedEmailLabelLegacy dipakai api (internal/registration) sebelum perbaikan
+// integrasi G3. Pesan user.erased lama, mis. yang sudah masuk DLQ karena label
+// tidak cocok, tetap bisa dibuka setelah di-requeue.
+const erasedEmailLabelLegacy = "eventbemhim/user-erased-email"
+
 // SealErasedEmail mengenkripsi alamat email untuk payload user.erased
 // (email_enc): AES-256-GCM dengan kunci turunan AUTH_CODE_KEY, AAD = user_id,
 // base64url tanpa padding. Dipakai produsen event (alur hapus akun).
@@ -376,9 +389,14 @@ func OpenErasedEmail(authCodeKey []byte, userID uuid.UUID, enc string) (string, 
 	if err != nil {
 		return "", err
 	}
-	pt, err := authn.Open(authn.DeriveKey(authCodeKey, erasedEmailLabel), raw, []byte(userID.String()))
+	aad := []byte(userID.String())
+	pt, err := authn.Open(authn.DeriveKey(authCodeKey, erasedEmailLabel), raw, aad)
 	if err != nil {
-		return "", err
+		legacy, lerr := authn.Open(authn.DeriveKey(authCodeKey, erasedEmailLabelLegacy), raw, aad)
+		if lerr != nil {
+			return "", err
+		}
+		pt = legacy
 	}
 	return string(pt), nil
 }
