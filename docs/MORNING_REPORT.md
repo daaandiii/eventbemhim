@@ -11,7 +11,7 @@
 | G1 04:55 | M0 hijau + push | TERCAPAI 04:48 |
 | G2 06:30 | Irisan vertikal API + CLI | TERCAPAI 05:49, diverifikasi ulang 06:31 (20 PASS) |
 | G3 07:30 | Feature freeze | TERCAPAI 07:30 (`91e3993`) |
-| G4 08:30 | Dokumen final | berjalan (laporan + slide dirender dari kondisi nyata) |
+| G4 08:30 | Dokumen final | TERCAPAI 07:40: PDF 19 halaman (2,71 MB), PPTX 15 slide (830 detik), semua pemeriksaan lulus |
 | G5 08:50 | Tag `demo-ready` | menunggu |
 
 | Definition of Done (`make dod`) | Status 07:19 |
@@ -22,7 +22,7 @@
 | D3b Tripay sandbox nyata + mailtest ≤2 email | PASS: Tripay nyata; mailtest terkirim 1 email ke admin pukul 07:28 (cek kotak masuk Anda) |
 | D4 `make test` & `make e2e` + CI | PASS (335 tes lulus, CI `main` hijau, Playwright 20/20) |
 | D5 keamanan | PASS (gitleaks 0, PII bersih, TestSecurity 10/10, 0 temuan high terbuka) |
-| D6 dokumen | PASS pada draf; versi final sedang dirender (G4) |
+| D6 dokumen | PASS: laporan 19 hlm + slide 15 final dari metrik nyata (399/399 uji lulus); berkas di `docs/laporan/final/` (tidak di-commit) |
 | D7 atribusi + laporan pagi | diperbarui dengan laporan ini |
 
 Yang sudah dibangun:

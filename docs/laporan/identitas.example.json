@@ -6,16 +6,44 @@
     "studi_kasus": "Event BEM/HIM: Pendaftaran, Tiket, dan Absensi QR"
   },
   "anggota": [
-    { "nama": "Muhamad Dandi Aulia", "npm": "[NPM]", "peran": "Ketua" },
-    { "nama": "Rayhan", "npm": "[NPM]", "peran": "Anggota" },
-    { "nama": "Haykal", "npm": "[NPM]", "peran": "Anggota" },
-    { "nama": "Eka", "npm": "[NPM]", "peran": "Anggota" },
-    { "nama": "Sobirin", "npm": "[NPM]", "peran": "Anggota" },
-    { "nama": "Tomi", "npm": "[NPM]", "peran": "Anggota" },
-    { "nama": "Ihza", "npm": "[NPM]", "peran": "Anggota" }
+    {
+      "nama": "Muhamad Dandi Aulia",
+      "npm": "[NPM]",
+      "peran": "Ketua"
+    },
+    {
+      "nama": "Rayhan",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    },
+    {
+      "nama": "Haykal",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    },
+    {
+      "nama": "Eka",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    },
+    {
+      "nama": "Sobirin",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    },
+    {
+      "nama": "Tomi",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    },
+    {
+      "nama": "Ihza",
+      "npm": "[NPM]",
+      "peran": "Anggota"
+    }
   ],
   "institusi": {
-    "kampus": "UNIPI",
+    "kampus": "UNIVERSITAS INSAN PEMBANGUNAN INDONESIA",
     "fakultas": "Fakultas Ilmu Komputer",
     "prodi": "Teknologi Informasi",
     "kelas": "TI5",
@@ -26,6 +54,6 @@
   "tanggal": "[[ISI]]",
   "repo_url": "https://github.com/daaandiii/eventbemhim",
   "video_url": "[[ISI]]",
-  "logo": "[[ISI: path logo UNIPI di repo, mis. docs/laporan/img/unipi.png]]",
+  "logo": "docs/laporan/img/unipi.png",
   "nama_berkas": "Tugas_Kelompok3_[NamaKelompok]"
 }
