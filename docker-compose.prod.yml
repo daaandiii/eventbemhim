@@ -1,0 +1,93 @@
+# Eventbemhim: override khusus server produksi (Linux + systemd). JANGAN dipakai di
+# Docker Desktop Mac: driver journald tidak tersedia di sana (demo lokal tetap json-file).
+#
+# Aktivasi di server, lewat .env proyek (dibaca compose):
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+#   GW_TRUSTED_PROXY=172.30.17.1   (wajib eksplisit, lihat bagian gateway di bawah)
+# Verifikasi tanpa mencetak rahasia:
+#   docker compose config -q
+#   docker compose config --format json | jq '.services | map_values(.logging)'
+#   docker compose config --format json | jq '.services | map_values({cpus, mem_limit, mem_reservation, memswap_limit})'
+#
+# Log kontainer ditulis ke journal host, sehingga tetap ada saat compose membuat ulang
+# kontainer (deploy, ganti env). Retensi diatur journald host (persisten, lihat
+# docs/decisions/prod-F2.md). Baca dengan `docker compose logs` seperti biasa atau
+# `journalctl -t eventbemhim-api-1 --since "48 hours ago"`.
+#
+# Driver berbeda dari berkas dasar (json-file), jadi compose MENGGANTI seluruh blok
+# logging (opsi max-size/max-file tidak ikut terbawa ke journald).
+#
+# Penyetelan runtime untuk host bersama 56 core (BL-72):
+# - cpus 2 untuk api, worker, absensi. Go >= 1.25 menyetel GOMAXPROCS dari kuota CPU
+#   cgroup, jadi tidak ada 56 thread scheduler di kontainer 128-256 MiB.
+# - GOMEMLIMIT sekitar 80% mem_limit: GC bekerja lebih awal sebelum OOM-kill. Untuk api sudah
+#   di berkas dasar (BL-39, argon2id 64 MiB per hash), jadi berlaku walau overlay ini belum aktif.
+# - memswap_limit = mem_limit: kontainer tidak memakai swap host (swap host sudah penuh
+#   tetangga; halaman DB yang ter-swap membuat event lambat). Bila mem_limit di
+#   docker-compose.yml diubah, ubah memswap_limit di sini juga (harus >= mem_limit).
+# - mem_reservation (batas lunak) untuk DB, api, worker, absensi: saat host kekurangan
+#   memori, kernel mengambil kembali memori dari kontainer di atas reservasinya lebih dulu.
+# - RabbitMQ: scheduler Erlang 2 (+S 2:2) tanpa busy-wait, agar tidak membakar CPU di 56 core.
+
+x-logging-journald: &journald
+  driver: journald
+  options:
+    tag: "{{.Name}}"
+
+services:
+  gateway:
+    logging: *journald
+    memswap_limit: 64m
+    environment:
+      # Proxy depan yang dipercaya untuk X-Real-IP (BL-77), tanpa bawaan diam-diam di produksi.
+      # Nilai saat ini: 172.30.17.1 (nginx host masuk lewat port 3017). Satu IP atau CIDR.
+      GW_TRUSTED_PROXY: ${GW_TRUSTED_PROXY:?GW_TRUSTED_PROXY wajib diisi di .env produksi}
+  web:
+    logging: *journald
+    memswap_limit: 64m
+  api:
+    logging: *journald
+    cpus: 2
+    mem_reservation: 128m
+    memswap_limit: 256m
+  worker:
+    logging: *journald
+    cpus: 2
+    mem_reservation: 128m
+    memswap_limit: 256m
+    environment:
+      GOMEMLIMIT: 200MiB
+  absensi:
+    logging: *journald
+    cpus: 2
+    mem_reservation: 64m
+    memswap_limit: 128m
+    environment:
+      GOMEMLIMIT: 100MiB
+  postgres:
+    logging: *journald
+    mem_reservation: 256m
+    memswap_limit: 512m
+  absensi-db:
+    logging: *journald
+    mem_reservation: 128m
+    memswap_limit: 256m
+  rabbitmq:
+    logging: *journald
+    memswap_limit: 768m
+    environment:
+      RABBITMQ_SERVER_ADDITIONAL_ERL_ARGS: "+S 2:2 +sbwt none +sbwtdcpu none +sbwtdio none"
+  db-init:
+    logging: *journald
+  absensi-db-init:
+    logging: *journald
+  migrate:
+    logging: *journald
+  rabbitmq-init:
+    logging: *journald
+  mailtest:
+    logging: *journald
+  seed:
+    logging: *journald
+  tripaysim:
+    logging: *journald

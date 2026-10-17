@@ -34,6 +34,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/httpx"
 	"github.com/daaandiii/eventbemhim/backend/internal/org"
 	"github.com/daaandiii/eventbemhim/backend/internal/platform"
+	"github.com/daaandiii/eventbemhim/backend/internal/registration"
 	"github.com/daaandiii/eventbemhim/backend/internal/testutil"
 )
 
@@ -148,6 +149,9 @@ type env struct {
 	oidc   *fakeOIDC
 	bemID  uuid.UUID
 	himaID uuid.UUID
+	iss    *authn.Issuer
+	cfg    auth.Config
+	dp     deps.Deps
 }
 
 func setup(t *testing.T, admins []string) *env {
@@ -173,22 +177,8 @@ func setup(t *testing.T, admins []string) *env {
 		GoogleClientSecret: "secret", GoogleIssuer: fo.srv.URL}
 	dp := deps.Deps{Cfg: platform.Config{PublicBaseURL: base, AdminEmails: admins}, Log: log, DB: d, JWT: iss,
 		Clock: clock, HTTP: &http.Client{Timeout: 10 * time.Second}}
-	svc, err := auth.New(dp, cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	r := chi.NewRouter()
-	r.Use(authn.Authenticate(iss, auth.NewLoader(pg.App, admins)))
-	reg := httpx.NewRegistrar(r, authn.Guards(org.NewMembership(d)))
-	svc.Mount(reg)
-	admin.Register(reg, dp)
-	reg.Handle(http.MethodGet, "/orgs/{orgID}/ping", httpx.OrgMember, func(w http.ResponseWriter, _ *http.Request) {
-		httpx.JSON(w, http.StatusOK, map[string]bool{"ok": true})
-	})
-	if err := reg.CheckPolicies(); err != nil {
-		t.Fatal(err)
-	}
-	e := &env{t: t, pool: pg.App, db: d, keys: kr, clock: clock, router: r, codeK: codeKey, oidc: fo}
+	e := &env{t: t, pool: pg.App, db: d, keys: kr, clock: clock, codeK: codeKey, oidc: fo, iss: iss, cfg: cfg, dp: dp}
+	e.mount(false)
 	if _, err := pg.App.Exec(ctx, `INSERT INTO privacy_notices (version, sha256) VALUES ($1, $2)`, noticeVer, strings.Repeat("a", 64)); err != nil {
 		t.Fatal(err)
 	}
@@ -203,6 +193,31 @@ func setup(t *testing.T, admins []string) *env {
 	return e
 }
 
+// mount (ulang) membangun router di atas DB yang sama dengan DEMO_MODE tertentu
+// (seperti api di-restart dengan konfigurasi baru).
+func (e *env) mount(demoMode bool) {
+	e.t.Helper()
+	cfg, dp := e.cfg, e.dp
+	cfg.DemoMode, dp.Cfg.DemoMode = demoMode, demoMode
+	svc, err := auth.New(dp, cfg)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	r.Use(authn.Authenticate(e.iss, auth.NewLoader(e.pool, cfg.AdminEmails).AllowDemo(demoMode).RequireGoogleForAdmin(cfg.AdminRequireGoogle)))
+	reg := httpx.NewRegistrar(r, authn.Guards(org.NewMembership(e.db)))
+	svc.Mount(reg)
+	admin.Register(reg, dp)
+	registration.Register(reg, dp)
+	reg.Handle(http.MethodGet, "/orgs/{orgID}/ping", httpx.OrgMember, func(w http.ResponseWriter, _ *http.Request) {
+		httpx.JSON(w, http.StatusOK, map[string]bool{"ok": true})
+	})
+	if err := reg.CheckPolicies(); err != nil {
+		e.t.Fatal(err)
+	}
+	e.router = r
+}
+
 type reqOpt func(*http.Request)
 
 func bearer(tok string) reqOpt {
@@ -211,6 +226,11 @@ func bearer(tok string) reqOpt {
 
 func cookie(name, val string) reqOpt {
 	return func(r *http.Request) { r.AddCookie(&http.Cookie{Name: name, Value: val}) }
+}
+
+// fromIP mengganti alamat pengirim (default httptest 192.0.2.1:1234).
+func fromIP(addr string) reqOpt {
+	return func(r *http.Request) { r.RemoteAddr = addr }
 }
 
 func (e *env) do(method, path string, body any, opts ...reqOpt) *httptest.ResponseRecorder {

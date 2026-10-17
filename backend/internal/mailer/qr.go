@@ -14,6 +14,10 @@ import (
 // QRContentID adalah nama/Content-ID gambar QR inline di email tiket.
 const QRContentID = "qr-tiket.png"
 
+// QRPaymentContentID adalah nama/Content-ID gambar QRIS inline di email
+// pembayaran (data templat QRBayar = true).
+const QRPaymentContentID = "qr-pembayaran.png"
+
 // QRPNG membuat PNG kode QR (koreksi galat M) berukuran size piksel dengan
 // quiet zone putih 4 modul (kira-kira).
 func QRPNG(content string, size int) ([]byte, error) {

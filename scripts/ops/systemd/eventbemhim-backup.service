@@ -1,0 +1,31 @@
+# Contoh unit systemd untuk backup Eventbemhim (BL-14). Dipicu eventbemhim-backup.timer.
+# Pasang (sesuaikan User= dan path bila server berbeda):
+#   sudo install -m 644 scripts/ops/systemd/eventbemhim-backup.service scripts/ops/systemd/eventbemhim-backup.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now eventbemhim-backup.timer
+# Backup manual lewat unit yang sama: sudo systemctl start eventbemhim-backup.service
+# Log: journalctl -u eventbemhim-backup.service
+# Konfigurasi BACKUP_* dibaca dari /home/dandi/eventbemhim/.env; Environment= di bawah menang.
+[Unit]
+Description=Eventbemhim: backup terenkripsi DB eventbem, absensi, dan .env
+Documentation=file:///home/dandi/eventbemhim/docs/ops/backup.md
+Wants=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+# User harus anggota grup docker (grup tambahan dari /etc/group ikut terpasang).
+User=dandi
+WorkingDirectory=/home/dandi/eventbemhim
+Environment=BACKUP_DIR=/home/dandi/eventbemhim-backups
+# --if-due: per jam saat masa pendaftaran dan H-1 s.d. H+1 event, harian di luar itu.
+ExecStart=/bin/bash /home/dandi/eventbemhim/scripts/ops/backup.sh --if-due --reason timer
+# 75 = backup lain (mis. pra-deploy) sedang berjalan; bukan kegagalan.
+SuccessExitStatus=75
+TimeoutStartSec=45min
+UMask=0077
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=full

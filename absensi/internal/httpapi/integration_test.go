@@ -395,6 +395,57 @@ func TestIntegrationScanFlowReplayAndUsedAt(t *testing.T) {
 	}
 }
 
+// TestIntegrationAdoptedQueueResend: antrean pemasangan lama yang dikirim
+// ulang UI dengan kunci perangkat baru (BL-52) memakai client_scan_id yang
+// sama. Dedupe server per perangkat, jadi pemindaian yang ternyata sudah
+// diterima dari perangkat lama dijawab DUPLIKAT (tidak dicatat dua kali), dan
+// yang belum pernah sampai dicatat VALID dengan waktu pindai aslinya.
+func TestIntegrationAdoptedQueueResend(t *testing.T) {
+	e := newEnv(t, nil)
+	ev := uuid4()
+	refSent, refLost := uuid4(), uuid4()
+	e.putPass(refSent, activePass(ev, "kode-qr-rahasia-adopsi-01", "AD0P5101", 1))
+	e.putPass(refLost, activePass(ev, "kode-qr-rahasia-adopsi-02", "AD0P5102", 1))
+	_, oldKey := e.newDevice(ev, "Gerbang A")
+	_, newKey := e.newDevice(ev, "Gerbang A2")
+	scannedAt := time.Now().UTC().Add(-20 * time.Minute).Truncate(time.Second)
+
+	// Kiriman lama sampai di server tetapi jawabannya hilang (sinyal putus).
+	sent := map[string]any{"client_scan_id": uuid4(), "code": "kode-qr-rahasia-adopsi-01", "scanned_at": scannedAt}
+	if _, res := e.scan(oldKey, sent); res.Result != "VALID" {
+		t.Fatalf("kiriman lama = %+v", res)
+	}
+	// Diadopsi perangkat baru: id sama, kunci baru.
+	rec, res := e.scan(newKey, sent)
+	if rec.Code != http.StatusOK || res.Result != "DUPLIKAT" || res.Replayed ||
+		res.FirstUsedDeviceLabel == nil || *res.FirstUsedDeviceLabel != "Gerbang A" {
+		t.Fatalf("kirim ulang dengan kunci baru = %d %s", rec.Code, rec.Body.String())
+	}
+	if _, rep := e.scan(newKey, sent); rep.Result != "DUPLIKAT" || !rep.Replayed {
+		t.Fatalf("kirim ulang kedua = %+v", rep)
+	}
+	if n := countRows(t, `SELECT count(*) FROM scans WHERE pass_id = $1 AND result = 'valid'`, refSent); n != 1 {
+		t.Fatalf("pass tercatat hadir %d kali", n)
+	}
+
+	// Pemindaian yang belum pernah sampai: VALID dengan waktu pindai asli.
+	lost := map[string]any{"client_scan_id": uuid4(), "code": "kode-qr-rahasia-adopsi-02", "scanned_at": scannedAt}
+	if _, res := e.scan(newKey, lost); res.Result != "VALID" || !res.ScannedAt.Equal(scannedAt) || res.TicketRef == nil || *res.TicketRef != refLost {
+		t.Fatalf("pemindaian tertunda = %+v", res)
+	}
+
+	// UI tidak pernah mengadopsi antrean event lain; bila terjadi, server
+	// menolak (SALAH_EVENT) dan tidak mencatat hadir.
+	_, otherKey := e.newDevice(uuid4(), "Gerbang Event Lain")
+	other := map[string]any{"client_scan_id": uuid4(), "code": "kode-qr-rahasia-adopsi-02", "scanned_at": scannedAt}
+	if _, res := e.scan(otherKey, other); res.Result != "SALAH_EVENT" {
+		t.Fatalf("perangkat event lain = %+v", res)
+	}
+	if n := countRows(t, `SELECT count(*) FROM scans WHERE result = 'valid'`); n != 2 {
+		t.Fatalf("scan VALID = %d, mau 2", n)
+	}
+}
+
 func TestIntegrationParallelScansOneValid(t *testing.T) {
 	e := newEnv(t, nil)
 	ev, ref := uuid4(), uuid4()
@@ -491,21 +542,64 @@ func TestIntegrationClassifications(t *testing.T) {
 }
 
 func TestIntegrationRateLimits(t *testing.T) {
-	// Input manual gagal: 10/menit/perangkat, ke-11 = 429.
+	// Input manual gagal: hanya TIDAK_DIKENAL/INVALID_FORMAT yang dihitung,
+	// 10/menit/perangkat, gagal ke-11 = 429 (BL-69).
 	e := newEnv(t, nil)
-	ev := uuid4()
-	e.putPass(uuid4(), activePass(ev, "kode-qr-rahasia-000009", "77777777", 1))
+	ev, other := uuid4(), uuid4()
+	now := time.Now().UTC()
+	future := activePass(ev, "kode-qr-belum-buka-0009", "66666666", 1)
+	future.ValidFrom, future.ValidUntil = now.Add(2*time.Hour), now.Add(4*time.Hour)
+	for _, p := range []passBody{
+		activePass(ev, "kode-qr-rahasia-000009", "77777777", 1),
+		activePass(ev, "kode-qr-rahasia-000010", "88888888", 1),
+		activePass(ev, "kode-qr-rahasia-000011", "55555555", 1),
+		activePass(other, "kode-qr-event-lain-0009", "99999999", 1),
+		future,
+	} {
+		if rec := e.putPass(uuid4(), p); rec.Code != http.StatusCreated {
+			t.Fatalf("PUT pass = %d %s", rec.Code, rec.Body.String())
+		}
+	}
 	_, key := e.newDevice(ev, "Gerbang A")
+	_, keyB := e.newDevice(ev, "Gerbang B")
+	manual := func(k, short string) (*httptest.ResponseRecorder, service.ScanResult) {
+		return e.scan(k, map[string]any{"client_scan_id": uuid4(), "short_code": short, "scanned_at": time.Now().UTC()})
+	}
+	if _, res := manual(keyB, "88888888"); res.Result != "VALID" {
+		t.Fatalf("VALID di Gerbang B = %+v", res)
+	}
+	// Kode yang terbukti ada (peserta keluar-masuk, salah event, belum
+	// berlaku) tidak dihitung: 12 kali berturut-turut tetap dijawab, bukan 429.
+	for i, tc := range []struct{ short, want string }{
+		{"88888888", "DUPLIKAT"}, {"99999999", "SALAH_EVENT"}, {"66666666", "BELUM_DIBUKA"},
+		{"88888888", "DUPLIKAT"}, {"99999999", "SALAH_EVENT"}, {"66666666", "BELUM_DIBUKA"},
+		{"88888888", "DUPLIKAT"}, {"99999999", "SALAH_EVENT"}, {"66666666", "BELUM_DIBUKA"},
+		{"88888888", "DUPLIKAT"}, {"99999999", "SALAH_EVENT"}, {"66666666", "BELUM_DIBUKA"},
+	} {
+		if rec, res := manual(key, tc.short); rec.Code != http.StatusOK || res.Result != tc.want {
+			t.Fatalf("kode ada ke-%d (%s) = %d %s, mau %s", i+1, tc.short, rec.Code, rec.Body.String(), tc.want)
+		}
+	}
+	// Tebakan: 9 TIDAK_DIKENAL + 1 INVALID_FORMAT = 10 gagal, masih dijawab.
 	for i := 0; i < 10; i++ {
-		rec, res := e.scan(key, map[string]any{"client_scan_id": uuid4(), "short_code": "ZZZZZZZZ", "scanned_at": time.Now().UTC()})
-		if rec.Code != http.StatusOK || res.Result != "TIDAK_DIKENAL" {
+		short, want := "ZZZZZZZZ", "TIDAK_DIKENAL"
+		if i == 9 {
+			short, want = "UUUU-1111", "INVALID_FORMAT"
+		}
+		rec, res := manual(key, short)
+		if rec.Code != http.StatusOK || res.Result != want {
 			t.Fatalf("percobaan %d = %d %s", i+1, rec.Code, rec.Body.String())
 		}
 	}
-	rec, _ := e.scan(key, map[string]any{"client_scan_id": uuid4(), "short_code": "77777777", "scanned_at": time.Now().UTC()})
+	// Gagal ke-11 dikunci walau kodenya benar (kunci dicek sebelum pencarian).
+	rec, _ := manual(key, "77777777")
 	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" ||
 		!strings.Contains(rec.Body.String(), `"code":"MANUAL_ENTRY_LOCKED"`) {
 		t.Fatalf("percobaan ke-11 = %d (Retry-After %q) %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
+	}
+	// Kunci per perangkat: Gerbang B tidak ikut terkunci.
+	if rec, res := manual(keyB, "55555555"); rec.Code != http.StatusOK || res.Result != "VALID" {
+		t.Fatalf("Gerbang B setelah Gerbang A terkunci = %d %s", rec.Code, rec.Body.String())
 	}
 	// QR (kamera) tidak terkena batas input manual.
 	if _, res := e.scan(key, scanCode("kode-qr-rahasia-000009")); res.Result != "VALID" {

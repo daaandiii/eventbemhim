@@ -1,0 +1,22 @@
+# Overlay stack demo kelas (BL-38). Dipakai HANYA dari checkout demo terpisah, lewat .env demo
+# (contoh lengkap: deploy/demo/demo.env.example):
+#   COMPOSE_PROJECT_NAME=eventbemhim-demo
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:deploy/demo/compose.demo.yml
+# Semua perintah lewat deploy/demo/stack.sh (pagar project, port, subnet). Panduan: deploy/demo/README.md.
+#
+# - `name` sama dengan COMPOSE_PROJECT_NAME: bila baris itu terlupa di .env, project tetap
+#   eventbemhim-demo (bukan eventbemhim produksi) selama COMPOSE_FILE memuat berkas ini.
+# - Tripay dipaksa sandbox untuk semua service yang memanggil Tripay, walau .env demo tersalin
+#   dari .env produksi: demo kelas tidak pernah membuat transaksi uang sungguhan.
+name: eventbemhim-demo
+
+x-tripay-sandbox: &tripay-sandbox
+  TRIPAY_BASE_URL: https://tripay.co.id/api-sandbox
+
+services:
+  api:
+    environment: *tripay-sandbox
+  worker:
+    environment: *tripay-sandbox
+  tripaysim:
+    environment: *tripay-sandbox

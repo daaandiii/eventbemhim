@@ -5,6 +5,8 @@
 //	(tanpa arg) | run   listener internal HEALTH_ADDR (default :8081) /healthz /metrics, menunggu sinyal
 //	healthcheck         GET http://127.0.0.1:<port>/healthz, exit 0 bila 200
 //	rabbit-init         membuat vhost/user RabbitMQ lewat management API (idempoten)
+//	mailtest [-to a]    kirim satu email uji (default ADMIN_EMAILS pertama) dengan env worker:
+//	                    docker compose exec worker /app/worker mailtest -to alamat@gmail.com
 package main
 
 import (
@@ -29,7 +31,7 @@ import (
 	"github.com/daaandiii/eventbemhim/backend/internal/workerapp"
 )
 
-const usage = `Pemakaian: worker [run | healthcheck | rabbit-init]`
+const usage = `Pemakaian: worker [run | healthcheck | rabbit-init | ` + mailer.MailtestUsage + `]`
 
 func main() {
 	os.Exit(runCmd(os.Args[1:]))
@@ -52,6 +54,8 @@ func runCmd(args []string) int {
 		return 0
 	case "rabbit-init":
 		return rabbitInit()
+	case "mailtest":
+		return mailtest(args[1:])
 	case "-h", "--help", "help":
 		fmt.Println(usage)
 		return 0
@@ -76,6 +80,19 @@ func rabbitInit() int {
 		return 1
 	}
 	log.Info("rabbit-init selesai")
+	return 0
+}
+
+// mailtest mengirim satu email uji lewat jalur kirim biasa (allowlist, batas
+// total, kuota, throttle) dengan env worker yang sedang dipakai.
+func mailtest(args []string) int {
+	log := platform.NewLogger(os.Stdout, "mailtest")
+	ctx, cancel := platform.SignalContext()
+	defer cancel()
+	if err := mailer.RunMailtestArgs(ctx, args, os.Getenv, log); err != nil {
+		log.Error("mailtest gagal", slog.String("error", err.Error()))
+		return 1
+	}
 	return 0
 }
 

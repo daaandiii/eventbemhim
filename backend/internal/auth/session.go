@@ -20,33 +20,57 @@ type session struct {
 	family  uuid.UUID
 	token   string // "" = cookie tidak diganti (refresh paralel dalam ReuseWindow)
 	expires time.Time
+	method  string // metode masuk family (authn.MethodPassword/MethodGoogle; "" = family lama)
+}
+
+// refreshExpiry menghitung kedaluwarsa refresh token baru. Akun ADMIN_EMAILS
+// terverifikasi memakai AdminRefreshTTL yang tidak bergeser saat rotasi (prev =
+// kedaluwarsa token sebelumnya menjadi batas atas), akun lain RefreshTTL bergeser.
+func (s *Service) refreshExpiry(ctx context.Context, tx *db.Tx, userID uuid.UUID, now time.Time, prev *time.Time) (time.Time, error) {
+	var email string
+	var verified bool
+	if err := tx.QueryRow(ctx, `SELECT email::text, email_verified_at IS NOT NULL FROM users WHERE id = $1::uuid`,
+		userID.String()).Scan(&email, &verified); err != nil {
+		return time.Time{}, err
+	}
+	if !IsAdminEmail(s.cfg.AdminEmails, email, verified) {
+		return now.Add(RefreshTTL), nil
+	}
+	exp := now.Add(s.cfg.adminRefreshTTL())
+	if prev != nil && prev.Before(exp) {
+		exp = *prev
+	}
+	return exp, nil
 }
 
 // issueRefresh menulis refresh token baru (hash sha256) pada family.
-func (s *Service) issueRefresh(ctx context.Context, tx *db.Tx, userID, family uuid.UUID) (string, uuid.UUID, time.Time, error) {
+func (s *Service) issueRefresh(ctx context.Context, tx *db.Tx, userID, family uuid.UUID, method string, prev *time.Time) (string, uuid.UUID, time.Time, error) {
 	token, hash, err := authn.NewRefreshToken()
 	if err != nil {
 		return "", uuid.Nil(), time.Time{}, err
 	}
 	id := uuid.NewV7()
 	now := s.now()
-	exp := now.Add(RefreshTTL)
-	if _, err := tx.Exec(ctx, `INSERT INTO refresh_tokens (id, user_id, family, hash, expires_at, created_at)
-		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6)`,
-		id.String(), userID.String(), family.String(), hash, exp, now); err != nil {
+	exp, err := s.refreshExpiry(ctx, tx, userID, now, prev)
+	if err != nil {
+		return "", uuid.Nil(), time.Time{}, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO refresh_tokens (id, user_id, family, hash, expires_at, created_at, auth_method)
+		VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, NULLIF($7, ''))`,
+		id.String(), userID.String(), family.String(), hash, exp, now, method); err != nil {
 		return "", uuid.Nil(), time.Time{}, err
 	}
 	return token, id, exp, nil
 }
 
-// startSession membuat family refresh token baru (login).
-func (s *Service) startSession(ctx context.Context, tx *db.Tx, userID uuid.UUID) (session, error) {
+// startSession membuat family refresh token baru (login) dengan metode masuk.
+func (s *Service) startSession(ctx context.Context, tx *db.Tx, userID uuid.UUID, method string) (session, error) {
 	family := uuid.NewV7()
-	token, _, exp, err := s.issueRefresh(ctx, tx, userID, family)
+	token, _, exp, err := s.issueRefresh(ctx, tx, userID, family, method, nil)
 	if err != nil {
 		return session{}, err
 	}
-	return session{userID: userID, family: family, token: token, expires: exp}, nil
+	return session{userID: userID, family: family, token: token, expires: exp, method: method}, nil
 }
 
 // revokeAllSessions mencabut semua family milik user; mengembalikan jumlah token.
@@ -66,16 +90,17 @@ type tokenResponse struct {
 	User        meResponse `json:"user"`
 }
 
-// writeTokenResponse menandatangani access token (tv terbaru), menyetel
-// cookie refresh (bila ada token baru), dan menulis TokenResponse.
+// writeTokenResponse menandatangani access token (tv terbaru, klaim am =
+// metode masuk family), menyetel cookie refresh (bila ada token baru), dan
+// menulis TokenResponse.
 func (s *Service) writeTokenResponse(w http.ResponseWriter, r *http.Request, sess session) {
 	ctx := r.Context()
-	me, tv, err := s.loadMe(ctx, s.db.Pool, sess.userID)
+	me, tv, err := s.loadMe(ctx, s.db.Pool, sess.userID, sess.method)
 	if err != nil {
 		s.internalError(w, r, "token: load me", err)
 		return
 	}
-	access, _, err := s.jwt.Sign(sess.userID, tv)
+	access, _, err := s.jwt.SignSession(sess.userID, tv, sess.method)
 	if err != nil {
 		s.internalError(w, r, "token: sign", err)
 		return
@@ -115,12 +140,12 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		reuseBy uuid.UUID
 	)
 	err := s.db.InTx(ctx, func(tx *db.Tx) error {
-		var idText, userText, famText string
+		var idText, userText, famText, method string
 		var rotatedAt, revokedAt *time.Time
 		var expiresAt time.Time
-		err := tx.QueryRow(ctx, `SELECT id::text, user_id::text, family::text, rotated_at, revoked_at, expires_at
-			FROM refresh_tokens WHERE hash = $1 FOR UPDATE`, hash).
-			Scan(&idText, &userText, &famText, &rotatedAt, &revokedAt, &expiresAt)
+		err := tx.QueryRow(ctx, `SELECT id::text, user_id::text, family::text, rotated_at, revoked_at, expires_at,
+			COALESCE(auth_method, '') FROM refresh_tokens WHERE hash = $1 FOR UPDATE`, hash).
+			Scan(&idText, &userText, &famText, &rotatedAt, &revokedAt, &expiresAt, &method)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil
 		}
@@ -132,9 +157,10 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 			return nil
 		}
 		uid, fam := parseUUID(userText), parseUUID(famText)
+		// Akun demo hanya aktif saat DEMO_MODE=true (kill-switch BL-13).
 		var active bool
-		if err := tx.QueryRow(ctx, `SELECT email_verified_at IS NOT NULL AND erased_at IS NULL FROM users WHERE id = $1::uuid`,
-			userText).Scan(&active); err != nil {
+		if err := tx.QueryRow(ctx, `SELECT email_verified_at IS NOT NULL AND erased_at IS NULL AND (NOT is_demo OR $2)
+			FROM users WHERE id = $1::uuid`, userText, s.cfg.DemoMode).Scan(&active); err != nil {
 			if errors.Is(err, pgx.ErrNoRows) {
 				return nil
 			}
@@ -145,7 +171,7 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 		}
 		if rotatedAt != nil {
 			if now.Sub(*rotatedAt) <= ReuseWindow {
-				sess, ok = session{userID: uid, family: fam}, true
+				sess, ok = session{userID: uid, family: fam, method: method}, true
 				return nil
 			}
 			tag, err := tx.Exec(ctx, `UPDATE refresh_tokens SET revoked_at = $2 WHERE family = $1::uuid AND revoked_at IS NULL`, famText, now)
@@ -158,7 +184,8 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 			}))
 			return nil
 		}
-		token, newID, exp, err := s.issueRefresh(ctx, tx, uid, fam)
+		// Metode masuk ikut diwariskan; sesi admin tidak diperpanjang melewati token sebelumnya.
+		token, newID, exp, err := s.issueRefresh(ctx, tx, uid, fam, method, &expiresAt)
 		if err != nil {
 			return err
 		}
@@ -166,7 +193,7 @@ func (s *Service) handleRefresh(w http.ResponseWriter, r *http.Request) {
 			idText, now, newID.String()); err != nil {
 			return err
 		}
-		sess, ok = session{userID: uid, family: fam, token: token, expires: exp}, true
+		sess, ok = session{userID: uid, family: fam, token: token, expires: exp, method: method}, true
 		return nil
 	})
 	if err != nil {

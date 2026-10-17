@@ -185,7 +185,8 @@ func absDur(d time.Duration) time.Duration {
 }
 
 // Kode Problem 429 dibedakan agar klien tahu penyebabnya:
-// CodeManualLocked = input kode pendek dikunci sementara (10 gagal/menit),
+// CodeManualLocked = input kode pendek dikunci sementara (10 kode tidak
+// dikenal atau format salah per menit, lihat isManualFailure),
 // CodeRateLimited = laju permintaan perangkat (3 r/s), CodeEnrollLocked =
 // percobaan pemasangan gagal per IP.
 const (
@@ -238,9 +239,13 @@ func Message(result string, firstUsedAt *time.Time, firstLabel *string, validFro
 	return "Hasil pemindaian tidak dikenal."
 }
 
-// isManualFailure: hasil kode pendek yang dihitung pembatas 10/menit.
+// isManualFailure: hasil kode pendek yang dihitung pembatas 10/menit. Hanya
+// hasil yang menandakan tebakan (kode tidak terdaftar atau formatnya salah).
+// Hasil yang membuktikan kode itu ada (DUPLIKAT, SALAH_EVENT, DICABUT,
+// BELUM_DIBUKA, KEDALUWARSA) tidak dihitung, agar peserta keluar-masuk saat
+// kamera rusak tidak mengunci input manual petugas.
 func isManualFailure(result string) bool {
-	return result != ResultValid && result != ResultAlreadyRecorded
+	return result == ResultTidakDikenal || result == ResultInvalidFormat
 }
 
 func buildResult(r scanRow, p *passInfo, replayed bool) ScanResult {
@@ -352,7 +357,7 @@ func (s *Service) Scan(ctx context.Context, dev Device, in ScanInput) (ScanResul
 			if ok, wait := s.ManualFailures.Allow(dev.ID, received); !ok {
 				return ScanResult{}, &Error{
 					Status: http.StatusTooManyRequests, Code: CodeManualLocked, RetryAfter: wait,
-					Detail: "Terlalu banyak kode salah dari perangkat ini. Tunggu sebentar lalu coba lagi.",
+					Detail: "Terlalu banyak kode tidak dikenal dari perangkat ini. Tunggu sebentar lalu coba lagi.",
 				}
 			}
 		}

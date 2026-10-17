@@ -41,23 +41,61 @@ type meResponse struct {
 	IsAdmin       bool             `json:"is_admin"`
 	Memberships   []membershipView `json:"memberships"`
 	Consents      []ConsentView    `json:"consents"`
+	// PrivacyConsentRequired: belum ada persetujuan aktif untuk pemberitahuan
+	// privasi yang berlaku (mis. akun dari login Google pertama, atau versi baru).
+	PrivacyConsentRequired bool `json:"privacy_consent_required"`
+	// AdultConfirmationRequired: akun belum menyatakan usia >= 18 tahun atau menikah.
+	AdultConfirmationRequired bool `json:"adult_confirmation_required"`
+	// ActivePrivacyNoticeVersion: versi yang berlaku sekarang (null bila belum ada).
+	ActivePrivacyNoticeVersion *string `json:"active_privacy_notice_version"`
+	// AdminRequiresGoogle: email ada di ADMIN_EMAILS tetapi peran admin tidak
+	// aktif karena ADMIN_REQUIRE_GOOGLE dan sesi ini bukan hasil login Google.
+	AdminRequiresGoogle bool `json:"admin_requires_google"`
 }
 
 var errUserNotFound = errors.New("pengguna tidak ditemukan")
 
+// effectiveAdmin: email di ADMIN_EMAILS dan terverifikasi; bila requireGoogle,
+// hanya pada sesi hasil login Google (klaim am).
+func effectiveAdmin(admins []string, email string, verified, requireGoogle bool, method string) bool {
+	return IsAdminEmail(admins, email, verified) && (!requireGoogle || method == authn.MethodGoogle)
+}
+
+// privacyConsentRequired bernilai true bila baris consent privacy_notice
+// terbaru (rows urut waktu naik) bukan persetujuan aktif untuk versi active.
+func privacyConsentRequired(rows []ConsentRow, active string) bool {
+	if active == "" {
+		return false
+	}
+	var latest *ConsentRow
+	for i := range rows {
+		if rows[i].Purpose == PurposePrivacyNotice {
+			latest = &rows[i]
+		}
+	}
+	return latest == nil || !latest.Granted || latest.Version != active
+}
+
+// activeNoticeSQL memilih versi pemberitahuan privasi yang berlaku pada waktu $1;
+// sama dengan aturan pendaftaran event (registration.create).
+const activeNoticeSQL = `SELECT version FROM privacy_notices WHERE effective_at <= $1
+	ORDER BY effective_at DESC, created_at DESC LIMIT 1`
+
 // loadMe memuat profil lengkap beserta token_version. Peran yang dilaporkan
-// adalah peran efektif (admin hanya bila email di ADMIN_EMAILS dan terverifikasi).
-func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID) (meResponse, int, error) {
+// adalah peran efektif untuk sesi dengan metode masuk method (admin hanya bila
+// email di ADMIN_EMAILS dan terverifikasi, serta sesi Google bila ADMIN_REQUIRE_GOOGLE).
+func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID, method string) (meResponse, int, error) {
 	var m meResponse
 	var tv int
 	var verifiedAt *time.Time
+	var adultConfirmed bool
 	err := q.QueryRow(ctx, `SELECT u.id::text, u.email::text, u.full_name, u.npm, u.email_verified_at,
 		u.password_hash IS NOT NULL,
 		EXISTS (SELECT 1 FROM identities i WHERE i.user_id = u.id AND i.provider = 'google'),
-		u.is_demo, u.created_at, u.erased_at, u.token_version
+		u.is_demo, u.created_at, u.erased_at, u.token_version, u.adult_confirmed_at IS NOT NULL
 		FROM users u WHERE u.id = $1::uuid`, userID.String()).
 		Scan(&m.ID, &m.Email, &m.FullName, &m.NPM, &verifiedAt, &m.HasPassword, &m.GoogleLinked,
-			&m.IsDemo, &m.CreatedAt, &m.ErasedAt, &tv)
+			&m.IsDemo, &m.CreatedAt, &m.ErasedAt, &tv, &adultConfirmed)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return m, 0, errUserNotFound
 	}
@@ -65,10 +103,19 @@ func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID) (meRe
 		return m, 0, err
 	}
 	m.EmailVerified = verifiedAt != nil
-	m.IsAdmin = IsAdminEmail(s.cfg.AdminEmails, m.Email, m.EmailVerified)
+	m.IsAdmin = effectiveAdmin(s.cfg.AdminEmails, m.Email, m.EmailVerified, s.cfg.AdminRequireGoogle, method)
+	m.AdminRequiresGoogle = !m.IsAdmin && IsAdminEmail(s.cfg.AdminEmails, m.Email, m.EmailVerified)
+	m.AdultConfirmationRequired = !adultConfirmed
 	m.Role = "participant"
 	if m.IsAdmin {
 		m.Role = "admin"
+	}
+	var active string
+	if err := q.QueryRow(ctx, activeNoticeSQL, s.now()).Scan(&active); err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		return m, 0, err
+	}
+	if active != "" {
+		m.ActivePrivacyNoticeVersion = &active
 	}
 	m.Memberships = []membershipView{}
 	rows, err := q.Query(ctx, `SELECT o.id::text, o.slug::text, o.name, om.added_at
@@ -94,6 +141,7 @@ func (s *Service) loadMe(ctx context.Context, q querier, userID uuid.UUID) (meRe
 		return m, 0, err
 	}
 	m.Consents = FoldConsents(cs)
+	m.PrivacyConsentRequired = privacyConsentRequired(cs, active)
 	return m, tv, nil
 }
 
@@ -128,7 +176,7 @@ func (s *Service) handleGetMe(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	me, _, err := s.loadMe(r.Context(), s.db.Pool, p.UserID)
+	me, _, err := s.loadMe(r.Context(), s.db.Pool, p.UserID, p.AuthMethod)
 	if errors.Is(err, errUserNotFound) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Akun tidak ditemukan.")
 		return
@@ -207,7 +255,7 @@ func (s *Service) handlePatchMe(w http.ResponseWriter, r *http.Request) {
 			tx.Audit(userEntry(ctx, sourceCore, "user.profile.updated", p.UserID, map[string]any{"fields": fields}))
 		}
 		var err error
-		me, _, err = s.loadMe(ctx, tx, p.UserID)
+		me, _, err = s.loadMe(ctx, tx, p.UserID, p.AuthMethod)
 		return err
 	})
 	if errors.Is(err, errUserNotFound) {
@@ -292,34 +340,53 @@ func (s *Service) handleWithdrawConsent(w http.ResponseWriter, r *http.Request) 
 // Loader mengimplementasi authn.PrincipalLoader: memuat user per request
 // untuk memeriksa token_version, status akun, dan admin efektif.
 type Loader struct {
-	q      querier
-	admins []string
+	q             querier
+	admins        []string
+	allowDemo     bool
+	requireGoogle bool
 }
 
-// NewLoader membuat Loader di atas pool aplikasi.
+// RequireGoogleForAdmin mengatur ADMIN_REQUIRE_GOOGLE: dengan true, peran admin
+// hanya efektif bila access token berasal dari sesi login Google (klaim am).
+func (l *Loader) RequireGoogleForAdmin(on bool) *Loader {
+	l.requireGoogle = on
+	return l
+}
+
+// NewLoader membuat Loader di atas pool aplikasi. Akun is_demo ditolak
+// kecuali AllowDemo(true) (DEMO_MODE=true).
 func NewLoader(pool *pgxpool.Pool, adminEmails []string) *Loader {
 	return &Loader{q: pool, admins: adminEmails}
 }
 
+// AllowDemo mengatur apakah token akun is_demo diterima (DEMO_MODE). Dengan
+// false, token akun demo yang masih beredar langsung tidak berlaku.
+func (l *Loader) AllowDemo(on bool) *Loader {
+	l.allowDemo = on
+	return l
+}
+
 // LoadPrincipal mengembalikan authn.ErrInvalidToken bila user tidak ada,
-// sudah dihapus, belum terverifikasi, atau tv tidak cocok (logout-all/reset).
+// sudah dihapus, belum terverifikasi, tv tidak cocok (logout-all/reset), atau
+// akun demo saat DEMO_MODE=false.
 func (l *Loader) LoadPrincipal(ctx context.Context, userID uuid.UUID, tv int) (*authn.Principal, error) {
 	var email string
-	var verified, erased bool
+	var verified, erased, demo bool
 	var curTV int
-	err := l.q.QueryRow(ctx, `SELECT email::text, email_verified_at IS NOT NULL, erased_at IS NOT NULL, token_version
-		FROM users WHERE id = $1::uuid`, userID.String()).Scan(&email, &verified, &erased, &curTV)
+	err := l.q.QueryRow(ctx, `SELECT email::text, email_verified_at IS NOT NULL, erased_at IS NOT NULL, is_demo, token_version
+		FROM users WHERE id = $1::uuid`, userID.String()).Scan(&email, &verified, &erased, &demo, &curTV)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, authn.ErrInvalidToken
 	}
 	if err != nil {
 		return nil, err
 	}
-	if erased || !verified || curTV != tv {
+	if erased || !verified || curTV != tv || (demo && !l.allowDemo) {
 		return nil, authn.ErrInvalidToken
 	}
-	p := &authn.Principal{UserID: userID, Email: email, Role: "participant", Verified: verified}
-	if IsAdminEmail(l.admins, email, verified) {
+	method := authn.AuthMethodFrom(ctx)
+	p := &authn.Principal{UserID: userID, Email: email, Role: "participant", Verified: verified, AuthMethod: method}
+	if effectiveAdmin(l.admins, email, verified, l.requireGoogle, method) {
 		p.IsAdmin, p.Role = true, "admin"
 	}
 	return p, nil

@@ -8,7 +8,15 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="referrer" content="no-referrer">
   <meta name="description" content="Halaman petugas gerbang untuk memindai tiket peserta.">
+  <meta name="absensi-build" content="dev">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Absensi QR">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <title>Absensi QR untuk Petugas Gerbang</title>
+  <link rel="manifest" href="/absensi/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="192x192" href="/absensi/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="/absensi/icons/apple-touch-icon.png">
   <link rel="preload" href="/absensi/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/absensi/app.css">
   <script src="/absensi/vendor/barcode-detector-3.2.2/ponyfill.js" defer></script>
@@ -58,21 +66,54 @@
             <dd><span id="st-wake" class="st" data-state="wait">Memeriksa</span></dd>
           </div>
           <div class="status-row">
+            <dt>Suara hasil pindai</dt>
+            <dd><span id="st-sound" class="st" data-state="wait">Memeriksa</span></dd>
+          </div>
+          <div class="status-row">
             <dt>Antrean</dt>
             <dd><span id="st-queue" class="st" data-state="ok">Kosong</span></dd>
+          </div>
+          <div class="status-row">
+            <dt>Daftar offline</dt>
+            <dd><span id="st-offline" class="st" data-state="wait">Memeriksa</span></dd>
           </div>
         </dl>
         <p id="home-hint" class="hint" hidden></p>
       </section>
 
+      <!-- Pemindaian yang ditolak server secara final; tidak dikirim ulang otomatis. -->
+      <section id="failed-card" class="card card-alert" aria-labelledby="failed-title" hidden>
+        <h2 id="failed-title">Pemindaian gagal kirim</h2>
+        <p class="muted">Pemindaian berikut tidak diterima server dan tidak akan dikirim ulang. Laporkan ke panitia agar kehadiran peserta dicek di panel.</p>
+        <ul id="failed-list" class="scan-list"></ul>
+        <button type="button" id="btn-failed-clear" class="btn btn-secondary">Hapus daftar</button>
+      </section>
+
+      <!-- Lolos offline, lalu ditolak server saat sinkron (BL-61). -->
+      <section id="conflict-card" class="card card-alert" aria-labelledby="conflict-title" hidden>
+        <h2 id="conflict-title">Hasil sinkron offline perlu dicek</h2>
+        <p class="muted">Peserta berikut sudah masuk dengan status lolos offline, tetapi server menolak pemindaiannya setelah sinyal kembali, misalnya karena tiketnya sudah dipakai di perangkat lain. Laporkan ke panitia.</p>
+        <ul id="conflict-list" class="scan-list"></ul>
+        <button type="button" id="btn-conflict-clear" class="btn btn-secondary">Hapus daftar</button>
+      </section>
+
       <div id="home-actions" class="actions" hidden>
         <button type="button" id="btn-start" class="btn btn-primary">Mulai memindai</button>
         <button type="button" id="btn-home-manual" class="btn btn-secondary">Ketik kode manual</button>
-        <p class="hint">Jangan tutup tab ini selama bertugas. Kunci perangkat hanya tersimpan di tab ini.</p>
+        <p class="hint">Perangkat tetap terpasang di HP ini walau tab ditutup, sampai masa tugas berakhir. Pemindaian yang belum terkirim ikut tersimpan dan dikirim saat halaman ini dibuka lagi.</p>
+        <button type="button" id="btn-unpair" class="btn btn-ghost">Lepas perangkat dari HP ini</button>
       </div>
 
       <section id="home-enroll" class="card" aria-labelledby="enroll-title" hidden>
         <h2 id="enroll-title">Pasang perangkat pemindai</h2>
+        <!-- Hanya tampil di peramban dalam aplikasi lain (WebView). -->
+        <div id="inapp-warning" class="notice notice-warn" hidden>
+          <p class="notice-title">Buka di Chrome atau Safari</p>
+          <p>Halaman ini terbuka di peramban dalam aplikasi lain. Kamera dan penyimpanan kunci perangkat bisa tidak berfungsi di sini, padahal tautan dan kode pemasangan hanya bisa dipakai sekali. Salin tautan, lalu buka di Chrome atau Safari sebelum memasang perangkat.</p>
+          <button type="button" id="btn-inapp-copy" class="btn">Salin tautan</button>
+          <label id="inapp-url-label" for="inapp-url" class="label" hidden>Tekan lama tautan di bawah, lalu pilih Salin.</label>
+          <input id="inapp-url" class="url-input" type="text" readonly autocomplete="off" spellcheck="false" hidden>
+        </div>
         <p id="enroll-token-text" class="muted" hidden>Tautan pemasangan dari panel panitia terdeteksi. Ketuk tombol di bawah untuk memasang perangkat ini.</p>
         <div id="enroll-token-box" class="actions" hidden>
           <button type="button" id="btn-enroll-token" class="btn btn-primary">Pasang perangkat</button>
@@ -90,12 +131,26 @@
         </form>
       </section>
 
+      <!-- Antrean di HP ini, termasuk milik pemasangan lama (BL-52). -->
+      <section id="pending-card" class="card" aria-labelledby="pending-title" hidden>
+        <h2 id="pending-title">Pemindaian tertunda</h2>
+        <p class="muted">Pemindaian berikut belum diterima server. Bila tetap tidak terkirim sampai acara selesai, laporkan kode pendeknya ke panitia untuk check-in manual di panel.</p>
+        <ul id="pending-list" class="scan-list"></ul>
+        <p id="pending-qr-hint" class="hint" hidden>Untuk pemindaian QR, kode pendek tidak tersimpan. Bila perlu check-in manual, minta kode pendek dari tiket peserta.</p>
+        <div class="actions actions-tight">
+          <button type="button" id="btn-pending-send" class="btn btn-secondary" hidden>Kirim sekarang</button>
+          <button type="button" id="btn-pending-clear" class="btn btn-secondary" hidden>Hapus pemindaian lama</button>
+        </div>
+      </section>
+
       <section class="card card-plain" aria-labelledby="langkah">
         <h2 id="langkah">Cara memakai</h2>
         <ol class="steps">
           <li>Panitia membuat gerbang untuk event dan menampilkan kode pendaftaran perangkat.</li>
           <li>Buka tautan pendaftaran di HP Anda, atau ketik kode 8 karakter yang ditampilkan panitia.</li>
           <li>Arahkan kamera ke kode QR tiket. Bila kamera tidak bisa dipakai, ketik kode pendek yang tertera di tiket.</li>
+          <li>Halaman ini tetap bisa dibuka tanpa sinyal setelah sekali dibuka. Bila ditambahkan ke Layar Utama di iPhone, pasang perangkat dari ikon itu karena penyimpanannya terpisah dari Safari.</li>
+          <li>Selagi ada sinyal, HP ini mengunduh daftar tiket event. Tanpa sinyal, QR tiket yang cocok tampil Lolos offline dan dikirim ke server saat sinyal kembali. Kode pendek perlu sinyal; tanpa sinyal minta QR tiket. Tiket yang tidak ada di daftar diarahkan ke meja panitia.</li>
         </ol>
       </section>
     </main>
@@ -127,6 +182,12 @@
         <svg class="icon-sm" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
         <span id="scan-queue-text"></span>
       </p>
+      <!-- aria-pressed="true" berarti suara dibisukan. -->
+      <button type="button" id="btn-sound" class="btn btn-ghost btn-small btn-sound" aria-pressed="false">
+        <svg class="icon-md icon-sound-on" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/></svg>
+        <svg class="icon-md icon-sound-off" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path d="M16 9.5l5 5"/><path d="M21 9.5l-5 5"/></svg>
+        <span class="sr-only">Bisukan suara</span>
+      </button>
       <button type="button" id="btn-stop" class="btn btn-ghost btn-small">Selesai</button>
     </header>
 
@@ -168,6 +229,8 @@
   <div id="result" class="result" data-tone="pending" hidden>
     <div class="result-inner">
       <svg class="result-icon icon-valid" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
+      <!-- Lolos offline: centang dalam lingkaran putus-putus (belum diperiksa server). -->
+      <svg class="result-icon icon-offline" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10" stroke-dasharray="3.2 2.4"/><path d="M7 12.5l3.2 3.2L17 9"/></svg>
       <svg class="result-icon icon-used" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3l10 18H2z"/><path d="M12 10v5"/><path d="M12 18v.01"/></svg>
       <svg class="result-icon icon-rejected" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M8.5 8.5l7 7"/><path d="M15.5 8.5l-7 7"/></svg>
       <svg class="result-icon icon-neutral" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M12 11v6"/><path d="M12 7.5v.01"/></svg>

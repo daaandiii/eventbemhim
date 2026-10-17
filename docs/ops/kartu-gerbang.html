@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kartu Gerbang</title>
+<!--
+  Kartu cetak satu halaman A4 untuk petugas gerbang EventBEMHIM.
+  Sumber isi: docs/ops/sop-gerbang.md bagian 2 sampai 5 dan 7. Ubah keduanya bersamaan.
+  Cara cetak: buka berkas ini di Chrome, Cetak (Ctrl/Cmd+P), kertas A4, skala 100%, margin bawaan.
+  Tanpa skrip dan tanpa sumber luar; aman dibuka luring.
+-->
+<style>
+  :root {
+    --ink: #111;
+    --muted: #444;
+    --line: #999;
+    --bg: #fff;
+    --ok: #0a7a3d;
+    --warn: #8a6100;
+    --bad: #b00020;
+    --info: #0b5c8a;
+  }
+  @page { size: A4 portrait; margin: 9mm; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body {
+    font-family: "Helvetica Neue", Arial, "Liberation Sans", sans-serif;
+    font-size: 9.5pt;
+    line-height: 1.3;
+    max-width: 192mm;
+    margin: 0 auto;
+    padding: 0 2mm;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    border-bottom: 2px solid var(--ink);
+    padding-bottom: 1.5mm;
+    margin-bottom: 2mm;
+    gap: 4mm;
+  }
+  h1 { font-size: 13pt; margin: 0; letter-spacing: 0.2px; }
+  .sub { color: var(--muted); font-size: 8pt; }
+  .fill { display: inline-block; min-width: 46mm; border-bottom: 1px solid var(--line); height: 1.1em; }
+  .fill.short { min-width: 24mm; }
+  h2 {
+    font-size: 10.2pt;
+    margin: 2.2mm 0 1mm;
+    padding: 0.6mm 1.5mm;
+    background: #eee;
+    border-left: 3px solid var(--ink);
+  }
+  ul, ol { margin: 0; padding-left: 4.2mm; }
+  li { margin: 0.35mm 0; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { border: 1px solid var(--line); padding: 0.7mm 1.2mm; vertical-align: top; text-align: left; }
+  th { background: #f2f2f2; font-size: 9pt; }
+  td.layar { width: 31%; font-weight: 700; }
+  .tag { font-weight: 400; font-size: 8.2pt; color: var(--muted); }
+  .ok { color: var(--ok); }
+  .warn { color: var(--warn); }
+  .bad { color: var(--bad); }
+  .info { color: var(--info); }
+  .box { border: 1.5px solid var(--ink); padding: 1.2mm 1.8mm; margin-top: 1mm; }
+  .kontak td { height: 6.2mm; }
+  .kontak td:first-child { width: 36%; font-weight: 700; }
+  footer { margin-top: 2mm; color: var(--muted); font-size: 7.4pt; display: flex; justify-content: space-between; gap: 4mm; }
+  @media print {
+    body { padding: 0; }
+    h2, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Kartu Gerbang EventBEMHIM</h1>
+    <div class="sub">Pegangan petugas pindai. Ragu? Arahkan peserta ke meja bantuan, jangan tahan antrean.</div>
+  </div>
+  <div class="sub">
+    Event: <span class="fill"></span><br>
+    Tanggal: <span class="fill short"></span> Gerbang: <span class="fill short"></span>
+  </div>
+</header>
+
+<div class="cols">
+  <section>
+    <h2>Sebelum gerbang dibuka</h2>
+    <ol>
+      <li>Buka <b>bemhim.dandi.biz.id/absensi/</b> di Chrome atau Safari, bukan dari WhatsApp atau Instagram.</li>
+      <li>Status perangkat hijau: Perangkat, Berlaku, Kamera, Layar tetap menyala, Suara, Antrean "Kosong", Daftar offline baru diperbarui.</li>
+      <li>Sambung ke <b>hotspot petugas</b>. Baterai minimal 80%, powerbank terpasang, hemat daya mati.</li>
+      <li>Uji tiket panitia: <b class="ok">Valid</b> dan angka Hadir di panel naik.</li>
+    </ol>
+
+    <h2>Saat sinyal hilang (layar kuning)</h2>
+    <ol>
+      <li>Pindahkan HP ke hotspot petugas dulu.</li>
+      <li><b>Mode longgar (bawaan):</b> kode terbaca, bukan "Format salah": persilakan masuk, ketuk <b>Pindai berikutnya</b>. Pindaian dikirim otomatis saat sinyal kembali.</li>
+      <li><b>Mode ketat</b> (bila diumumkan kepala gerbang): arahkan ke meja bantuan untuk cek nama di daftar cetak.</li>
+      <li><b class="info">Lolos offline</b> = boleh masuk. <b class="bad">Tidak ada di daftar</b> = meja bantuan.</li>
+    </ol>
+    <div class="box">Mode hari ini (lingkari): <b>longgar</b> / <b>ketat</b></div>
+
+    <h2>Jangan</h2>
+    <ul>
+      <li>Menutup tab pemindai, mode penyamaran, atau hapus data situs: pindaian yang belum terkirim ikut hilang.</li>
+      <li>Memotret panel atau daftar hadir, atau mengirimnya ke grup chat.</li>
+      <li>Meminjamkan HP panitia agar peserta masuk ke akunnya.</li>
+      <li>Menjanjikan pengembalian dana. Arahkan ke kontak panitia.</li>
+    </ul>
+
+    <h2>Masalah HP</h2>
+    <ul>
+      <li>Kamera gagal: ikuti petunjuk izin kamera, sementara pakai <b>Ketik kode manual</b> (O = 0, I dan L = 1).</li>
+      <li><b>Perangkat dicabut</b> atau masa tugas habis: berhenti, lapor kepala gerbang untuk pasang ulang.</li>
+      <li>HP mati atau rusak: pakai HP cadangan. HP hilang: lapor, panitia cabut perangkatnya.</li>
+      <li>Antrean tidak berkurang: ketuk <b>Kirim sekarang</b>; masih tertahan, lapor.</li>
+      <li>Tutup gerbang: Antrean harus "Kosong" dan kartu gagal kirim dilaporkan.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Arti layar</h2>
+    <table>
+      <thead><tr><th>Layar</th><th>Tindakan</th></tr></thead>
+      <tbody>
+        <tr><td class="layar ok">Valid <span class="tag">hijau</span></td><td>Persilakan masuk.</td></tr>
+        <tr><td class="layar info">Lolos offline <span class="tag">centang putus-putus</span></td><td>Persilakan masuk. Server memeriksa saat sinyal kembali.</td></tr>
+        <tr><td class="layar">Sudah tercatat <span class="tag">netral</span></td><td>Sudah tercatat barusan. Persilakan masuk.</td></tr>
+        <tr><td class="layar warn">Sudah dipakai <span class="tag">jam dan perangkat</span></td><td>Jangan diloloskan. Meja bantuan cek identitas.</td></tr>
+        <tr><td class="layar bad">Ditolak <span class="tag">event lain atau dicabut</span></td><td>Meja bantuan.</td></tr>
+        <tr><td class="layar bad">Belum berlaku</td><td>Tiket berlaku mulai 3 jam sebelum acara. Minta menunggu.</td></tr>
+        <tr><td class="layar bad">Kedaluwarsa</td><td>Meja bantuan.</td></tr>
+        <tr><td class="layar bad">Tidak dikenal</td><td>Pindai ulang atau ketik kode sekali. Tetap gagal: meja bantuan.</td></tr>
+        <tr><td class="layar bad">Format salah</td><td>Bukan kode tiket. Minta QR tiket yang benar atau ketik kode.</td></tr>
+        <tr><td class="layar warn">Menunggu sinyal <span class="tag">kuning</span></td><td>Ikuti "Saat sinyal hilang".</td></tr>
+        <tr><td class="layar warn">Belum terverifikasi <span class="tag">kuning</span></td><td>Sama dengan Menunggu sinyal. Berulang: lapor kepala gerbang.</td></tr>
+        <tr><td class="layar">Tidak bisa diperiksa</td><td>Meja bantuan.</td></tr>
+        <tr><td class="layar">Input manual dikunci</td><td>Tunggu hitung mundur, pakai kamera.</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Meja bantuan (ringkas)</h2>
+    <ul>
+      <li><b>Lupa HP:</b> cari nama/email di panel Kehadiran, cocokkan kartu identitas, <b>Catat hadir</b>.</li>
+      <li>Alasan check-in tanpa nama, NPM, nomor HP, atau email. Contoh: "Lupa HP, identitas dicek di meja".</li>
+      <li>Sudah bayar Tripay tapi belum lunas: peserta ketuk <b>Cek status</b>. Jangan catat pembayaran manual.</li>
+      <li>Panel tidak bisa dibuka: daftar hadir cetak, centang, tulis jam dan paraf.</li>
+    </ul>
+
+    <h2>Kontak (tulis tangan)</h2>
+    <table class="kontak">
+      <tbody>
+        <tr><td>Kepala gerbang</td><td></td></tr>
+        <tr><td>Meja bantuan</td><td></td></tr>
+        <tr><td>Penanggung jawab teknis</td><td></td></tr>
+        <tr><td>Bendahara</td><td></td></tr>
+        <tr><td>Hotspot petugas</td><td></td></tr>
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<footer>
+  <span>Kartu ini memuat nomor panitia: kumpulkan kembali setelah acara.</span>
+  <span>Versi 17-10-2026. Rincian: docs/ops/sop-gerbang.md</span>
+</footer>
+</body>
+</html>

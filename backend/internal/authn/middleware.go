@@ -21,11 +21,14 @@ type Principal struct {
 	Role     string
 	Verified bool
 	IsAdmin  bool
+	// AuthMethod adalah klaim am access token (MethodPassword, MethodGoogle, atau "").
+	AuthMethod string
 }
 
 // PrincipalLoader memuat user per request (cek tv, status, admin efektif).
 // Diimplementasi paket auth (A2-auth). Kembalikan ErrInvalidToken bila tv
-// tidak cocok atau akun nonaktif.
+// tidak cocok atau akun nonaktif. Metode masuk sesi tersedia lewat
+// AuthMethodFrom(ctx).
 type PrincipalLoader interface {
 	LoadPrincipal(ctx context.Context, userID uuid.UUID, tv int) (*Principal, error)
 }
@@ -37,7 +40,22 @@ type OrgMembership interface {
 
 type ctxKey int
 
-const ctxKeyPrincipal ctxKey = 1
+const (
+	ctxKeyPrincipal ctxKey = iota + 1
+	ctxKeyAuthMethod
+)
+
+// WithAuthMethod menyimpan metode masuk sesi (klaim am) di context; dibaca
+// PrincipalLoader untuk kebijakan ADMIN_REQUIRE_GOOGLE.
+func WithAuthMethod(ctx context.Context, method string) context.Context {
+	return context.WithValue(ctx, ctxKeyAuthMethod, method)
+}
+
+// AuthMethodFrom mengambil metode masuk sesi ("" bila tidak ada).
+func AuthMethodFrom(ctx context.Context) string {
+	m, _ := ctx.Value(ctxKeyAuthMethod).(string)
+	return m
+}
 
 // WithPrincipal menyimpan principal di context (dipakai middleware dan tes).
 func WithPrincipal(ctx context.Context, p *Principal) context.Context {
@@ -70,12 +88,13 @@ func Authenticate(iss *Issuer, loader PrincipalLoader) func(http.Handler) http.H
 				unauthorized(w, r)
 				return
 			}
-			uid, tv, err := iss.Parse(strings.TrimSpace(tok))
+			t, err := iss.ParseToken(strings.TrimSpace(tok))
 			if err != nil {
 				unauthorized(w, r)
 				return
 			}
-			p, err := loader.LoadPrincipal(r.Context(), uid, tv)
+			ctx := WithAuthMethod(r.Context(), t.AuthMethod)
+			p, err := loader.LoadPrincipal(ctx, t.UserID, t.TV)
 			if err != nil || p == nil {
 				if err != nil && !errors.Is(err, ErrInvalidToken) {
 					httpx.Problem(w, r, http.StatusServiceUnavailable, "AUTH_UNAVAILABLE", "Layanan sedang sibuk. Silakan coba lagi.")
@@ -84,7 +103,10 @@ func Authenticate(iss *Issuer, loader PrincipalLoader) func(http.Handler) http.H
 				unauthorized(w, r)
 				return
 			}
-			next.ServeHTTP(w, r.WithContext(WithPrincipal(r.Context(), p)))
+			if p.AuthMethod == "" {
+				p.AuthMethod = t.AuthMethod
+			}
+			next.ServeHTTP(w, r.WithContext(WithPrincipal(ctx, p)))
 		})
 	}
 }

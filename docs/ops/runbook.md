@@ -1,6 +1,6 @@
 # Runbook operasional
 
-Perintah dijalankan dari direktori repo (tempat `docker-compose.yml`), di server atau di Mac. Nama project Compose adalah `eventbemhim`. Untuk pemasangan awal lihat [deploy.md](deploy.md); untuk insiden data pribadi lihat [pdp-incident.md](pdp-incident.md).
+Perintah dijalankan dari direktori repo (tempat `docker-compose.yml`), di server (`/home/dandi/eventbemhim`) atau di Mac. Nama project Compose adalah `eventbemhim`. Untuk pemasangan awal lihat [deploy.md](deploy.md); untuk hari-H event lihat [hari-h.md](hari-h.md); untuk insiden data pribadi lihat [pdp-incident.md](pdp-incident.md).
 
 Prinsip:
 - Jangan pernah `docker compose down -v` kecuali memang ingin **menghapus semua data** (volume `pgdata`, `absensidata`, `rabbitmqdata`).
@@ -35,6 +35,7 @@ One-shot `db-init`, `absensi-db-init`, `rabbitmq-init`, dan `migrate` normalnya 
 ```bash
 curl -fsS http://127.0.0.1:3017/gw-healthz && echo                          # gateway nginx
 curl -fsS http://127.0.0.1:3017/api/healthz && echo                         # {"service":"api","status":"ok"}
+curl -s  http://127.0.0.1:3017/api/readyz && echo                           # 200 ok bila DB dan monitor worker sehat; 503 degraded
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3017/           # SPA (200)
 curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3017/absensi/   # UI pemindai mitra (200)
 curl -s  -o /dev/null -w '%{http_code}\n' http://127.0.0.1:3017/metrics     # harus 404
@@ -61,10 +62,10 @@ Kolom STATUS di `docker compose ps` menampilkan `healthy`/`unhealthy` dari healt
 
 `GET /api/v1/admin/system/health` (peran admin, di-cache 15 detik) mengembalikan:
 - `status`: `ok` bila semua cek `ok`, selain itu `degraded`;
-- `checks`: `database`, `rabbitmq`, `absensi`, `smtp`, `tripay`, `google`, masing-masing dengan `status` dan `latency_ms`;
+- `checks`: `database`, `privacy_notice`, `rabbitmq`, `absensi`, `smtp`, `email` (mode efektif pengiriman: allowlist, batas, kuota), `tripay`, `payment_mode` (sandbox atau produksi, dan keamanan konfigurasi callback), `payment_review` (pembayaran yang perlu ditinjau), `google`, masing-masing dengan `status`, `detail`, dan `latency_ms`;
 - `config`: `mail_delivery` (`log`/`sink`/`smtp`), `tripay_callback_verify` (`off`/`detail`), `db_least_privilege` (true bila role app bukan superuser dan tidak bisa mengubah `audit_log`).
 
-Kesiapan `api` (`readyz`) hanya bergantung pada database. Broker, absensi, SMTP, Tripay, dan Google yang bermasalah hanya membuat status `degraded`, tidak mematikan API.
+Kesiapan internal `api` (`/readyz`, tidak terjangkau publik) hanya bergantung pada database. `/api/readyz` publik (untuk monitor luar) menjawab 200 bila database menjawab dan putaran monitor worker terakhir berumur paling lama 2 menit, selain itu 503 tanpa rincian. Broker, absensi, SMTP, Tripay, dan Google yang bermasalah hanya membuat status health `degraded`, tidak mematikan API; masalah alur dikabarkan lewat alert monitor (`ALERT_WEBHOOK_URL`, `ALERT_EMAILS`).
 
 Endpoint admin lain yang berguna saat diagnosis:
 
@@ -78,16 +79,17 @@ Halaman panel admin di SPA (`/admin`) memakai endpoint yang sama. Bila halamanny
 
 ### Token admin dari terminal
 
-Token akses berlaku 15 menit. Sandi diketik di prompt (tidak tersimpan di riwayat shell):
+Token akses berlaku 15 menit. Sandi diketik di prompt (tidak tersimpan di riwayat shell) dan dikirim lewat stdin, sehingga tidak terlihat di daftar proses (`ps`) server bersama:
 
 ```bash
 read -r -p 'Email admin: ' EMAIL; read -r -s -p 'Sandi: ' PASS; echo
-TOKEN=$(curl -fsS -X POST http://127.0.0.1:3017/api/v1/auth/login -H 'Content-Type: application/json' \
-  -d "$(jq -nc --arg e "$EMAIL" --arg p "$PASS" '{email:$e,password:$p}')" | jq -r .access_token); unset PASS
+TOKEN=$(printf '%s' "$PASS" | jq -Rsc --arg e "$EMAIL" '{email:$e,password:.}' \
+  | curl -fsS -X POST http://127.0.0.1:3017/api/v1/auth/login -H 'Content-Type: application/json' --data-binary @- \
+  | jq -r .access_token); unset PASS
 curl -fsS -H "Authorization: Bearer $TOKEN" http://127.0.0.1:3017/api/v1/admin/system/health | jq .
 ```
 
-Admin efektif adalah akun terverifikasi yang emailnya ada di `ADMIN_EMAILS`.
+Admin efektif adalah akun terverifikasi yang emailnya ada di `ADMIN_EMAILS`. Bila `ADMIN_REQUIRE_GOOGLE=true`, sesi hasil login sandi tidak pernah admin; endpoint admin lalu dijawab 403. Token di argumen `curl -H` terlihat di `ps` selama perintah berjalan; di server bersama, jalankan perintah ini seperlunya dan `unset TOKEN` setelah selesai.
 
 ### Gejala umum
 
@@ -136,16 +138,24 @@ Bila broker sempat mati, event yang belum terkirim tetap tersimpan di tabel `out
 
 ## Seed dan demo reset
 
+**Hanya untuk instans demo** (Mac lokal atau stack demo terpisah [../../deploy/demo/README.md](../../deploy/demo/README.md)), **tidak pernah di produksi** `/home/dandi/eventbemhim`. Pagar instans demo (BL-13) menolak seed, `demo-seed`, dan `demo-reset` kecuali:
+
+- `.env` berisi `DEMO_MODE=true`, **dan**
+- host demo terverifikasi: `PUBLIC_BASE_URL` di `.env` menunjuk `localhost`/`127.0.0.1`/`::1`, atau berkas penanda `.demo-host` di root repo (di-gitignore) berisi nama host mesin ini (`hostname > .demo-host`, hanya di checkout demo).
+
+Di produksi (`DEMO_MODE=false`) akun demo dan sandi `DEMO_PASSWORD` juga ditolak saat login dan refresh, jadi data seed yang tertinggal tidak bisa dipakai masuk. Di stack demo server, pakai `deploy/demo/stack.sh seed` / `reset` (menolak project `eventbemhim` dan port 3017).
+
 ### Seed data demo
 
 ```bash
-make seed            # = docker compose --profile tools run --rm seed
+make seed            # = docker compose --profile tools run --rm seed (lewat pagar)
 make demo-seed       # seed + gerbang Event A (perangkat absensi panitia BEM) + self-check angka demo
 make demo-check      # self-check saja (longgar: angka boleh >= target pada stack yang sudah dipakai e2e)
 make demo-accounts   # cetak email akun demo; sandi tidak dicetak
+make demo-guard-test # uji jalur penolakan pagar dengan compose tiruan (tanpa docker)
 ```
 
-Seed idempoten: org dan akun di-upsert tanpa menimpa sandi, blok data dilewati bila event sudah berisi pendaftaran seed, dan jadwal event yang sudah ada tidak digeser (jadwal segar hanya lewat demo reset). Seed menulis audit dengan `source_system = seed`, jadi rantai audit tetap valid. Akun demo yang bisa masuk (sandi = `DEMO_PASSWORD` di `.env`):
+Seed idempoten: org dan akun di-upsert tanpa menimpa sandi, blok data dilewati bila event sudah berisi pendaftaran seed, dan jadwal event yang sudah ada tidak digeser (jadwal segar hanya lewat demo reset). Seed menulis audit dengan `source_system = seed`, jadi rantai audit tetap valid. Akun buatan seed ditandai `is_demo`. Akun demo yang bisa masuk (sandi = `DEMO_PASSWORD` di `.env`, hanya saat `DEMO_MODE=true`):
 
 | Peran | Email |
 |---|---|
@@ -161,21 +171,22 @@ Seed menolak mempromosikan akun non-seed yang belum terverifikasi menjadi admin 
 Mengembalikan data ke kondisi demo awal dengan jadwal segar. **Menghapus seluruh data DB `eventbem` dan `absensi` serta isi antrean.** Hanya untuk mesin demo.
 
 ```bash
-docker compose ls                                        # pastikan project aktif bernama "eventbemhim"
-make demo-reset DEMO_MODE=true CONFIRM=1 DRY_RUN=1       # tampilkan langkah tanpa menjalankan
-make demo-reset DEMO_MODE=true CONFIRM=1                 # jalankan (opsional DEMO_EVENT_HOURS=8)
+docker compose ls                                                  # pastikan project aktif bernama "eventbemhim" (Mac lokal)
+make demo-reset DEMO_MODE=true CONFIRM="$(hostname)" DRY_RUN=1     # tampilkan langkah tanpa menjalankan
+make demo-reset DEMO_MODE=true CONFIRM="$(hostname)"               # jalankan (opsional DEMO_EVENT_HOURS=8)
 ```
 
-`DEMO_MODE` dan `CONFIRM` di sini adalah variabel di baris perintah, bukan nilai di `.env`; tanpa keduanya target menolak (exit 2). Skrip juga menolak bila nama project Compose bukan `eventbemhim`.
+Selain pagar `.env` di atas, target ini butuh variabel baris perintah `DEMO_MODE=true` dan `CONFIRM=<nama host mesin ini>` (keluaran `hostname`; `CONFIRM=1` ditolak). Tanpa itu target menolak (exit 2), begitu juga bila nama project Compose bukan `eventbemhim`. Sebelum DROP, kedua DB dicadangkan otomatis ke `artifacts/backups/` (wajib sukses; 10 terbaru per DB disimpan).
 
 Yang dijalankan `scripts/demo/reset.sh`, berurutan:
-1. menghentikan `api`, `worker`, `absensi`;
-2. mem-purge semua antrean di vhost `eventbem`;
-3. `DROP DATABASE ... WITH (FORCE)` untuk `eventbem` dan `absensi`, lalu membuatnya ulang lewat psql superuser di kontainer DB (volume **tidak** dihapus);
-4. menjalankan ulang one-shot `db-init`, `absensi-db-init`, `migrate`;
-5. seed data demo (Event A sedang berlangsung selama `DEMO_EVENT_HOURS`, default 8 jam);
-6. menyalakan service lagi;
-7. `scripts/demo/post-seed.sh`: gerbang Event A + self-check angka demo lewat API.
+1. mencadangkan DB `eventbem` dan `absensi` (`pg_dump -Fc`);
+2. menghentikan `api`, `worker`, `absensi`;
+3. mem-purge semua antrean di vhost `eventbem`;
+4. `DROP DATABASE ... WITH (FORCE)` untuk `eventbem` dan `absensi`, lalu membuatnya ulang lewat psql superuser di kontainer DB (volume **tidak** dihapus);
+5. menjalankan ulang one-shot `db-init`, `absensi-db-init`, `migrate`;
+6. seed data demo (Event A sedang berlangsung selama `DEMO_EVENT_HOURS`, default 8 jam);
+7. menyalakan service lagi;
+8. `scripts/demo/post-seed.sh`: gerbang Event A + self-check angka demo lewat API.
 
 Bila skrip berhenti di tengah, jalankan ulang perintah yang sama. Sebagai jalan terakhir di mesin demo: `docker compose down -v` (menghapus volume `pgdata`, `absensidata`, `rabbitmqdata`), `docker compose up -d --build`, lalu `make demo-seed`.
 
@@ -187,14 +198,64 @@ docker compose --profile tools run --rm -T tripaysim -reference <REFERENSI_TRIPA
 
 Di server dengan peserta nyata, jangan pernah menjalankan reset. Guard-nya hanya variabel baris perintah dan nama project, bukan nilai `DEMO_MODE` di `.env`, jadi pengaman utamanya adalah disiplin operator; ambil backup lebih dulu bila ragu.
 
+## Deploy dan rollback
+
+Deploy produksi hanya lewat `scripts/ops/deploy.sh <tag>` ([deploy.md bagian 5](deploy.md#5-update-versi)) dengan tag dari workflow `release` ([ci.md bagian 1](ci.md#1-membuat-rilis)): gerbang rilis, backup pra-deploy, tag `:prev`, build, `up -d`, tunggu sehat, smoke test, dan rollback otomatis bila gagal. Status cepat: `scripts/ops/deploy.sh --status`.
+
+| Kode keluar | Arti | Tindakan |
+|---|---|---|
+| 0 | sukses | pantau 15 menit (log, panel Kesehatan); bila ada masalah: `scripts/ops/deploy.sh --rollback` |
+| 1 | gagal **sebelum** stack diubah (backup, fetch, config, build, atau dibatalkan) | versi lama tetap berjalan; baca log, perbaiki, ulangi |
+| 2 | pemakaian salah atau butuh `--yes` di sesi non-interaktif | `scripts/ops/deploy.sh --help` |
+| 3 | deploy gagal setelah stack diubah, rollback otomatis **berhasil** | versi lama berjalan dan lolos smoke test; selidiki log deploy dan baca catatan skema di log |
+| 4 | rollback **gagal** | darurat, ikuti "Bila rollback gagal" di bawah |
+| 5 | ditolak: freeze, repo kotor, deploy lain sedang berjalan, atau ref tidak lolos gerbang rilis | baca pesan; untuk gerbang rilis lihat "Gerbang rilis" di bawah |
+
+Jejak deploy (izin 700, di luar repo): log lengkap `~/.local/state/eventbemhim/logs/deploy-<UTC>.log`, riwayat satu baris per deploy `~/.local/state/eventbemhim/deploy-history.log`, dan state terakhir `~/.local/state/eventbemhim/last-deploy.state` (commit dan ID image sebelum/sesudah, set backup pra-deploy, status gerbang rilis).
+
+### Gerbang rilis
+
+`deploy.sh` hanya menerima tag anotasi buatan workflow `release`, yang memuat `Gerbang-Rilis: lulus` dan `Commit:` yang sama dengan commit tag itu, artinya `ci` dan tes integrasi lulus pada commit tersebut. Commit, cabang (`main`), dan tag yang dibuat manual ditolak dengan exit 5. Cara biasa: buat tag baru lewat workflow (`gh workflow run release.yml --ref main -f tag=vX.Y.Z`), lalu deploy tag itu.
+
+Darurat, misalnya perbaikan kritis saat GitHub Actions gangguan atau kuota menit habis: jalankan `make test-integration` di Mac pada commit yang sama sampai lulus, lalu `scripts/ops/deploy.sh <ref> --allow-unverified "<alasan>"` atas persetujuan penanggung jawab teknis. Alasannya tercatat di riwayat deploy (`unverified=...`) dan `last-deploy.state` (`release_gate=TIDAK TERVERIFIKASI ...`). Buat tag rilis resmi untuk commit itu setelah layanan kembali normal.
+
+### Freeze deploy H-1 sampai H+1
+
+- **Otomatis:** deploy ditolak (exit 5) bila ada event `published` atau `closed` dalam jendela **00:00 hari H-1 sampai 24:00 hari H+1** menurut zona waktu event. Daftar event dibaca dari DB saat deploy; bila DB tidak terbaca, deploy juga ditolak (gagal-tertutup).
+- **Manual:** freeze tambahan, misalnya saat puncak pendaftaran: `echo "<alasan>" > ~/.local/state/eventbemhim/FREEZE`; hapus berkas itu untuk mengakhiri.
+- **Masa pendaftaran:** deploy tidak diblokir, tetapi lakukan di jam sepi (22.00 sampai 06.00 WIB), beri tahu panitia lebih dulu, dan hindari rilis yang mengubah skema menjelang pendaftaran ditutup.
+- **Darurat** (misalnya bug kritis di pemindaian saat hari-H): `scripts/ops/deploy.sh <tag> --allow-freeze "<alasan>"` atas persetujuan penanggung jawab teknis; alasannya tercatat di riwayat deploy. Rollback (`--rollback`) tidak diblokir freeze karena mengembalikan versi yang sudah terbukti.
+
+### Rollback manual
+
+`scripts/ops/deploy.sh --rollback` mengembalikan versi sebelum deploy sukses terakhir dalam beberapa menit: image `:prev` dipasang kembali tanpa build, commit sebelumnya di-checkout, `up -d --no-build`, tunggu sehat, lalu smoke test. Backup pra-rollback dijalankan lebih dulu. Hanya satu langkah ke belakang yang didukung; untuk versi yang lebih lama, deploy tag lama itu seperti biasa (`scripts/ops/deploy.sh <tag-lama>`).
+
+Skema DB **tidak** ikut kembali. Migrasi wajib aditif sehingga versi lama tetap berjalan di skema baru. Bila versi lama gagal karena skema, pulihkan dari set backup pra-deploy ([backup.md](backup.md) bagian 8); nama setnya ada di `last-deploy.state` dan riwayat deploy.
+
+### Bila rollback gagal (exit 4)
+
+1. Cari penyebab: `docker compose ps -a` dan `docker compose logs --tail=200 <service>`.
+2. Baca `~/.local/state/eventbemhim/last-deploy.state` untuk `prev_commit`, `prev_images`, dan `backup_set`.
+3. Pasang image lama secara manual lalu nyalakan:
+
+   ```bash
+   for s in gateway web api worker absensi; do docker image tag eventbemhim/$s:prev eventbemhim/$s:local; done
+   git checkout --detach <prev_commit>
+   docker compose up -d --no-build && docker compose ps -a
+   scripts/ops/deploy.sh --smoke
+   ```
+
+4. Bila penyebabnya skema atau data, restore dari set pra-deploy ([backup.md](backup.md) bagian 8).
+5. Bila image `:prev` tidak ada lagi: `git checkout --detach <prev_commit>` lalu `docker compose up -d --build` (lebih lambat karena build ulang).
+
 ## Backup dan restore
 
-Prosedur `pg_dump`/`pg_restore` lengkap (manual dan cron harian, retensi 14 hari) ada di [deploy.md bagian 6](deploy.md#6-backup-dan-restore-pg_dump). Ringkasnya:
+Backup otomatis terenkripsi (DB `eventbem`, DB `absensi`, dan `.env`; per jam saat masa pendaftaran dan H-1 sampai H+1, harian di luar itu, dan sebelum setiap deploy), uji restore, RPO/RTO, serta prosedur restore produksi lengkap ada di [backup.md](backup.md). Ringkasnya:
 
 ```bash
-mkdir -p ~/backup/eventbemhim && chmod 700 ~/backup/eventbemhim && TS=$(date +%Y%m%d-%H%M)
-docker compose exec -T postgres   pg_dump -U postgres -d eventbem -Fc > ~/backup/eventbemhim/eventbem-$TS.dump
-docker compose exec -T absensi-db pg_dump -U absensi  -d absensi  -Fc > ~/backup/eventbemhim/absensi-$TS.dump
+scripts/ops/backup.sh                                   # backup sekarang (terenkripsi)
+cat ~/eventbemhim-backups/.last-run                     # status backup terakhir
+scripts/ops/restore-test.sh --identity ~/restore.key    # uji restore set terbaru di project terpisah ebh-restore
 ```
 
 Hal yang wajib diingat saat **restore** (UU PDP):
@@ -206,6 +267,7 @@ Hal yang wajib diingat saat **restore** (UU PDP):
   Bila audit setelah waktu backup ikut hilang (DB rusak total), gunakan log kontainer atau salinan bukti insiden untuk merekonstruksi daftar tersebut.
 - Rantai audit diverifikasi ulang setelah restore (`GET /api/v1/admin/audit/verify`); checkpoint yang lebih baru dari backup akan terlihat sebagai ekor yang terpotong, dan itu memang benar terjadi. Catat di log operasional.
 - Berkas backup memuat data pribadi: izin 600, di luar repo, tidak diunggah ke layanan publik.
+- Pulihkan DB `eventbem` dan `absensi` dari set yang sama, lalu minta panitia menekan **Sinkronkan ulang gerbang** untuk event aktif; cocokkan transaksi Tripay yang dibayar setelah waktu set ([backup.md](backup.md) bagian 8 langkah 9).
 
 ## Rotasi kredensial
 

@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -26,15 +27,16 @@ const userAgent = "eventbemhim-core/1.0 (+tripay-adapter)"
 // maxResponseBytes membatasi body respons Tripay yang dibaca.
 const maxResponseBytes = 1 << 20
 
-// Error adalah galat dari Tripay. Permanent true untuk HTTP 4xx atau
-// success:false (attempt dianggap CREATE_FAILED); false untuk timeout, 5xx,
-// galat jaringan, atau galat parse (attempt tetap CREATING lalu direkonsiliasi).
+// Error adalah galat dari Tripay. Permanent true untuk HTTP 4xx (kecuali 429)
+// atau success:false (attempt dianggap CREATE_FAILED); false untuk 429, timeout,
+// 5xx, galat jaringan, atau galat parse (galat sementara).
 type Error struct {
-	Op        string
-	Status    int
-	Message   string
-	Permanent bool
-	Err       error
+	Op         string
+	Status     int
+	Message    string
+	Permanent  bool
+	RetryAfter time.Duration // dari header Retry-After pada 429 (0 bila tidak ada)
+	Err        error
 }
 
 func (e *Error) Error() string {
@@ -51,6 +53,45 @@ func (e *Error) Unwrap() error { return e.Err }
 func IsPermanent(err error) bool {
 	var te *Error
 	return errors.As(err, &te) && te.Permanent
+}
+
+// IsAuthError melaporkan HTTP 401/403 dari Tripay: kredensial merchant ditolak
+// atau tidak cocok dengan TRIPAY_BASE_URL (sandbox vs produksi). Bukan salah peserta.
+func IsAuthError(err error) bool {
+	var te *Error
+	return errors.As(err, &te) && (te.Status == http.StatusUnauthorized || te.Status == http.StatusForbidden)
+}
+
+// IsRateLimited melaporkan HTTP 429 dari Tripay (galat sementara; permintaan
+// ditolak sebelum diproses).
+func IsRateLimited(err error) bool {
+	var te *Error
+	return errors.As(err, &te) && te.Status == http.StatusTooManyRequests
+}
+
+// IsNotFound melaporkan HTTP 404 dari Tripay (mis. reference yang tidak dikenal
+// di transaction/detail): transaksi tidak ada di Tripay.
+func IsNotFound(err error) bool {
+	var te *Error
+	return errors.As(err, &te) && te.Status == http.StatusNotFound
+}
+
+// RetryAfterOf mengembalikan jeda Retry-After dari galat 429 (0 bila tidak ada).
+func RetryAfterOf(err error) time.Duration {
+	var te *Error
+	if errors.As(err, &te) {
+		return te.RetryAfter
+	}
+	return 0
+}
+
+// parseRetryAfter membaca Retry-After berbentuk detik (bentuk tanggal diabaikan).
+func parseRetryAfter(v string) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(v))
+	if err != nil || n <= 0 {
+		return 0
+	}
+	return time.Duration(min(n, 3600)) * time.Second
 }
 
 // Client adalah klien REST Tripay.
@@ -86,6 +127,21 @@ func New(baseURL, merchantCode, apiKey, privateKey string, hc *http.Client) *Cli
 }
 
 func (c *Client) do(ctx context.Context, op, method, path string, query url.Values, body any, out any) error {
+	env, err := c.call(ctx, op, method, path, query, body)
+	if err != nil {
+		return err
+	}
+	if out != nil {
+		if err := json.Unmarshal(env.Data, out); err != nil {
+			return &Error{Op: op, Status: env.status, Err: fmt.Errorf("data tidak valid: %w", err)}
+		}
+	}
+	return nil
+}
+
+// call mengirim permintaan dan mengembalikan bungkus respons yang sukses
+// (data belum diurai).
+func (c *Client) call(ctx context.Context, op, method, path string, query url.Values, body any) (*envelope, error) {
 	u := c.BaseURL + path
 	if len(query) > 0 {
 		u += "?" + query.Encode()
@@ -94,13 +150,13 @@ func (c *Client) do(ctx context.Context, op, method, path string, query url.Valu
 	if body != nil {
 		b, err := json.Marshal(body)
 		if err != nil {
-			return &Error{Op: op, Permanent: true, Err: err}
+			return nil, &Error{Op: op, Permanent: true, Err: err}
 		}
 		rdr = bytes.NewReader(b)
 	}
 	req, err := http.NewRequestWithContext(ctx, method, u, rdr)
 	if err != nil {
-		return &Error{Op: op, Permanent: true, Err: err}
+		return nil, &Error{Op: op, Permanent: true, Err: err}
 	}
 	req.Header.Set("Authorization", "Bearer "+c.APIKey)
 	req.Header.Set("Accept", "application/json")
@@ -110,31 +166,30 @@ func (c *Client) do(ctx context.Context, op, method, path string, query url.Valu
 	}
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return &Error{Op: op, Err: err}
+		return nil, &Error{Op: op, Err: err}
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(io.LimitReader(resp.Body, maxResponseBytes))
 	if err != nil {
-		return &Error{Op: op, Status: resp.StatusCode, Err: err}
+		return nil, &Error{Op: op, Status: resp.StatusCode, Err: err}
 	}
 	var env envelope
 	jsonErr := json.Unmarshal(raw, &env)
 	switch {
 	case resp.StatusCode >= 500:
-		return &Error{Op: op, Status: resp.StatusCode, Message: env.Message}
+		return nil, &Error{Op: op, Status: resp.StatusCode, Message: env.Message}
+	case resp.StatusCode == http.StatusTooManyRequests:
+		// Dibatasi Tripay: sementara, bukan penolakan metode.
+		return nil, &Error{Op: op, Status: resp.StatusCode, Message: env.Message, RetryAfter: parseRetryAfter(resp.Header.Get("Retry-After"))}
 	case resp.StatusCode >= 400:
-		return &Error{Op: op, Status: resp.StatusCode, Message: env.Message, Permanent: true}
+		return nil, &Error{Op: op, Status: resp.StatusCode, Message: env.Message, Permanent: true}
 	case jsonErr != nil:
-		return &Error{Op: op, Status: resp.StatusCode, Err: fmt.Errorf("respons bukan JSON: %w", jsonErr)}
+		return nil, &Error{Op: op, Status: resp.StatusCode, Err: fmt.Errorf("respons bukan JSON: %w", jsonErr)}
 	case !env.Success:
-		return &Error{Op: op, Status: resp.StatusCode, Message: env.Message, Permanent: true}
+		return nil, &Error{Op: op, Status: resp.StatusCode, Message: env.Message, Permanent: true}
 	}
-	if out != nil {
-		if err := json.Unmarshal(env.Data, out); err != nil {
-			return &Error{Op: op, Status: resp.StatusCode, Err: fmt.Errorf("data tidak valid: %w", err)}
-		}
-	}
-	return nil
+	env.status = resp.StatusCode
+	return &env, nil
 }
 
 // Channels mengembalikan kanal merchant (cache 5 mnt). Bila refresh gagal dan
@@ -226,4 +281,56 @@ func (c *Client) FindByMerchantRef(ctx context.Context, merchantRef string) (*Tr
 		}
 	}
 	return nil, nil
+}
+
+// TransactionPage adalah satu halaman merchant/transactions. Baris yang gagal
+// diurai dilewati dan dihitung di Undecodable agar satu baris aneh tidak
+// menggagalkan rekonsiliasi.
+type TransactionPage struct {
+	Items       []Transaction
+	Undecodable int
+	Page        int
+	LastPage    int // 0 = tidak diketahui (tanpa blok pagination)
+	Total       int // -1 = tidak diketahui
+}
+
+// ListTransactions memanggil merchant/transactions?page=&per_page=&sort=desc
+// (terbaru dulu), opsional difilter status, untuk rekonsiliasi harian. Respons
+// 404 "tidak ada data" dianggap halaman kosong.
+func (c *Client) ListTransactions(ctx context.Context, status string, page, perPage int) (*TransactionPage, error) {
+	q := url.Values{"page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(perPage)}, "sort": {"desc"}}
+	if status != "" {
+		q.Set("status", status)
+	}
+	out := &TransactionPage{Page: page, Total: -1}
+	env, err := c.call(ctx, "transactions", http.MethodGet, "/merchant/transactions", q, nil)
+	if err != nil {
+		if IsNotFound(err) {
+			return out, nil
+		}
+		return nil, err
+	}
+	var raws []json.RawMessage
+	if err := json.Unmarshal(env.Data, &raws); err != nil {
+		return nil, &Error{Op: "transactions", Status: env.status, Err: fmt.Errorf("data tidak valid: %w", err)}
+	}
+	out.Items = make([]Transaction, 0, len(raws))
+	for _, raw := range raws {
+		var tx Transaction
+		if err := json.Unmarshal(raw, &tx); err != nil {
+			out.Undecodable++
+			continue
+		}
+		out.Items = append(out.Items, tx)
+	}
+	var p Pagination
+	if len(env.Pagination) > 0 && json.Unmarshal(env.Pagination, &p) == nil {
+		if p.LastPage.Valid && p.LastPage.V > 0 {
+			out.LastPage = int(p.LastPage.V)
+		}
+		if p.TotalRecords.Valid {
+			out.Total = int(p.TotalRecords.V)
+		}
+	}
+	return out, nil
 }

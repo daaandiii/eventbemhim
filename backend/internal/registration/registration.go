@@ -49,6 +49,7 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 	r.Handle(http.MethodGet, "/me/export", httpx.Participant, h.export)
 	r.Handle(http.MethodPost, "/me/erase", httpx.Participant, h.erase)
 	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants", httpx.OrgMember, h.participants)
+	r.Handle(http.MethodGet, "/orgs/{orgID}/events/{eventId}/participants/export", httpx.OrgMember, h.exportParticipants)
 	r.Handle(http.MethodGet, "/orgs/{orgID}/participants/{userId}/360", httpx.OrgMember, h.participant360)
 	r.Handle(http.MethodGet, "/orgs/{orgID}/dashboard", httpx.OrgMember, h.dashboard)
 }
@@ -322,15 +323,19 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 			hu := now.Add(HoldDuration)
 			hold = &hu
 		}
+		// npm_required: bukti bahwa event mewajibkan NPM saat pendaftaran ini dibuat
+		// (baris event terkunci, NPM sudah dicek di atas). Ekspor panitia hanya
+		// membawa NPM untuk pendaftaran bertanda ini (BL-18).
 		if _, err := tx.Exec(ctx, `INSERT INTO registrations
-			(id, event_id, org_id, user_id, status, hold_until, amount_idr, certificate_name, confirmed_at)
-			VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9)`,
-			regID.String(), eventID.String(), ev.OrgID.String(), p.UserID.String(), status, hold, amount, certName, confirmedAt); err != nil {
+			(id, event_id, org_id, user_id, status, hold_until, amount_idr, certificate_name, confirmed_at, npm_required)
+			VALUES ($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10)`,
+			regID.String(), eventID.String(), ev.OrgID.String(), p.UserID.String(), status, hold, amount, certName, confirmedAt,
+			ev.RequiresNPM); err != nil {
 			return err
 		}
 		tx.Audit(audit.Entry{ActorType: actorType, ActorID: p.UserID.String(), SourceSystem: "core", Action: "registration.created",
 			EntityType: "registration", EntityID: regID.String(), SubjectUserID: &uid, OrgID: &oid, EventID: &eventID,
-			Details: map[string]any{"status": status, "amount_idr": amount, "free": ev.IsFree()}})
+			Details: map[string]any{"status": status, "amount_idr": amount, "free": ev.IsFree(), "npm_required": ev.RequiresNPM}})
 		if ev.IsFree() {
 			if err := tx.Emit(outbox.Event{Type: outbox.TicketRequested, AggregateType: "registration", AggregateID: regID.String(),
 				CorrelationID: regID.String(), Payload: map[string]any{"registration_id": regID.String()}}); err != nil {

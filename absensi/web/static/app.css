@@ -23,6 +23,8 @@
   --sc-text: #F2F6F6;
   --sc-text-muted: #A7B6B9;
   --sc-valid: #2F6B0A;
+  /* LOLOS OFFLINE (BL-61): teal tua, teks #FFFFFF 7,46:1; beda rona dari VALID. */
+  --sc-offline: #155E63;
   --sc-used: #FFC21A;
   --sc-used-text: #141100;
   --sc-rejected: #A8201A;
@@ -43,6 +45,13 @@
 
 [hidden] {
   display: none !important;
+}
+
+/* Tarik layar ke bawah tidak memuat ulang halaman (Chrome Android): antrean
+   dan kamera tidak terputus karena sentuhan tak sengaja. */
+html,
+body {
+  overscroll-behavior-y: none;
 }
 
 html {
@@ -210,6 +219,46 @@ h2 {
   background: var(--sc-pending);
 }
 
+/* Peringatan (mis. peramban dalam aplikasi): kuning dengan teks gelap. */
+.notice-warn {
+  background: var(--sc-used);
+  color: var(--sc-used-text);
+}
+
+.notice-warn p {
+  margin: 0 0 0.75rem;
+}
+
+.notice-warn .notice-title {
+  font-weight: 700;
+}
+
+.notice-warn .btn {
+  background: var(--sc-used-text);
+  color: #FFFFFF;
+}
+
+.notice-warn :focus-visible {
+  outline-color: var(--sc-used-text);
+}
+
+.notice-warn .label {
+  display: block;
+  margin: 0.75rem 0 0.375rem;
+}
+
+.url-input {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 2px solid var(--sc-used-text);
+  border-radius: var(--radius);
+  background: #FFFFFF;
+  color: var(--sc-used-text);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
 .status-list {
   margin: 0;
 }
@@ -279,6 +328,39 @@ h2 {
   display: grid;
   gap: 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+.actions-tight {
+  margin: 1rem 0 0;
+}
+
+/* Daftar gagal kirim: tepi kiri merah agar terlihat, isi tetap terbaca. */
+.card-alert {
+  border-left: 6px solid var(--sc-rejected);
+}
+
+/* Daftar pemindaian (gagal kirim dan tertunda). */
+.scan-list {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+}
+
+.scan-item {
+  padding: 0.625rem 0;
+  border-top: 1px solid var(--sc-border);
+}
+
+.scan-item-title {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.scan-item-detail {
+  margin: 0.125rem 0 0;
+  color: var(--sc-text-muted);
+  font-size: 0.9375rem;
 }
 
 .foot {
@@ -482,7 +564,7 @@ h2 {
 }
 
 .scan-meta {
-  flex: 1;
+  flex: 1 1 8rem;
   min-width: 0;
 }
 
@@ -521,6 +603,33 @@ h2 {
   stroke-width: 2.25;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+.icon-md {
+  width: 1.375rem;
+  height: 1.375rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Tombol bisu: ikon speaker berganti sesuai aria-pressed (true = dibisukan). */
+.btn-sound {
+  min-width: 2.75rem;
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
+.btn-sound[aria-pressed="true"] {
+  background: var(--sc-neutral);
+  border-color: var(--sc-text-muted);
+}
+
+.btn-sound[aria-pressed="true"] .icon-sound-on,
+.btn-sound[aria-pressed="false"] .icon-sound-off {
+  display: none;
 }
 
 .scan-hint {
@@ -632,6 +741,10 @@ h2 {
   background: var(--sc-valid);
 }
 
+.result[data-tone="offline"] {
+  background: var(--sc-offline);
+}
+
 .result[data-tone="used"] {
   background: var(--sc-used);
   color: var(--sc-used-text);
@@ -669,6 +782,7 @@ h2 {
 }
 
 .result[data-tone="valid"] .icon-valid,
+.result[data-tone="offline"] .icon-offline,
 .result[data-tone="used"] .icon-used,
 .result[data-tone="rejected"] .icon-rejected,
 .result[data-tone="neutral"] .icon-neutral,
@@ -772,6 +886,13 @@ h2 {
   .result-title {
     font-size: 3rem;
     line-height: 3.25rem;
+  }
+}
+
+/* HP: lencana antrean turun ke baris kedua agar tidak menimpa judul dan tombol. */
+@media (max-width: 30rem) {
+  .queue-badge {
+    order: 4;
   }
 }
 

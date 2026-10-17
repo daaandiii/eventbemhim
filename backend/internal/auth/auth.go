@@ -1,8 +1,9 @@
 // Package auth mengimplementasi identitas dan akses (§8.1): register + OTP
-// verifikasi email, login password (throttle + hash dummy), refresh token
-// berotasi dengan deteksi reuse, logout/logout-all, reset sandi OTP, login
-// Google OIDC dengan kebijakan penautan akun, profil /me + penarikan consent,
-// PrincipalLoader (admin efektif) dan job pembersihan akun belum terverifikasi.
+// verifikasi email, login password (throttle per akun+IP + hash dummy), refresh
+// token berotasi dengan deteksi reuse, logout/logout-all, reset sandi OTP, login
+// Google OIDC dengan kebijakan penautan akun, profil /me + pemberian/penarikan
+// consent, batas per IP + Turnstile untuk rute pengirim email, PrincipalLoader
+// (admin efektif, opsional wajib sesi Google) dan job pembersihan.
 // Pemilik: A2-auth.
 package auth
 
@@ -37,6 +38,9 @@ type Service struct {
 	cookies authn.Cookies
 	sealer  *authn.Sealer
 	google  *googleClient
+	abuse   *abuseGuard
+	// throttleKey (turunan AUTH_CODE_KEY) meng-HMAC prefix IP di login_throttle.
+	throttleKey []byte
 }
 
 // New membuat Service. d.DB dan d.JWT wajib ada.
@@ -63,12 +67,21 @@ func New(d deps.Deps, cfg Config) (*Service, error) {
 		hc = &http.Client{Timeout: 15 * time.Second}
 	}
 	s := &Service{
-		db:      d.DB,
-		jwt:     d.JWT,
-		cfg:     cfg,
-		log:     log,
-		now:     now,
-		cookies: authn.Cookies{Secure: cfg.BaseURL.Secure()},
+		db:          d.DB,
+		jwt:         d.JWT,
+		cfg:         cfg,
+		log:         log,
+		now:         now,
+		cookies:     authn.Cookies{Secure: cfg.BaseURL.Secure()},
+		abuse:       newAbuseGuard(log, cfg),
+		throttleKey: authn.DeriveKey(cfg.AuthCodeKey, "login-throttle-ip"),
+	}
+	for _, w := range cfg.Warnings {
+		log.Warn("auth: konfigurasi: " + w)
+	}
+	cfg.logEffective(log)
+	if cfg.TurnstileEnabled() {
+		s.abuse.turnstile = &turnstileVerifier{secret: cfg.TurnstileSecret, url: cfg.turnstileURL(), http: hc, log: log}
 	}
 	if cfg.GoogleEnabled() {
 		sealer, err := authn.NewSealer(cfg.OAuthCookieKey)
@@ -103,11 +116,14 @@ func Register(r *httpx.Registrar, d deps.Deps) {
 
 // Hooks mengembalikan PrincipalLoader dan OrgMembership untuk middleware
 // authn (dipanggil cmd/api). Mengembalikan (nil, nil) bila DB belum ada.
+// ADMIN_REQUIRE_GOOGLE dibaca dari env yang sama dengan ConfigFromEnv.
 func Hooks(d deps.Deps) (authn.PrincipalLoader, authn.OrgMembership) {
 	if d.DB == nil || d.DB.Pool == nil {
 		return nil, nil
 	}
-	return NewLoader(d.DB.Pool, d.Cfg.AdminEmails), org.NewMembership(d.DB)
+	requireGoogle, _ := AdminRequireGoogleFromEnv(os.Getenv)
+	return NewLoader(d.DB.Pool, d.Cfg.AdminEmails).AllowDemo(d.Cfg.DemoMode).RequireGoogleForAdmin(requireGoogle),
+		org.NewMembership(d.DB)
 }
 
 type route struct {
@@ -117,8 +133,11 @@ type route struct {
 	handler func(s *Service) http.HandlerFunc
 }
 
+// Batas per jaringan pengunjung (register, kirim ulang, lupa sandi) dihitung di
+// dalam handler setelah validasi isian dan Turnstile (abuseGuard.countRequest).
 func routes() []route {
 	return []route{
+		{http.MethodGet, "/auth/config", httpx.Public, func(s *Service) http.HandlerFunc { return s.handleAuthConfig }},
 		{http.MethodPost, "/auth/register", httpx.Public, func(s *Service) http.HandlerFunc { return s.handleRegister }},
 		{http.MethodPost, "/auth/verify-email", httpx.Public, func(s *Service) http.HandlerFunc { return s.handleVerifyEmail }},
 		{http.MethodPost, "/auth/resend-verification", httpx.Public, func(s *Service) http.HandlerFunc { return s.handleResendVerification }},
@@ -133,6 +152,7 @@ func routes() []route {
 		{http.MethodPost, "/auth/google/unlink", httpx.Participant, func(s *Service) http.HandlerFunc { return s.handleGoogleUnlink }},
 		{http.MethodGet, "/me", httpx.Participant, func(s *Service) http.HandlerFunc { return s.handleGetMe }},
 		{http.MethodPatch, "/me", httpx.Participant, func(s *Service) http.HandlerFunc { return s.handlePatchMe }},
+		{http.MethodPost, "/me/consents", httpx.Participant, func(s *Service) http.HandlerFunc { return s.handleGrantConsent }},
 		{http.MethodPost, "/me/consents/{purpose}/withdraw", httpx.Participant, func(s *Service) http.HandlerFunc { return s.handleWithdrawConsent }},
 	}
 }

@@ -22,12 +22,16 @@ var actionTitles = map[string]string{
 	"registration.certificate_name_updated": "Nama di sertifikat diperbarui",
 	"consent.granted":                       "Persetujuan privasi diberikan",
 	"consent.withdrawn":                     "Persetujuan ditarik",
+	"consent.terms_accepted":                "Syarat dan Ketentuan disetujui",
 	"payment.created":                       "Tagihan pembayaran dibuat",
 	"payment.paid":                          "Pembayaran diterima",
 	"payment.expired":                       "Tagihan pembayaran kedaluwarsa",
 	"payment.failed":                        "Pembayaran gagal",
 	"payment.late_accepted":                 "Pembayaran terlambat diterima",
 	"payment.refunded":                      "Pembayaran dikembalikan",
+	"refund.created":                        "Kasus pengembalian dana dicatat",
+	"refund.completed":                      "Dana sudah dikembalikan",
+	"refund.declined":                       "Panitia memutuskan dana tidak dikembalikan",
 	"ticket.issued":                         "Tiket terbit",
 	"ticket.revoked":                        "Tiket dibatalkan",
 	"ticket.voided":                         "Tiket dibatalkan",
@@ -40,10 +44,11 @@ var actionTitles = map[string]string{
 	"user.data_exported":                    "Data pribadi diekspor",
 	"user.erased":                           "Akun dan data pribadi dihapus",
 	"participant360.viewed":                 "Panitia membuka profil peserta",
+	"participants.exported":                 "Daftar peserta diekspor",
 }
 
 // activityPrefixes adalah aksi yang relevan untuk feed Aktivitas peserta.
-var activityPrefixes = []string{"registration.", "consent.", "payment.", "ticket.", "pass.", "attendance.", "certificate.", "user."}
+var activityPrefixes = []string{"registration.", "consent.", "payment.", "refund.", "ticket.", "pass.", "attendance.", "certificate.", "user."}
 
 // ActionTitle mengembalikan teks UI untuk aksi audit.
 func ActionTitle(action string) string {

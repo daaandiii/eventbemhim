@@ -38,7 +38,9 @@ type ParticipantRow struct {
 	RegisteredAt    time.Time       `json:"registered_at"`
 }
 
-// participants: GET /orgs/{orgID}/events/{eventId}/participants?status&q&cursor&limit.
+// participants: GET /orgs/{orgID}/events/{eventId}/participants?status&attendance&q&cursor&limit.
+// Filter dan pencarian (nama/email, atau kode tiket utuh) dijalankan di server
+// sebelum paginasi, jadi tidak terbatas pada halaman pertama.
 func (h *handler) participants(w http.ResponseWriter, r *http.Request) {
 	orgID, ok1 := orgParam(r)
 	eventID, ok2 := pathUUID(r, "eventId")
@@ -58,14 +60,15 @@ func (h *handler) participants(w http.ResponseWriter, r *http.Request) {
 	}
 	limit, ok := parseLimit(r)
 	status := r.URL.Query().Get("status")
+	attendance := r.URL.Query().Get("attendance")
 	q := strings.TrimSpace(r.URL.Query().Get("q"))
 	cur, err := regview.DecodeCursor(r.URL.Query().Get("cursor"))
-	if !ok || err != nil || !validRegStatus(status) || utf8.RuneCountInString(q) > 100 {
+	if !ok || err != nil || !validRegStatus(status) || !regview.ValidAttendance(attendance) || utf8.RuneCountInString(q) > 100 {
 		httpx.Problem(w, r, http.StatusBadRequest, "INVALID_QUERY", "Parameter pencarian tidak valid.")
 		return
 	}
 	items, err := regview.Load(r.Context(), h.d.DB.Pool, regview.Filter{EventID: &eventID, OrgID: &orgID, Status: status,
-		Query: q, After: cur, Limit: limit + 1}, h.now(), h.baseURL)
+		Query: q, Attendance: attendance, After: cur, Limit: limit + 1}, h.now(), h.baseURL)
 	if err != nil {
 		h.internalError(w, r, "participants", err)
 		return

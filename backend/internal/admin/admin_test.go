@@ -72,6 +72,12 @@ func TestRoutesRequireAdmin(t *testing.T) {
 		{"GET", "/api/v1/admin/orgs/" + org + "/members"},
 		{"POST", "/api/v1/admin/orgs/" + org + "/members"},
 		{"DELETE", "/api/v1/admin/orgs/" + org + "/members/" + uuid.NewV7().String()},
+		{"GET", "/api/v1/admin/dsr-requests"},
+		{"POST", "/api/v1/admin/dsr-requests"},
+		{"GET", "/api/v1/admin/dsr-requests/" + org},
+		{"PATCH", "/api/v1/admin/dsr-requests/" + org},
+		{"GET", "/api/v1/admin/dsr-requests/" + org + "/export"},
+		{"POST", "/api/v1/admin/dsr-requests/" + org + "/erase"},
 	}
 	serve := func(method, path string, p *authn.Principal) int {
 		req := httptest.NewRequest(method, path, strings.NewReader(`{}`))

@@ -337,7 +337,7 @@ paths:
       tags:
         - Scans
       summary: "Kirim pemindaian dari perangkat"
-      description: "Satu tx: cek (device_id, client_scan_id) → replay; UPDATE passes SET status='used' WHERE code_hash AND event_ref perangkat AND active AND dalam jendela; 0 baris → klasifikasi. Rate limit 3 r/s per perangkat; input manual gagal 10/menit lalu 429 `MANUAL_ENTRY_LOCKED`; laju berlebih 429 `RATE_LIMITED`.\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
+      description: "Satu tx: cek (device_id, client_scan_id) → replay; UPDATE passes SET status='used' WHERE code_hash AND event_ref perangkat AND active AND dalam jendela; 0 baris → klasifikasi. Rate limit 3 r/s per perangkat; input manual gagal (hanya hasil TIDAK_DIKENAL dan INVALID_FORMAT yang dihitung) 10/menit lalu 429 `MANUAL_ENTRY_LOCKED`; laju berlebih 429 `RATE_LIMITED`.\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
       security:
         - deviceKey: []
       x-authz: device-key
@@ -407,6 +407,46 @@ paths:
           $ref: "#/components/responses/BadRequest"
         "401":
           $ref: "#/components/responses/Unauthorized"
+        default:
+          $ref: "#/components/responses/InternalError"
+  "/absensi/api/v1/scans/offline-pack":
+    get:
+      operationId: getOfflinePack
+      tags:
+        - Scans
+      summary: "Paket verifikasi offline untuk perangkat"
+      description: "Daftar pass event perangkat untuk pemeriksaan tanpa sinyal (BL-61), tanpa data pribadi dan tanpa kode mentah. `code_hash` = 16 hex pertama sha256(pass_code); `short_tag` = 5 hex pertama sha256(\"absensi-offline-v1:\" + event_ref + \":\" + short_code). Pass erased dan pass event lain tidak dimuat. Pemeriksaan di perangkat hanya menghasilkan \"lolos offline\" (bukan VALID); pemindaian tetap dikirim ke POST /scans saat sinyal kembali dan server yang memutuskan. Mendukung If-None-Match (304). Dibatasi 4 unduhan beruntun lalu 1 per 15 detik per perangkat (429 `RATE_LIMITED`). Event dengan lebih dari 20.000 pass dibalas 422 `OFFLINE_PACK_TOO_LARGE` (paket tidak pernah dipotong).\n\n**Otorisasi:** Token perangkat gerbang (32 byte) pada header `X-Device-Key`."
+      security:
+        - deviceKey: []
+      x-authz: device-key
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          description: "Versi paket yang sudah dimiliki perangkat (ETag atau field version)."
+          schema:
+            type: string
+      responses:
+        "200":
+          description: "Paket terbaru."
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/OfflinePack"
+        "304":
+          description: "Paket tidak berubah sejak versi di If-None-Match."
+          headers:
+            ETag:
+              $ref: "#/components/headers/ETag"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
         default:
           $ref: "#/components/responses/InternalError"
   "/absensi/api/v1/webhook-deliveries":
@@ -1074,6 +1114,96 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    OfflinePack:
+      type: object
+      description: "Paket verifikasi offline satu event (BL-61). Klien menolak seluruh paket bila format, event_ref, atau device_id tidak cocok."
+      required:
+        - format
+        - event_ref
+        - device_id
+        - version
+        - generated_at
+        - windows
+        - passes
+      properties:
+        format:
+          type: integer
+          enum:
+            - 1
+          description: "Versi format paket."
+        event_ref:
+          type: string
+          format: uuid
+        device_id:
+          type: string
+          format: uuid
+        version:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+          description: "Versi isi paket (sama dengan ETag tanpa tanda kutip); tidak berubah selama isinya sama."
+        generated_at:
+          type: string
+          format: date-time
+          description: "Jam server saat paket dibuat; klien memakainya untuk mengoreksi jam HP yang meleset lebih dari satu menit."
+        windows:
+          type: array
+          description: "Jendela berlaku unik; pass merujuk lewat indeks."
+          items:
+            $ref: "#/components/schemas/OfflineWindow"
+        passes:
+          type: array
+          maxItems: 20000
+          items:
+            $ref: "#/components/schemas/OfflinePass"
+      additionalProperties: false
+    OfflineWindow:
+      type: object
+      required:
+        - valid_from
+        - valid_until
+      properties:
+        valid_from:
+          type: string
+          format: date-time
+        valid_until:
+          type: string
+          format: date-time
+      additionalProperties: false
+    OfflinePass:
+      type: object
+      description: "Satu pass tanpa kode mentah dan tanpa data pribadi."
+      required:
+        - code_hash
+        - short_tag
+        - window
+        - status
+      properties:
+        code_hash:
+          type: string
+          pattern: "^[0-9a-f]{16}$"
+          description: "64 bit pertama sha256(pass_code), hex."
+        short_tag:
+          type: string
+          pattern: "^[0-9a-f]{5}$"
+          description: "20 bit pertama sha256(\"absensi-offline-v1:\" + event_ref + \":\" + short_code), hex. Bisa sama untuk lebih dari satu pass."
+        window:
+          type: integer
+          minimum: 0
+          description: "Indeks di windows."
+        status:
+          type: string
+          enum:
+            - active
+            - used
+            - revoked
+        used_at:
+          type: string
+          format: date-time
+          description: "Hanya untuk status used."
+        used_by:
+          type: string
+          description: "Label perangkat pemakai, atau \"Panel panitia\" untuk check-in manual. Hanya untuk status used."
+      additionalProperties: false
     WebhookDelivery:
       type: object
       description: "Jadwal retry: 10 dtk, 30 dtk, 2 mnt, 10 mnt, 30 mnt, 1 jam, lalu per jam sampai 24 jam → failed."
@@ -1395,7 +1525,7 @@ components:
             code: UNPROCESSABLE
             request_id: "01JABCDEF0123456789XYZ"
     TooManyRequests:
-      description: "Terlalu banyak permintaan; lihat header Retry-After. Kode: `RATE_LIMITED` (laju perangkat 3 r/s, sementara, aman diulang), `MANUAL_ENTRY_LOCKED` (input kode pendek gagal 10/menit, perangkat dikunci sementara), `ENROLL_LOCKED` (percobaan pemasangan gagal per IP)."
+      description: "Terlalu banyak permintaan; lihat header Retry-After. Kode: `RATE_LIMITED` (laju perangkat 3 r/s atau unduhan paket offline, sementara, aman diulang), `MANUAL_ENTRY_LOCKED` (input kode pendek TIDAK_DIKENAL/INVALID_FORMAT 10/menit, perangkat dikunci sementara), `ENROLL_LOCKED` (percobaan pemasangan gagal per IP)."
       headers:
         X-Request-Id:
           $ref: "#/components/headers/X-Request-Id"
@@ -1409,7 +1539,7 @@ components:
             type: "https://bemhim.dandi.biz.id/problems/toomanyrequests"
             title: "Terlalu banyak permintaan"
             status: 429
-            detail: "Terlalu banyak kode salah dari perangkat ini. Tunggu sebentar lalu coba lagi."
+            detail: "Terlalu banyak kode tidak dikenal dari perangkat ini. Tunggu sebentar lalu coba lagi."
             code: MANUAL_ENTRY_LOCKED
             request_id: "01JABCDEF0123456789XYZ"
     InternalError:
@@ -1438,3 +1568,7 @@ components:
       schema:
         type: integer
         minimum: 0
+    ETag:
+      description: "Versi isi respons dalam tanda kutip, untuk If-None-Match."
+      schema:
+        type: string

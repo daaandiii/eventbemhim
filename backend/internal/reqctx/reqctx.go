@@ -93,9 +93,22 @@ func TruncateIP(s string) string {
 	return p.String()
 }
 
-// ClientIPMiddleware menentukan IP klien. Bila RemoteAddr berada di subnet
-// tepercaya (gateway), entri X-Forwarded-For paling kanan yang tidak tepercaya
-// dipakai; selain itu RemoteAddr. Hasilnya disimpan terpotong.
+// BroadPrefixes mengembalikan prefix tepercaya yang mencakup lebih dari satu
+// alamat. Proxy tepercaya backend semestinya hanya IP gateway (/32 atau /128):
+// dengan subnet, kontainer lain di subnet itu bisa memalsukan X-Forwarded-For.
+func BroadPrefixes(trusted []netip.Prefix) []netip.Prefix {
+	var out []netip.Prefix
+	for _, p := range trusted {
+		if p.Bits() < p.Addr().BitLen() {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
+// ClientIPMiddleware menentukan IP klien. Bila RemoteAddr termasuk proxy
+// tepercaya (IP gateway), entri X-Forwarded-For paling kanan yang tidak
+// tepercaya dipakai; selain itu RemoteAddr. Hasilnya disimpan terpotong.
 func ClientIPMiddleware(trusted []netip.Prefix) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

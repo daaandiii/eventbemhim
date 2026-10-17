@@ -42,6 +42,24 @@ const (
 	EventCancelled    = "event.cancelled"     // {event_id}
 	EventRescheduled  = "event.rescheduled"   // {event_id, version}
 	EventVenueChanged = "event.venue_changed" // {event_id, version}
+
+	// Antrean pembayaran perlu ditinjau dan rekonsiliasi harian (jalur B, BL-58):
+	// untuk email admin (consumer jalur C membaca ulang status dari DB).
+	PaymentNeedsReview          = "payment.needs_review"          // {payment_id} butuh keputusan panitia/admin
+	PaymentReconcileDifferences = "payment.reconcile_differences" // {reconciliation_id} rekonsiliasi menemukan selisih
+)
+
+// Event notifikasi internal: diemisi dan dikonsumsi paket notify lewat antrean
+// notifications (fan-out per pendaftaran, pengingat bayar, kirim ulang tiket).
+const (
+	PaymentReminderDue   = "payment.reminder_due"   // {payment_id} job pengingat, 30 mnt sebelum expires_at
+	NotifyEventChanged   = "notify.event_changed"   // {registration_id, event_id, version, changes}
+	NotifyEventCancelled = "notify.event_cancelled" // {registration_id, event_id}
+	NotifyTicketResend   = "notify.ticket_resend"   // {ticket_id, registration_id, resend_id} kirim ulang dari panel
+	// Jalur C gelombang 3: pengingat H-1/H-0 (BL-43) dan pengumuman panitia (BL-59).
+	NotifyEventReminder     = "notify.event_reminder"     // {ticket_id, kind: h1|h0} job pengingat tiap 15 menit
+	NotifyAnnouncement      = "notify.announcement"       // {announcement_id} fan-out pengumuman ke penerima
+	NotifyAnnouncementEmail = "notify.announcement_email" // {announcement_id, user_id, registration_id?} satu penerima
 )
 
 // Event adalah satu pesan outbox.

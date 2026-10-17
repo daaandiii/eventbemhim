@@ -9,7 +9,7 @@ GO           ?= go
 ART          := artifacts
 
 .PHONY: seed help up down logs ps build test test-go test-web test-integration test-summary ci e2e dod env-check config-check \
-	demo-reset demo-seed demo-accounts demo-check report-metrics laporan slides
+	demo-reset demo-seed demo-accounts demo-check demo-guard-test report-metrics laporan slides
 
 help: ## Tampilkan daftar target
 	@awk 'BEGIN{FS=":.*## "} /^[a-zA-Z0-9_-]+:.*## /{printf "  %-14s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
@@ -41,9 +41,10 @@ test-go: ## go test -json -coverprofile backend + absensi -> artifacts/go-test-*
 	(cd absensi && $(GO) test -json -coverprofile=../$(ART)/cover-absensi.out ./... > ../$(ART)/go-test-absensi.json) || rc=1; \
 	exit $$rc
 
-test-web: ## vitest -> artifacts/vitest.json
+test-web: ## vitest -> artifacts/vitest.json + tes JS pemindai absensi (node --test)
 	@mkdir -p $(ART)
 	cd web && npx vitest run --reporter=default --reporter=json --outputFile.json=../$(ART)/vitest.json
+	node --test absensi/web/tests/*.test.mjs
 
 test-integration: ## Tes integrasi Go (testcontainers, lewat heavy.sh) -> artifacts/go-test-integration-*.json
 	@mkdir -p $(ART); rc=0; \
@@ -67,9 +68,10 @@ ci: ## Setara CI lokal: gofmt + vet + test + lint & build web
 	cd backend && $(GO) mod verify && $(GO) vet ./... && $(GO) test ./...
 	cd absensi && $(GO) mod verify && $(GO) vet ./... && $(GO) test ./...
 	cd web && npm ci && npm run lint && npm run build && npx vitest run
+	node --test absensi/web/tests/*.test.mjs
 
-seed: ## Isi data demo (idempoten) ke stack yang sedang berjalan
-	$(COMPOSE) --profile tools run --rm seed
+seed: ## Isi data demo (idempoten) ke stack berjalan; hanya instans demo (DEMO_MODE=true, host lokal/.demo-host)
+	@COMPOSE="$(COMPOSE)" bash scripts/demo/seed.sh --seed-only
 
 e2e: ## Irisan vertikal + alur email (+ Playwright bila ada) terhadap stack berjalan; ringkasan JSON ke artifacts/
 	@mkdir -p $(ART); rc=0; \
@@ -93,8 +95,9 @@ config-check: ## Validasi compose tanpa mencetak isi
 	$(COMPOSE_TEST) config -q
 	@echo "config-check: OK"
 
-demo-reset: ## Reset data demo (DESTRUKTIF; wajib DEMO_MODE=true CONFIRM=1)
-	@DEMO_MODE="$(DEMO_MODE)" CONFIRM="$(CONFIRM)" DEMO_EVENT_HOURS="$(or $(DEMO_EVENT_HOURS),8)" bash scripts/demo/reset.sh
+demo-reset: ## Reset data demo (DESTRUKTIF, mesin demo saja; wajib DEMO_MODE=true CONFIRM=<nama host>; cadangan otomatis)
+	@DEMO_MODE="$(DEMO_MODE)" CONFIRM="$(CONFIRM)" DRY_RUN="$(DRY_RUN)" DEMO_EVENT_HOURS="$(or $(DEMO_EVENT_HOURS),8)" \
+		COMPOSE="$(COMPOSE)" bash scripts/demo/reset.sh
 
 demo-seed: ## Seed demo (idempoten) + gerbang Event A + self-check, tanpa reset
 	@bash scripts/demo/seed.sh
@@ -104,6 +107,9 @@ demo-accounts: ## Cetak email akun demo (sandi: lihat DEMO_PASSWORD di .env)
 
 demo-check: ## Gerbang Event A + self-check angka demo lewat API (longgar untuk stack bersama)
 	@bash scripts/demo/post-seed.sh --lenient
+
+demo-guard-test: ## Uji jalur penolakan pagar seed/demo-reset dengan compose tiruan (tanpa docker, tanpa reset)
+	@bash scripts/demo/guard_test.sh
 
 report-metrics: ## Segarkan docs/laporan/metrics.json dari artifacts/ (jalankan make test/e2e dulu)
 	@if jq -e '.scripts.metrics' docs/tools/package.json >/dev/null 2>&1; then npm --prefix docs/tools run metrics; \

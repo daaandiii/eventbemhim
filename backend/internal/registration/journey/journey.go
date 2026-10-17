@@ -51,7 +51,49 @@ const (
 	ReasonEventCancelled = "event_cancelled"
 	ReasonPaymentExpired = "payment_expired"
 	ReasonRefunded       = "payment_refunded"
+	// Registrasi expired/cancelled (bukan karena event batal) yang punya kasus
+	// pengembalian dana: pembayaran masuk setelah kuota penuh atau pembayaran ganda.
+	ReasonRefundPending   = "refund_pending"   // tercatat, menunggu penanganan panitia
+	ReasonRefundCompleted = "refund_completed" // panitia mencatat dana sudah dikembalikan
+	ReasonRefundDeclined  = "refund_declined"  // panitia memutuskan dana tidak dikembalikan
+	// Registrasi pending_payment yang attempt pembayarannya ditahan untuk ditinjau
+	// panitia (BL-58): tidak ada ajakan membayar agar peserta tidak membayar dua kali.
+	ReasonPaymentUnderReview = "payment_under_review"
 )
+
+// RefundState adalah ringkasan kasus pengembalian dana (tabel refunds) pada
+// satu registrasi. Kosong berarti tidak ada kasus.
+type RefundState string
+
+// Ringkasan kasus pengembalian dana.
+const (
+	RefundNone      RefundState = ""
+	RefundPending   RefundState = "pending"
+	RefundCompleted RefundState = "completed"
+	// RefundDeclined: status akhir selain completed (keputusan panitia untuk
+	// tidak mengembalikan dana; nama status di tabel refunds boleh berbeda).
+	RefundDeclined RefundState = "declined"
+)
+
+// SummarizeRefunds meringkas status baris refunds sebuah registrasi: pending
+// bila masih ada yang pending, declined bila ada status akhir selain
+// completed, completed bila semuanya completed, dan kosong bila tidak ada.
+func SummarizeRefunds(statuses ...string) RefundState {
+	if len(statuses) == 0 {
+		return RefundNone
+	}
+	out := RefundCompleted
+	for _, s := range statuses {
+		switch s {
+		case "pending":
+			return RefundPending
+		case "completed":
+		default:
+			out = RefundDeclined
+		}
+	}
+	return out
+}
 
 // TicketDelay adalah batas sebelum ticket_pending diberi flag delayed.
 const TicketDelay = 120 * time.Second
@@ -63,6 +105,11 @@ type Reg struct {
 	ConfirmedAt  *time.Time
 	CancelReason string
 	CreatedAt    time.Time
+	// Refund: ringkasan kasus pengembalian dana registrasi (SummarizeRefunds).
+	Refund RefundState
+	// PaymentUnderReview: ada attempt pembayaran registrasi ini yang ditahan
+	// untuk ditinjau (needs_review terbuka, belum PAID/REFUND; BL-58).
+	PaymentUnderReview bool
 }
 
 // Payment adalah attempt pembayaran aktif/terakhir (nil bila belum ada).
@@ -161,8 +208,34 @@ func closedJourney(code Code, reason string, ev Event, now time.Time) Journey {
 	return j
 }
 
+// refundJourney menurunkan journey registrasi tertutup (expired/cancelled) yang
+// punya kasus pengembalian dana. Selama kasus belum selesai, atau dana tidak
+// dikembalikan, tidak ada ajakan daftar lagi agar peserta tidak membayar dua
+// kali. ok=false bila tidak ada kasus.
+func refundJourney(code Code, st RefundState, ev Event, now time.Time) (Journey, bool) {
+	switch st {
+	case RefundPending:
+		return Journey{Code: code, Flags: []Flag{}, Reason: str(ReasonRefundPending), NextAction: NextAction{Kind: ActionNone}}, true
+	case RefundDeclined:
+		return Journey{Code: code, Flags: []Flag{}, Reason: str(ReasonRefundDeclined), NextAction: NextAction{Kind: ActionNone}}, true
+	case RefundCompleted:
+		return closedJourney(code, ReasonRefundCompleted, ev, now), true
+	}
+	return Journey{}, false
+}
+
 // Derive menghitung journey. Murni: hasil hanya bergantung pada argumen.
+// Selama ada pembayaran yang ditahan untuk ditinjau, ajakan membayar atau
+// mendaftar ulang diganti none (BL-58).
 func Derive(reg Reg, pay *Payment, t *Ticket, att *Attendance, cert *Cert, ev Event, now time.Time) Journey {
+	j := derive(reg, pay, t, att, cert, ev, now)
+	if reg.PaymentUnderReview && (j.NextAction.Kind == ActionPay || j.NextAction.Kind == ActionRegisterAgain) {
+		j.NextAction = NextAction{Kind: ActionNone}
+	}
+	return j
+}
+
+func derive(reg Reg, pay *Payment, t *Ticket, att *Attendance, cert *Cert, ev Event, now time.Time) Journey {
 	switch reg.Status {
 	case "refunded":
 		reason := ReasonRefunded
@@ -178,12 +251,27 @@ func Derive(reg Reg, pay *Payment, t *Ticket, att *Attendance, cert *Cert, ev Ev
 				reason = ReasonEventCancelled
 			}
 		}
+		// Event batal tetap ber-reason event_cancelled; status pengembalian
+		// dananya dibaca dari Registration.refunds.
+		if reason != ReasonEventCancelled {
+			if j, ok := refundJourney(Cancelled, reg.Refund, ev, now); ok {
+				return j
+			}
+		}
 		return closedJourney(Cancelled, reason, ev, now)
 	case "expired":
+		if j, ok := refundJourney(Expired, reg.Refund, ev, now); ok {
+			return j
+		}
 		return closedJourney(Expired, ReasonPaymentExpired, ev, now)
 	case "pending_payment":
 		if ev.Status == "cancelled" {
 			return closedJourney(Cancelled, ReasonEventCancelled, ev, now)
+		}
+		// Pembayaran ditahan untuk ditinjau: menunggu keputusan panitia, bukan
+		// kedaluwarsa efektif dan bukan ajakan membayar.
+		if reg.PaymentUnderReview {
+			return Journey{Code: AwaitingPayment, Flags: []Flag{}, Reason: str(ReasonPaymentUnderReview), NextAction: NextAction{Kind: ActionNone}}
 		}
 		deadline := reg.HoldUntil
 		if pay.Active() && pay.ExpiresAt != nil {

@@ -106,7 +106,8 @@ func TestQueuesViaManagementAPI(t *testing.T) {
 func TestHealthWithoutDeps(t *testing.T) {
 	s := NewService(deps.Deps{}, env(map[string]string{"MAIL_DELIVERY": "log"}))
 	rep := s.Health(t.Context())
-	if rep.Status != StatusDegraded || len(rep.Checks) != 6 || rep.Config.MailDelivery != "log" {
+	// >= 7: jalur lain boleh menambah pemeriksaan tanpa mengubah tes ini.
+	if rep.Status != StatusDegraded || len(rep.Checks) < 7 || rep.Config.MailDelivery != "log" {
 		t.Fatalf("rep = %+v", rep)
 	}
 	byName := map[string]Check{}
@@ -115,6 +116,9 @@ func TestHealthWithoutDeps(t *testing.T) {
 	}
 	if byName["database"].Status != StatusDown || byName["smtp"].Status != StatusOK || byName["google"].Status != StatusDisabled {
 		t.Fatalf("checks = %+v", byName)
+	}
+	if byName["privacy_notice"].Status != StatusDown {
+		t.Fatalf("privacy_notice tanpa DB harus down: %+v", byName["privacy_notice"])
 	}
 }
 

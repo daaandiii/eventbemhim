@@ -103,11 +103,20 @@ func TestMessageJendelaWIB(t *testing.T) {
 }
 
 func TestIsManualFailure(t *testing.T) {
-	if isManualFailure(ResultValid) || isManualFailure(ResultAlreadyRecorded) {
-		t.Fatal("VALID/ALREADY_RECORDED bukan kegagalan")
+	// Hanya tebakan kode yang dihitung kunci input manual (BL-69).
+	for _, r := range []string{ResultTidakDikenal, ResultInvalidFormat} {
+		if !isManualFailure(r) {
+			t.Errorf("%s seharusnya dihitung gagal", r)
+		}
 	}
-	if !isManualFailure(ResultTidakDikenal) || !isManualFailure(ResultInvalidFormat) || !isManualFailure(ResultDuplikat) {
-		t.Fatal("hasil lain dihitung gagal")
+	// Hasil yang membuktikan kode itu ada tidak boleh mengunci input manual.
+	for _, r := range []string{
+		ResultValid, ResultAlreadyRecorded, ResultDuplikat, ResultSalahEvent,
+		ResultDicabut, ResultBelumDibuka, ResultKedaluwarsa,
+	} {
+		if isManualFailure(r) {
+			t.Errorf("%s tidak boleh dihitung gagal", r)
+		}
 	}
 }
 

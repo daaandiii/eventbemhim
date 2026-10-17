@@ -1,0 +1,93 @@
+name: security
+
+# Pemindaian keamanan terjadwal (BL-73), terpisah dari ci.yml sehingga perilaku CI push/PR tidak
+# berubah. Tujuannya mendeteksi CVE yang terbit SETELAH commit terakhir walau tidak ada push.
+#   - govulncheck backend/absensi: gagal bila ada kerentanan yang terpanggil (sama dengan ci);
+#     ringkasan juga memuat temuan tingkat paket/modul yang tidak terpanggil untuk ditinjau.
+#   - npm audit web: gagal pada high di dependensi produksi (sama dengan ci); ringkasan lengkap
+#     termasuk devDependencies, web/e2e, dan docs/tools (informasi).
+#   - trivy: image sendiri dibangun dari Dockerfile (tanpa push) + image pihak ketiga ber-digest
+#     dari docker-compose.yml; aturan gerbang di scripts/ops/security-scan.sh.
+# Run gagal = email notifikasi GitHub. Triase dan pengecualian: docs/ops/ci.md.
+on:
+  schedule:
+    - cron: "37 23 * * 0" # Senin 06.37 WIB (menit ganjil: jadwal tepat jam sering tertunda)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+
+jobs:
+  govulncheck:
+    name: govulncheck (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [backend, absensi]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.2"
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: govulncheck -show verbose (gagal bila kerentanan terpanggil)
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -show verbose ./...
+      - name: ringkasan semua temuan (termasuk modul yang tidak terpanggil)
+        if: ${{ !cancelled() }}
+        env:
+          MODULE: ${{ matrix.module }}
+        run: |
+          go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 -format json ./... >"$RUNNER_TEMP/govulncheck.json"
+          bash ../scripts/ops/security-scan.sh govuln-report "$RUNNER_TEMP/govulncheck.json" "$MODULE" >>"$GITHUB_STEP_SUMMARY"
+
+  npm-audit:
+    name: npm audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24.22.0"
+      # Cukup lockfile: tanpa npm ci sehingga tidak ada skrip install yang dijalankan.
+      - name: npm audit web (gagal pada high, dependensi produksi)
+        working-directory: web
+        run: npm audit --package-lock-only --omit=dev --audit-level=high
+      - name: ringkasan (web lengkap, web/e2e, docs/tools)
+        if: ${{ !cancelled() }}
+        run: bash scripts/ops/security-scan.sh npm-report web web/e2e docs/tools >>"$GITHUB_STEP_SUMMARY"
+
+  images:
+    name: trivy (image)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # setup-trivy dan versi trivy dipin ke rilis >= 2 minggu yang terbit setelah perbaikan
+      # insiden rantai pasok Trivy (GHSA-69fq-xp46-6x23, 19-03-2026; aman: setup-trivy >= 0.2.6,
+      # trivy != 0.69.4). Versi trivy dinaikkan manual setelah meninjau catatan rilis.
+      - uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.75.0
+          cache: true
+      - name: bangun image sendiri lalu pindai bersama image pihak ketiga
+        run: bash scripts/ops/security-scan.sh images >>"$GITHUB_STEP_SUMMARY"

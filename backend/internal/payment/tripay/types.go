@@ -144,6 +144,28 @@ func (t *Time) UnmarshalJSON(b []byte) error {
 	return fmt.Errorf("tripay: waktu tidak valid %q", s)
 }
 
+// LenientTime seperti Time, tetapi tidak pernah menggagalkan decode: format yang
+// tidak dikenal dianggap kosong (Valid false). Dipakai untuk field informasional
+// (created_at) agar satu nilai aneh tidak menggagalkan rekonsiliasi.
+type LenientTime struct{ Time }
+
+// UnmarshalJSON mengurai nilai toleran tipe tanpa galat.
+func (t *LenientTime) UnmarshalJSON(b []byte) error {
+	if err := t.Time.UnmarshalJSON(b); err != nil {
+		t.Time = Time{}
+	}
+	return nil
+}
+
+// Pagination adalah blok pagination respons daftar Tripay (toleran tipe; field
+// lain seperti offset dan next_page diabaikan).
+type Pagination struct {
+	CurrentPage  Int64 `json:"current_page"`
+	LastPage     Int64 `json:"last_page"`
+	PerPage      Int64 `json:"per_page"`
+	TotalRecords Int64 `json:"total_records"`
+}
+
 // Fee adalah komponen biaya kanal (flat + persen).
 type Fee struct {
 	Flat    Int64 `json:"flat"`
@@ -192,6 +214,7 @@ type Transaction struct {
 	Status         string        `json:"status"`
 	ExpiredTime    Time          `json:"expired_time"`
 	PaidAt         Time          `json:"paid_at"`
+	CreatedAt      LenientTime   `json:"created_at"`
 	QRString       String        `json:"qr_string"`
 	QRURL          String        `json:"qr_url"`
 	Note           String        `json:"note"`
@@ -216,8 +239,12 @@ type Callback struct {
 }
 
 // envelope adalah bungkus respons Tripay; galat tetap JSON walau non-2xx.
+// Pagination hanya ada pada respons daftar (merchant/transactions).
 type envelope struct {
-	Success bool            `json:"success"`
-	Message string          `json:"message"`
-	Data    json.RawMessage `json:"data"`
+	Success    bool            `json:"success"`
+	Message    string          `json:"message"`
+	Data       json.RawMessage `json:"data"`
+	Pagination json.RawMessage `json:"pagination"`
+
+	status int // kode HTTP respons (bukan dari JSON)
 }

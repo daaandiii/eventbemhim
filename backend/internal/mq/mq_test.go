@@ -68,8 +68,38 @@ func TestBuildTopology(t *testing.T) {
 	if !hasBinding(top, QueueCertificates, ExchangeEvents, "certificate.extra") {
 		t.Error("binding tambahan consumer tidak ikut")
 	}
-	if !hasBinding(top, QueueNotifications, ExchangeEvents, "auth.*") || !hasBinding(top, QueueAbsensiSync, ExchangeEvents, "user.erased") {
+	if !hasBinding(top, QueueNotificationsAuth, ExchangeEvents, "auth.*") || !hasBinding(top, QueueAbsensiSync, ExchangeEvents, "user.erased") {
 		t.Error("binding auth.*/user.erased hilang")
+	}
+	// OTP dipisah dari email massal: auth.* tidak lagi masuk notifications dan dilepas saat deklarasi.
+	if hasBinding(top, QueueNotifications, ExchangeEvents, "auth.*") {
+		t.Error("auth.* masih di-bind ke notifications")
+	}
+	if len(top.Unbindings) != 1 || top.Unbindings[0] != (BindingDecl{Queue: QueueNotifications, Exchange: ExchangeEvents, Key: "auth.*"}) {
+		t.Errorf("unbindings = %+v", top.Unbindings)
+	}
+	if na := findQueue(top, QueueNotificationsAuth); na == nil || na.Args["x-consumer-timeout"] != int32(300000) ||
+		na.Args["x-dead-letter-routing-key"] != QueueNotificationsAuth || !hasBinding(top, QueueNotificationsAuth, ExchangeRequeue, "*."+QueueNotificationsAuth) {
+		t.Errorf("notifications-auth tidak lengkap: %+v", na)
+	}
+	// Argumen antrean notifications tidak berubah (redeclare dengan argumen lain = PRECONDITION_FAILED).
+	if n := findQueue(top, QueueNotifications); n.Args["x-consumer-timeout"] != int32(300000) || n.Args["x-max-length"] != int32(100000) ||
+		n.Args["x-delivery-limit"] != int32(5) || len(n.Args) != len(want) {
+		t.Errorf("argumen notifications berubah: %+v", n.Args)
+	}
+	for _, name := range []string{"15m", "1h"} {
+		q := findQueue(top, "eventbem.retry."+name)
+		if q == nil || q.Args["x-dead-letter-exchange"] != ExchangeRequeue || !hasBinding(top, q.Name, ExchangeRetry, name+".*") {
+			t.Errorf("antrean tunda %s = %+v", name, q)
+		}
+	}
+	if q := findQueue(top, "eventbem.retry.1h"); q.Args["x-message-ttl"] != int32(3600000) {
+		t.Errorf("TTL 1h = %v", q.Args["x-message-ttl"])
+	}
+	// Consumer yang masih meminta binding lama: tidak dilepas.
+	keep := BuildTopology(DefaultRetryTiers(), []Consumer{{Queue: QueueNotifications, Bindings: []string{"auth.*"}}})
+	if len(keep.Unbindings) != 0 {
+		t.Errorf("binding yang masih dipakai ikut dilepas: %+v", keep.Unbindings)
 	}
 	r := findQueue(top, "eventbem.retry.1m")
 	if r == nil || r.Args["x-message-ttl"] != int32(60000) || r.Args["x-dead-letter-exchange"] != ExchangeRequeue {
@@ -99,6 +129,56 @@ func TestRetryTiersFromEnv(t *testing.T) {
 	}
 }
 
+func TestDelayLines(t *testing.T) {
+	lines := DelayLines(DefaultRetryTiers(), DefaultDeferTiers())
+	var names []string
+	for _, l := range lines {
+		names = append(names, l.Name)
+	}
+	if strings.Join(names, ",") != "10s,1m,10m,15m,1h" {
+		t.Fatalf("lines = %v", names)
+	}
+	for wait, want := range map[time.Duration]string{
+		0: "10s", 30 * time.Second: "1m", time.Minute: "1m", 3 * time.Minute: "10m", 12 * time.Minute: "15m",
+		40 * time.Minute: "1h", 5 * time.Hour: "1h",
+	} {
+		if got := DelayFor(lines, wait).Name; got != want {
+			t.Errorf("DelayFor(%s) = %s mau %s", wait, got, want)
+		}
+	}
+	// Nama ganda dengan tier retry dibuang (tier retry menang).
+	if got := DelayLines(DefaultRetryTiers(), []RetryTier{{"1m", time.Hour}}); len(got) != 3 || got[1].TTL != time.Minute {
+		t.Fatalf("dedupe = %+v", got)
+	}
+}
+
+func TestDeferHeaders(t *testing.T) {
+	err := Defer(errors.New("kuota email habis"), 15*time.Minute)
+	if w, ok := DeferWait(err); !ok || w != 15*time.Minute || !IsDeferred(err) || IsPermanent(err) {
+		t.Fatalf("Defer = %v %v", w, ok)
+	}
+	if IsDeferred(errors.New("x")) || Defer(nil, time.Second) != nil {
+		t.Fatal("Defer(nil)/galat biasa")
+	}
+	since := time.Unix(1_760_000_000, 0)
+	h := DeferHeaders(amqp.Table{HeaderAttempt: int32(1), HeaderRequestID: "r1", "x-death": []any{"a"}}, 1, QueueNotifications, since, err)
+	if h[HeaderAttempt] != int32(1) || h[HeaderDeferCount] != int32(1) || h[HeaderDeferSince] != since.Unix() || h[HeaderRequestID] != "r1" {
+		t.Fatalf("headers = %v", h)
+	}
+	if _, ok := h["x-death"]; ok {
+		t.Fatal("x-death harus dibuang")
+	}
+	h2 := DeferHeaders(h, 1, QueueNotifications, deferSince(h), err)
+	if h2[HeaderDeferCount] != int32(2) || !deferSince(h2).Equal(since) {
+		t.Fatalf("penundaan kedua = %v", h2)
+	}
+	// Requeue manual (err nil) memulai jatah tunda baru.
+	h3 := CopyHeaders(h2, 0, QueueNotifications, nil)
+	if _, ok := h3[HeaderDeferSince]; ok || h3[HeaderDeferCount] != nil {
+		t.Fatalf("requeue manual masih membawa jejak tunda: %v", h3)
+	}
+}
+
 func TestDecide(t *testing.T) {
 	transient := errors.New("absensi 503")
 	cases := []struct {
@@ -111,11 +191,40 @@ func TestDecide(t *testing.T) {
 		{transient, 2, OutcomeRetry},
 		{transient, 3, OutcomeDead},
 		{Permanent(transient), 0, OutcomeDead},
+		{Defer(transient, time.Minute), 0, OutcomeDefer},
+		{Defer(transient, time.Minute), 3, OutcomeDefer}, // penundaan tidak memakan jatah percobaan
 	}
 	for _, c := range cases {
 		if got := Decide(c.err, c.attempt); got != c.want {
 			t.Errorf("Decide(%v,%d) = %v mau %v", c.err, c.attempt, got, c.want)
 		}
+	}
+}
+
+// Tier panjang (BL-74): consumer email mendapat percobaan tambahan lewat antrean
+// tunda 1 jam setelah MaxAttempts; galat permanen tetap langsung ke DLQ.
+func TestDecideLongRetries(t *testing.T) {
+	transient := errors.New("smtp 421")
+	cases := []struct {
+		err           error
+		attempt, long int
+		want          Outcome
+	}{
+		{transient, 2, 6, OutcomeRetry},
+		{transient, 3, 6, OutcomeLongRetry},
+		{transient, 8, 6, OutcomeLongRetry},
+		{transient, 9, 6, OutcomeDead},
+		{transient, 3, 0, OutcomeDead},
+		{Permanent(transient), 3, 6, OutcomeDead},
+		{Defer(transient, time.Minute), 9, 6, OutcomeDefer},
+	}
+	for _, c := range cases {
+		if got := DecideFor(c.err, c.attempt, c.long); got != c.want {
+			t.Errorf("DecideFor(%v,%d,%d) = %v mau %v", c.err, c.attempt, c.long, got, c.want)
+		}
+	}
+	if l := DelayFor(DelayLines(DefaultRetryTiers(), DefaultDeferTiers()), LongRetryWait); l.Name != "1h" {
+		t.Fatalf("tier panjang = %s, mau antrean tunda 1h yang sudah ada", l.Name)
 	}
 }
 
@@ -177,5 +286,29 @@ func TestBreaker(t *testing.T) {
 	}
 	if b.Record(true) || b.Record(true) {
 		t.Fatal("setelah tertutup, ambang penuh berlaku lagi")
+	}
+}
+
+// Notifikasi siap produksi hanya menambah routing key di antrean notifications
+// (argumen antrean tidak berubah, diperiksa TestBuildTopology).
+func TestNotificationBindingsAdditive(t *testing.T) {
+	top := BuildTopology(DefaultRetryTiers(), nil)
+	for _, k := range []string{"pass.registered", "certificate.issued", "certificate.reissued", "payment.expired", "user.erased",
+		"payment.pending", "payment.received", "payment.reminder_due", "refund.*", "event.cancelled", "event.rescheduled",
+		"event.venue_changed", "notify.event_changed", "notify.event_cancelled", "notify.ticket_resend",
+		"notify.event_reminder", "notify.announcement", "notify.announcement_email"} {
+		if !hasBinding(top, QueueNotifications, ExchangeEvents, k) {
+			t.Errorf("binding notifications<-%s hilang", k)
+		}
+	}
+	// Event baru tidak bocor ke antrean lain (mis. event.cancelled ke certificates).
+	for _, b := range top.Bindings {
+		if b.Exchange != ExchangeEvents || b.Queue == QueueNotifications {
+			continue
+		}
+		if strings.HasPrefix(b.Key, "refund.") || strings.HasPrefix(b.Key, "notify.") || strings.HasPrefix(b.Key, "payment.") ||
+			b.Key == "event.cancelled" || b.Key == "event.rescheduled" || b.Key == "event.venue_changed" {
+			t.Errorf("binding %s<-%s tidak diharapkan", b.Queue, b.Key)
+		}
 	}
 }

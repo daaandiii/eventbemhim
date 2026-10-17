@@ -1,0 +1,64 @@
+name: integration
+
+# Tes integrasi Go (BL-81): `go test -tags integration` untuk backend dan absensi dengan
+# PostgreSQL dan RabbitMQ sungguhan lewat testcontainers. Tes unit ikut jalan karena build tag
+# hanya menambah berkas *_integration_test.go. Dipisah dari ci.yml agar run ci tetap cepat (dan
+# `make dod` yang membaca run ci tidak menunggu suite ini), serta hanya jalan saat kode Go
+# berubah. Juga dipanggil workflow release sebagai syarat tag rilis (workflow_call).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "backend/**"
+      - "absensi/**"
+      - ".github/workflows/integration.yml"
+  pull_request:
+    paths:
+      - "backend/**"
+      - "absensi/**"
+      - ".github/workflows/integration.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+# Push/PR baru membatalkan run lama pada ref yang sama. Run manual dan panggilan dari release
+# (event workflow_dispatch) mendapat grup unik sehingga tidak pernah dibatalkan push lain.
+concurrency:
+  group: integration-${{ github.workflow }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || github.ref }}
+  cancel-in-progress: true
+
+env:
+  GOTOOLCHAIN: local
+  GOFLAGS: -mod=readonly
+  # Runner sekali pakai: kontainer dibersihkan t.Cleanup/stop() dan saat runner dibuang, jadi
+  # image ryuk tidak perlu ditarik dari Docker Hub (backend sudah mematikannya secara default).
+  TESTCONTAINERS_RYUK_DISABLED: "true"
+
+jobs:
+  go:
+    name: integrasi (${{ matrix.module }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [backend, absensi]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: "1.27.2"
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - name: docker tersedia
+        run: docker version --format 'Docker Engine {{.Server.Version}}'
+      - name: go vet (termasuk berkas tes integrasi)
+        run: go vet -tags integration ./...
+      - name: go test -tags integration
+        run: go test -tags integration -count=1 -timeout 25m ./...

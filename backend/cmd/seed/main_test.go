@@ -2,15 +2,31 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/daaandiii/eventbemhim/backend/migrations"
 )
 
 func TestRunValidatesEnv(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	env := func(m map[string]string) func(string) string { return func(k string) string { return m[k] } }
+	// Instans demo lokal yang lolos pagar; yang diuji validasi env berikutnya.
+	env := func(m map[string]string) func(string) string {
+		return func(k string) string {
+			switch k {
+			case "DEMO_MODE":
+				return "true"
+			case "PUBLIC_BASE_URL":
+				return "http://localhost:3017"
+			}
+			return m[k]
+		}
+	}
 	cases := []struct {
 		name string
 		env  map[string]string
@@ -57,6 +73,24 @@ func TestSeedData(t *testing.T) {
 		if !strings.HasSuffix(u.Email, "@example.com") {
 			t.Errorf("akun demo harus @example.com: %s", u.Email)
 		}
+	}
+}
+
+// Seed meng-upsert baris pemberitahuan privasi yang sama persis dengan migrasi 00080
+// (versi, sha256, effective_at); bila berbeda, consent demo merujuk teks lain.
+func TestSeedNoticeMatchesMigration(t *testing.T) {
+	b, err := fs.ReadFile(migrations.FS, "00080_privacy_notice.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	sql := string(b)
+	want := fmt.Sprintf("('%s', '%s', '%s')", notice.Version, notice.SHA256(),
+		notice.EffectiveAt.In(time.FixedZone("WIB", 7*3600)).Format("2006-01-02 15:04:05-07"))
+	if !strings.Contains(sql, want) {
+		t.Fatalf("00080_privacy_notice.sql tidak memuat %s", want)
+	}
+	if notice.Version != "1.0" || notice.SHA256() != "e52c572b4eacefced9a214938c160caf120b4db6283f6403ef0e303097c04c69" {
+		t.Fatalf("baris notice 1.0 berubah (consent lama tidak lagi cocok): %+v %s", notice, notice.SHA256())
 	}
 }
 

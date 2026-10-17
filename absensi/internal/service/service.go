@@ -46,10 +46,14 @@ type Service struct {
 	Logger *slog.Logger
 	Now    func() time.Time
 	// ManualFailures membatasi input kode pendek yang gagal per perangkat
-	// (10/menit). nil berarti tidak dibatasi.
+	// (10/menit; hanya TIDAK_DIKENAL dan INVALID_FORMAT yang dihitung, lihat
+	// isManualFailure). nil berarti tidak dibatasi.
 	ManualFailures *ratelimit.Failures
 	// OnScan dipanggil setelah scan baru di-commit (membangunkan dispatcher).
 	OnScan func()
+	// OfflinePackLimit membatasi jumlah pass per paket offline; 0 berarti
+	// OfflinePackMax.
+	OfflinePackLimit int
 }
 
 // New membuat Service dengan bawaan produksi.

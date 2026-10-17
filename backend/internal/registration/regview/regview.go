@@ -95,6 +95,27 @@ type Certificate struct {
 	RevokedAt      *time.Time `json:"revoked_at"`
 }
 
+// Refund (skema RegistrationRefund): kasus pengembalian dana yang tercatat
+// untuk satu pembayaran registrasi ini (pembayaran ganda, pembayaran masuk
+// setelah kuota penuh, event dibatalkan, atau refund dari Tripay). Catatan
+// internal panitia (method, catatan saat kasus dibuat, catatan transfer pada
+// completed yang bisa memuat data rekening) tidak ikut; hanya alasan keputusan
+// "tidak dikembalikan" (declined) sebagai decision_note.
+type Refund struct {
+	ID              string     `json:"id"`
+	PaymentID       string     `json:"payment_id"`
+	MerchantRef     string     `json:"merchant_ref"`
+	Status          string     `json:"status"`
+	Reason          string     `json:"reason"`
+	AmountIDR       int64      `json:"amount_idr"`
+	PaymentTotalIDR int64      `json:"payment_total_idr"`
+	CreatedAt       time.Time  `json:"created_at"`
+	CompletedAt     *time.Time `json:"completed_at"`
+	// DecisionNote: alasan keputusan panitia (refunds.note) untuk status declined;
+	// null untuk pending dan completed (catatan transfer bersifat internal).
+	DecisionNote *string `json:"decision_note"`
+}
+
 // Attendance (skema Attendance).
 type Attendance struct {
 	ID             string    `json:"id"`
@@ -121,8 +142,14 @@ type Registration struct {
 	Payment         *Payment        `json:"payment"`
 	Ticket          *Ticket         `json:"ticket"`
 	Certificate     *Certificate    `json:"certificate"`
-	CreatedAt       time.Time       `json:"created_at"`
-	UpdatedAt       time.Time       `json:"updated_at"`
+	// Refunds: kasus pengembalian dana registrasi (urut created_at), selalu array.
+	Refunds []Refund `json:"refunds"`
+	// PaymentUnderReview: ada attempt pembayaran registrasi ini yang ditahan untuk
+	// ditinjau panitia (needs_review terbuka, belum PAID/REFUND; BL-58). Selama
+	// true peserta tidak diajak membayar ulang.
+	PaymentUnderReview bool      `json:"payment_under_review"`
+	CreatedAt          time.Time `json:"created_at"`
+	UpdatedAt          time.Time `json:"updated_at"`
 }
 
 // Item adalah satu baris read model beserta data tambahan untuk panel.
@@ -143,9 +170,66 @@ type Filter struct {
 	EventID        *uuid.UUID
 	OrgID          *uuid.UUID
 	Status         string
-	Query          string // cari nama/email (panel)
+	Query          string // cari nama/email, atau kode tiket 8 karakter (panel)
+	Attendance     string // "" | AttendanceNone | AttendancePresent
 	After          *Cursor
 	Limit          int // 0 = tanpa batas
+}
+
+// Nilai Filter.Attendance (parameter attendance daftar peserta panel).
+const (
+	AttendanceNone    = "none"    // belum tercatat hadir
+	AttendancePresent = "present" // sudah tercatat hadir
+)
+
+// ValidAttendance melaporkan apakah v nilai filter kehadiran yang sah ("" = semua).
+func ValidAttendance(v string) bool {
+	return v == "" || v == AttendanceNone || v == AttendancePresent
+}
+
+// AttendanceSQL mengembalikan kondisi SQL filter kehadiran (alias tickets = t,
+// attendances = a) atau "" bila tanpa filter. Hadir sejalan dengan journey
+// checked_in: ada baris kehadiran atau tiket sudah used.
+func AttendanceSQL(v string) string {
+	switch v {
+	case AttendancePresent:
+		return "(a.id IS NOT NULL OR t.status = 'used')"
+	case AttendanceNone:
+		return "(a.id IS NULL AND (t.id IS NULL OR t.status <> 'used'))"
+	}
+	return ""
+}
+
+// shortCodeAlphabet adalah alfabet Crockford base32 kode tiket (tanpa I, L, O, U).
+const shortCodeAlphabet = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+
+// NormalizeShortCode menormalkan input kode tiket ala Crockford (sama dengan
+// mitra absensi): huruf besar, buang spasi/tanda hubung/garis bawah, O jadi 0,
+// I/L jadi 1. ok=false bila hasilnya bukan tepat 8 karakter alfabet.
+func NormalizeShortCode(s string) (string, bool) {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case r == ' ' || r == '-' || r == '\t' || r == '_':
+			continue
+		case r >= 'a' && r <= 'z':
+			r -= 'a' - 'A'
+		}
+		switch r {
+		case 'O':
+			r = '0'
+		case 'I', 'L':
+			r = '1'
+		}
+		if r > 127 || !strings.ContainsRune(shortCodeAlphabet, r) || b.Len() >= 8 {
+			return "", false
+		}
+		b.WriteRune(r)
+	}
+	if b.Len() != 8 {
+		return "", false
+	}
+	return b.String(), true
 }
 
 // Cursor keyset (created_at, id) urutan menurun.
@@ -185,6 +269,13 @@ func DecodeCursor(s string) (*Cursor, error) {
 	return &Cursor{At: time.UnixMicro(us).UTC(), ID: id}, nil
 }
 
+// UnderReviewSQL adalah kondisi SQL attempt pembayaran yang ditahan untuk
+// ditinjau (alias tabel payments = alias): needs_review terbuka dan belum
+// PAID/REFUND, sejalan dengan payment.View.UnderReview (BL-58).
+func UnderReviewSQL(alias string) string {
+	return "(" + alias + ".needs_review AND " + alias + ".status NOT IN ('PAID', 'REFUND'))"
+}
+
 func baseSelect() string {
 	return `SELECT r.id::text, r.event_id::text, r.org_id::text, r.user_id::text, r.status, r.amount_idr,
 	r.hold_until, r.certificate_name, COALESCE(r.cancel_reason, ''), r.confirmed_at, r.created_at, r.updated_at,
@@ -196,7 +287,9 @@ func baseSelect() string {
 	p.created_at, p.updated_at,
 	t.id::text, t.status, t.version, t.absensi_synced_version, t.issued_at, t.used_at,
 	a.id::text, a.source, a.entry_method, a.external_scan_id, a.scanned_at, a.received_at,
-	c.id::text, c.serial, c.recipient_name, c.verify_code, c.current_version, c.issued_at, c.revoked_at
+	c.id::text, c.serial, c.recipient_name, c.verify_code, c.current_version, c.issued_at, c.revoked_at,
+	rf.items,
+	EXISTS (SELECT 1 FROM payments pr WHERE pr.registration_id = r.id AND ` + UnderReviewSQL("pr") + `)
 FROM registrations r
 JOIN events e ON e.id = r.event_id
 JOIN organizations o ON o.id = e.org_id
@@ -205,17 +298,31 @@ LEFT JOIN LATERAL (
 	SELECT pp.* FROM payments pp
 	WHERE pp.registration_id = r.id
 	ORDER BY COALESCE(pp.id = r.confirmed_payment_id, false) DESC,
+		(` + UnderReviewSQL("pp") + `) DESC,
 		(pp.status IN ('CREATING', 'UNPAID') AND pp.superseded_at IS NULL) DESC,
 		pp.created_at DESC
 	LIMIT 1
 ) p ON true
 LEFT JOIN tickets t ON t.registration_id = r.id
 LEFT JOIN attendances a ON a.ticket_id = t.id
-LEFT JOIN certificates c ON c.registration_id = r.id`
+LEFT JOIN certificates c ON c.registration_id = r.id
+LEFT JOIN LATERAL (
+	SELECT json_agg(json_build_object('id', f.id, 'payment_id', f.payment_id, 'merchant_ref', fp.merchant_ref,
+		'status', f.status, 'reason', f.reason, 'amount_idr', f.amount,
+		'payment_total_idr', COALESCE(fp.total_amount, fp.amount),
+		'created_at', f.created_at, 'completed_at', f.completed_at,
+		'decision_note', CASE WHEN f.status = 'declined' THEN NULLIF(btrim(f.note), '') END)
+		ORDER BY f.created_at, f.id) AS items
+	FROM refunds f JOIN payments fp ON fp.id = f.payment_id
+	WHERE f.registration_id = r.id
+) rf ON true`
 }
 
 // Load menjalankan read model. baseURL dipakai membentuk verify_url.
 func Load(ctx context.Context, q Querier, f Filter, now time.Time, baseURL string) ([]Item, error) {
+	if !ValidAttendance(f.Attendance) {
+		return nil, fmt.Errorf("regview: filter kehadiran %q tidak dikenal", f.Attendance)
+	}
 	var where []string
 	var args []any
 	add := func(cond string, v any) {
@@ -238,7 +345,18 @@ func Load(ctx context.Context, q Querier, f Filter, now time.Time, baseURL strin
 		add("r.status = ?", f.Status)
 	}
 	if f.Query != "" {
-		add("(u.full_name ILIKE ? OR u.email::text ILIKE "+"?"+")", "%"+escapeLike(f.Query)+"%")
+		args = append(args, "%"+escapeLike(f.Query)+"%")
+		like := "$" + strconv.Itoa(len(args))
+		cond := "u.full_name ILIKE " + like + " OR u.email::text ILIKE " + like
+		// Kode tiket hanya dicocokkan utuh (8 karakter), tidak sebagian.
+		if sc, ok := NormalizeShortCode(f.Query); ok {
+			args = append(args, sc)
+			cond += " OR t.short_code = $" + strconv.Itoa(len(args))
+		}
+		where = append(where, "("+cond+")")
+	}
+	if c := AttendanceSQL(f.Attendance); c != "" {
+		where = append(where, c)
 	}
 	if f.After != nil {
 		args = append(args, f.After.At, f.After.ID)
@@ -308,6 +426,7 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 		cID, cSerial, cName, cVC *string
 		cVer                     *int
 		cIssued, cRevoked        *time.Time
+		refundsRaw               []byte
 	)
 	r := &it.Registration
 	if err := rows.Scan(&r.ID, &it.EventID, &it.OrgID, &r.UserID, &r.Status, &r.AmountIDR,
@@ -320,13 +439,23 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 		&pCreated, &pUpdated,
 		&tID, &tStatus, &tVer, &tSynced, &tIssued, &tUsed,
 		&aID, &aSource, &aMethod, &aExt, &aScanned, &aReceived,
-		&cID, &cSerial, &cName, &cVC, &cVer, &cIssued, &cRevoked); err != nil {
+		&cID, &cSerial, &cName, &cVC, &cVer, &cIssued, &cRevoked,
+		&refundsRaw, &r.PaymentUnderReview); err != nil {
 		return Item{}, fmt.Errorf("regview: scan: %w", err)
 	}
 	r.Event.ID = it.EventID
 	r.Event.StartsAt, r.Event.EndsAt = r.Event.StartsAt.UTC(), r.Event.EndsAt.UTC()
 	r.HoldUntil = utcp(r.HoldUntil)
 	r.CreatedAt, r.UpdatedAt = r.CreatedAt.UTC(), r.UpdatedAt.UTC()
+	refunds, err := refundsJSON(refundsRaw)
+	if err != nil {
+		return Item{}, err
+	}
+	r.Refunds = refunds
+	refundStatuses := make([]string, len(refunds))
+	for i, f := range refunds {
+		refundStatuses[i] = f.Status
+	}
 
 	var jp *journey.Payment
 	if pID != nil {
@@ -383,7 +512,8 @@ func scan(rows pgx.Rows, now time.Time, baseURL string) (Item, error) {
 		jc = &journey.Cert{IssuedAt: c.IssuedAt, Revoked: c.RevokedAt != nil}
 	}
 	r.Journey = journey.Derive(
-		journey.Reg{Status: r.Status, HoldUntil: r.HoldUntil, ConfirmedAt: confirmedAt, CancelReason: cancelReason, CreatedAt: r.CreatedAt},
+		journey.Reg{Status: r.Status, HoldUntil: r.HoldUntil, ConfirmedAt: confirmedAt, CancelReason: cancelReason, CreatedAt: r.CreatedAt,
+			Refund: journey.SummarizeRefunds(refundStatuses...), PaymentUnderReview: r.PaymentUnderReview},
 		jp, jt, ja, jc,
 		journey.Event{Status: r.Event.Status, StartsAt: r.Event.StartsAt, EndsAt: r.Event.EndsAt,
 			CloseGrace: time.Duration(graceSec) * time.Second, RegistrationClosesAt: regCloses},
@@ -410,6 +540,25 @@ func derefN(v *int) int {
 		return 0
 	}
 	return *v
+}
+
+// refundsJSON mengurai agregat json_agg refunds; NULL (tanpa kasus) menjadi
+// slice kosong agar field refunds selalu berupa array.
+func refundsJSON(raw []byte) ([]Refund, error) {
+	var out []Refund
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, fmt.Errorf("regview: refunds: %w", err)
+		}
+	}
+	if out == nil {
+		return []Refund{}, nil
+	}
+	for i := range out {
+		out[i].CreatedAt = out[i].CreatedAt.UTC()
+		out[i].CompletedAt = utcp(out[i].CompletedAt)
+	}
+	return out, nil
 }
 
 // instructionsJSON mengembalikan payments.instructions bila berupa array JSON,

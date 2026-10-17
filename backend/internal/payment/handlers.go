@@ -7,7 +7,9 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -16,6 +18,7 @@ import (
 	"uuid"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/httprate"
 
 	"github.com/daaandiii/eventbemhim/backend/internal/audit"
 	"github.com/daaandiii/eventbemhim/backend/internal/authn"
@@ -27,37 +30,73 @@ import (
 // MaxCallbackBytes membatasi body callback Tripay (64 KiB).
 const MaxCallbackBytes = 64 << 10
 
-// NewService membuat Service dari deps dan env (TRIPAY_*).
+// NewService membuat Service dari deps dan env (TRIPAY_*). Tidak memvalidasi
+// keamanan konfigurasi callback (lihat Register dan Config.Validate).
 func NewService(d deps.Deps) *Service {
 	cfg := ConfigFromEnv(os.Getenv, d.Cfg.PublicBaseURL)
-	s := &Service{DB: d.DB, Cfg: cfg, Log: d.Log, Provider: NewTripayProvider(cfg)}
+	s := &Service{DB: d.DB, Cfg: cfg, Log: d.Log, Provider: NewTripayProvider(cfg), TrustedProxies: d.Cfg.EdgeSubnets}
 	if d.Clock != nil {
 		s.Now = d.Clock.Now
 	}
 	return s
 }
 
-// Register mendaftarkan rute pembayaran.
+// Register mendaftarkan rute pembayaran. Konfigurasi Tripay yang tidak aman
+// (Config.Validate, BL-04) membuat api menolak start: panic saat merangkai rute,
+// sama seperti rute tanpa policy.
 func Register(r *httpx.Registrar, d deps.Deps) {
 	s := NewService(d)
-	if s.Provider == nil && s.Log != nil {
-		s.Log.Warn("payment: TRIPAY_* belum lengkap; pembayaran online nonaktif")
+	if err := s.Cfg.Validate(); err != nil {
+		s.log().Error("payment: konfigurasi Tripay tidak aman; api menolak start", "error", err.Error())
+		panic("payment: konfigurasi Tripay tidak aman: " + err.Error())
+	}
+	for _, w := range s.Cfg.Warnings() {
+		s.log().Warn("payment: " + w)
+	}
+	if len(s.Cfg.CallbackIPAllowlist) > 0 && len(s.TrustedProxies) == 0 {
+		s.log().Warn("payment: TRIPAY_CALLBACK_IP_ALLOWLIST aktif tetapi EDGE_SUBNET kosong; alamat callback terbaca sebagai alamat proxy sehingga callback Tripay bisa ditolak")
+	}
+	if s.Provider == nil {
+		s.log().Warn("payment: TRIPAY_* belum lengkap; pembayaran online nonaktif")
+	} else {
+		s.log().Info("payment: Tripay aktif", "mode", s.Cfg.Mode(), "callback_verify", s.Cfg.CallbackVerify,
+			"ip_allowlist", len(s.Cfg.CallbackIPAllowlist) > 0)
 	}
 	Routes(r, s)
 }
 
+// CreateRateLimit membatasi POST /registrations/{id}/payments per pengguna (BL-64).
+const (
+	CreateRateLimit  = 10
+	CreateRateWindow = time.Minute
+)
+
 // Routes mendaftarkan rute untuk Service s (dipakai Register dan tes).
 func Routes(r *httpx.Registrar, s *Service) {
-	h := &handler{s: s}
+	h := &handler{s: s, createLimiter: httprate.NewRateLimiter(CreateRateLimit, CreateRateWindow,
+		httprate.WithLimitHandler(func(w http.ResponseWriter, r *http.Request) {
+			httpx.Problem(w, r, http.StatusTooManyRequests, "RATE_LIMITED", "Terlalu banyak permintaan pembayaran. Silakan coba lagi sebentar lagi.")
+		}))}
 	r.Handle(http.MethodGet, "/payments/channels", httpx.Public, h.channels)
+	r.Handle(http.MethodGet, "/payments/mode", httpx.Public, h.mode)
 	r.Handle(http.MethodPost, "/registrations/{id}/payments", httpx.Participant, h.create)
 	r.Handle(http.MethodGet, "/payments/{id}", httpx.Participant, h.get)
 	r.Handle(http.MethodPost, "/payments/{id}/check", httpx.Participant, h.check)
+	r.Handle(http.MethodGet, "/payments/{id}/receipt", httpx.Participant, h.receipt)
 	r.Handle(http.MethodPost, "/payments/callback/tripay", httpx.HMACTripay, h.callback)
+	r.Handle(http.MethodGet, "/orgs/{orgID}/payments/{paymentID}/receipt", httpx.OrgMember, h.orgReceipt)
+	r.Handle(http.MethodPost, "/orgs/{orgID}/registrations/{registrationId}/manual-payment", httpx.OrgMember, h.manualPayment)
+	// Antrean pembayaran perlu ditinjau dan rekonsiliasi harian (BL-58).
+	r.Handle(http.MethodGet, "/orgs/{orgID}/payments/review", httpx.OrgMember, h.reviews)
+	r.Handle(http.MethodPost, "/orgs/{orgID}/payments/{paymentID}/review", httpx.OrgMember, h.review)
+	r.Handle(http.MethodGet, "/admin/payments/review", httpx.Admin, h.adminReviews)
+	r.Handle(http.MethodGet, "/admin/payments/reconciliations", httpx.Admin, h.adminReconciliations)
+	r.Handle(http.MethodPost, "/admin/payments/reconciliations", httpx.Admin, h.adminRunReconciliation)
 }
 
 type handler struct {
-	s *Service
+	s             *Service
+	createLimiter *httprate.RateLimiter
 }
 
 // auditSampler membatasi entri audit untuk callback bersignature salah (sec-m9, OWASP API4).
@@ -91,7 +130,10 @@ func (a *auditSampler) allow(now time.Time) (bool, int64) {
 func (h *handler) fail(w http.ResponseWriter, r *http.Request, err error, op string) {
 	var de *Error
 	if errors.As(err, &de) {
-		if de.Status == http.StatusTooManyRequests {
+		switch {
+		case de.RetryAfter > 0:
+			w.Header().Set("Retry-After", strconv.Itoa(de.RetryAfter))
+		case de.Status == http.StatusTooManyRequests:
 			w.Header().Set("Retry-After", "30")
 		}
 		httpx.Problem(w, r, de.Status, de.Code, de.Detail)
@@ -128,15 +170,29 @@ func (h *handler) channels(w http.ResponseWriter, r *http.Request) {
 	}
 	chs, err := h.s.Channels(r.Context(), amount)
 	if err != nil {
-		h.s.log().WarnContext(r.Context(), "payment: kanal", "err", err)
+		if IsAuthError(err) {
+			h.s.log().ErrorContext(r.Context(), "payment: Tripay menolak kredensial merchant (401/403); periksa TRIPAY_API_KEY, TRIPAY_MERCHANT_CODE, dan TRIPAY_BASE_URL", "err", err)
+		} else {
+			h.s.log().WarnContext(r.Context(), "payment: kanal", "err", err)
+		}
 		httpx.Problem(w, r, http.StatusServiceUnavailable, "PAYMENT_UNAVAILABLE", "Daftar metode pembayaran belum bisa dimuat. Silakan coba lagi beberapa saat.")
 		return
 	}
-	httpx.JSON(w, http.StatusOK, map[string]any{"items": h.s.Cfg.ViewChannels(chs, amount)})
+	httpx.JSON(w, http.StatusOK, map[string]any{"items": h.s.Cfg.ViewChannels(chs, amount), "payment_mode": h.s.Cfg.Mode()})
+}
+
+// mode menyajikan mode pembayaran (sandbox | production) tanpa memanggil Tripay,
+// untuk banner global dan halaman yang tidak memuat daftar kanal (BL-11).
+func (h *handler) mode(w http.ResponseWriter, _ *http.Request) {
+	httpx.JSON(w, http.StatusOK, map[string]any{"payment_mode": h.s.Cfg.Mode()})
 }
 
 type createReq struct {
 	Method string `json:"method"`
+	// CustomerPhone opsional: hanya dipakai kanal requires_phone, selain itu diabaikan.
+	CustomerPhone *string `json:"customer_phone"`
+	// TermsVersion opsional: versi S&K yang disetujui (centang "tiket tidak dapat di-refund").
+	TermsVersion *string `json:"terms_version"`
 }
 
 func (h *handler) create(w http.ResponseWriter, r *http.Request) {
@@ -145,11 +201,22 @@ func (h *handler) create(w http.ResponseWriter, r *http.Request) {
 		httpx.Problem(w, r, http.StatusNotFound, "NOT_FOUND", "Pendaftaran tidak ditemukan.")
 		return
 	}
+	if h.createLimiter != nil && h.createLimiter.RespondOnLimit(w, r, "payment-create:"+userID(r)) {
+		return
+	}
 	var in createReq
 	if !httpx.DecodeOrProblem(w, r, &in) {
 		return
 	}
-	res, err := h.s.CreateAttempt(r.Context(), userID(r), regID, in.Method, strings.TrimSpace(r.Header.Get("Idempotency-Key")))
+	req := AttemptRequest{UserID: userID(r), RegistrationID: regID, Method: in.Method,
+		IdempotencyKey: strings.TrimSpace(r.Header.Get("Idempotency-Key"))}
+	if in.CustomerPhone != nil {
+		req.CustomerPhone = *in.CustomerPhone
+	}
+	if in.TermsVersion != nil {
+		req.TermsVersion = *in.TermsVersion
+	}
+	res, err := h.s.Create(r.Context(), req)
 	if err != nil {
 		h.fail(w, r, err, "create")
 		return
@@ -197,20 +264,63 @@ func tripayReply(w http.ResponseWriter, status int, success bool, msg string) {
 	httpx.JSON(w, status, body)
 }
 
-// ipAllowed: allowlist kosong = log-only (selalu true). IP di reqctx sudah
-// dipotong (/24 atau /48), jadi alamat allowlist dipotong dengan cara sama.
-func (s *Service) ipAllowed(ctx context.Context) bool {
+// callbackSource mengembalikan alamat penuh pengirim callback: RemoteAddr, atau
+// entri X-Forwarded-For paling kanan yang tidak tepercaya bila RemoteAddr berada
+// di subnet proxy tepercaya (EDGE_SUBNET). Algoritmanya sama dengan
+// reqctx.ClientIPMiddleware, tetapi tanpa pemotongan /24 atau /48 agar allowlist
+// bisa dicocokkan per alamat (BL-62).
+func (s *Service) callbackSource(r *http.Request) (netip.Addr, bool) {
+	parse := func(v string) (netip.Addr, bool) {
+		v = strings.TrimSpace(v)
+		if host, _, err := net.SplitHostPort(v); err == nil {
+			v = host
+		}
+		a, err := netip.ParseAddr(strings.Trim(v, "[]"))
+		if err != nil {
+			return netip.Addr{}, false
+		}
+		return a.Unmap().WithZone(""), true
+	}
+	trusted := func(a netip.Addr) bool {
+		for _, p := range s.TrustedProxies {
+			if p.Contains(a) {
+				return true
+			}
+		}
+		return false
+	}
+	remote, ok := parse(r.RemoteAddr)
+	if !ok || !trusted(remote) {
+		return remote, ok
+	}
+	parts := strings.Split(r.Header.Get("X-Forwarded-For"), ",")
+	for i := len(parts) - 1; i >= 0; i-- {
+		if a, ok := parse(parts[i]); ok && !trusted(a) {
+			return a, true
+		}
+	}
+	return remote, true
+}
+
+// ipAllowed: allowlist kosong = semua diterima (log saja). Terisi = hanya alamat
+// yang tercakup salah satu entri (IP tunggal atau CIDR), dicocokkan penuh.
+func (s *Service) ipAllowed(a netip.Addr, ok bool) bool {
 	if len(s.Cfg.CallbackIPAllowlist) == 0 {
 		return true
 	}
-	got := reqctx.ClientIP(ctx)
+	if !ok {
+		return false
+	}
 	for _, p := range s.Cfg.CallbackIPAllowlist {
-		if reqctx.TruncateIP(p.Addr().String()) == got {
+		if p.Contains(a) {
 			return true
 		}
 	}
 	return false
 }
+
+// ipRejectAudit: maksimal satu entri payment.callback_rejected (ip_not_allowed) per menit per proses.
+var ipRejectAudit = &auditSampler{every: time.Minute}
 
 // callback menerima callback Tripay: body mentah dibatasi 64 KiB, signature
 // diverifikasi atas byte mentah (hmac.Equal), X-Callback-Event harus
@@ -234,10 +344,7 @@ func (h *handler) callback(w http.ResponseWriter, r *http.Request) {
 		tripayReply(w, http.StatusServiceUnavailable, false, "Not configured")
 		return
 	}
-	if !s.ipAllowed(ctx) {
-		// Log-only: IP sudah dipotong dan bisa berada di balik proxy.
-		s.log().WarnContext(ctx, "payment: callback dari IP di luar allowlist", "ip", reqctx.ClientIP(ctx))
-	}
+	src, srcOK := s.callbackSource(r)
 	sum := sha256.Sum256(body)
 	cb, perr := s.Provider.ParseCallback(r.Header, body)
 	rec := callbackRecord{event: r.Header.Get("X-Callback-Event"), sha: hex.EncodeToString(sum[:]), body: body,
@@ -249,6 +356,28 @@ func (h *handler) callback(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		s.log().ErrorContext(ctx, "payment: simpan callback", "err", err)
 		tripayReply(w, http.StatusServiceUnavailable, false, "Temporary error")
+		return
+	}
+	if !s.ipAllowed(src, srcOK) {
+		// BL-62: allowlist terisi = tolak 403. Sweeper tetap merekonsiliasi status
+		// lewat transaction/detail, jadi salah konfigurasi tidak menghilangkan pembayaran.
+		s.finishCallback(ctx, cbID, "", "rejected", "ip_not_allowed")
+		if perr == nil {
+			// Bertanda tangan valid (Tripay atau pemegang kunci): alamat penuh dicatat
+			// agar allowlist/rantai proxy bisa diperiksa.
+			s.log().ErrorContext(ctx, "payment: callback bertanda tangan valid dari alamat di luar TRIPAY_CALLBACK_IP_ALLOWLIST ditolak; periksa allowlist dan rantai proxy",
+				"ip", src.String(), "merchant_ref", rec.merchantRef)
+		} else {
+			s.log().WarnContext(ctx, "payment: callback dari alamat di luar allowlist ditolak", "ip", reqctx.TruncateIP(src.String()))
+		}
+		if ok, suppressed := ipRejectAudit.allow(s.now()); ok {
+			if err := s.DB.WriteAuditStandalone(ctx, audit.Entry{ActorType: "provider", ActorID: "tripay", SourceSystem: "tripay",
+				Action: "payment.callback_rejected", EntityType: "payment_callback", EntityID: cbID,
+				Details: map[string]any{"reason": "ip_not_allowed", "signature_valid": perr == nil, "suppressed_since_last": suppressed}}); err != nil {
+				s.log().ErrorContext(ctx, "payment: audit callback ditolak", "err", err)
+			}
+		}
+		tripayReply(w, http.StatusForbidden, false, "Forbidden")
 		return
 	}
 	switch {
@@ -301,6 +430,10 @@ func (h *handler) callback(w http.ResponseWriter, r *http.Request) {
 	if outcome == OutcomeOrphan {
 		s.log().WarnContext(ctx, "payment: callback orphan", "merchant_ref", cb.MerchantRef, "reference", cb.Reference)
 	}
+	// Alamat penuh pengirim callback bertanda tangan valid dicatat agar operator bisa
+	// memastikan IP resmi Tripay sebelum mengisi TRIPAY_CALLBACK_IP_ALLOWLIST (BL-62).
+	s.log().InfoContext(ctx, "payment: callback Tripay diproses", "ip", src.String(), "outcome", string(outcome),
+		"merchant_ref", cb.MerchantRef)
 	tripayReply(w, http.StatusOK, true, "")
 }
 

@@ -18,8 +18,9 @@ const cleanupLockKey int64 = 0x6562_6175_7468 // "ebauth"
 const CleanupInterval = time.Hour
 
 // RunCleanup adalah job worker: tiap CleanupInterval menghapus akun
-// password yang belum terverifikasi lebih dari 7 hari, serta refresh token
-// dan OTP yang sudah lama kedaluwarsa. Berhenti saat ctx selesai.
+// password yang belum terverifikasi lebih dari 7 hari, serta refresh token,
+// OTP, dan hitungan throttle login yang sudah lama kedaluwarsa. Berhenti saat
+// ctx selesai.
 func RunCleanup(ctx context.Context, d deps.Deps) error {
 	if d.DB == nil {
 		<-ctx.Done()
@@ -90,6 +91,12 @@ func Cleanup(ctx context.Context, d *db.DB, now time.Time) (int, error) {
 		deleted = len(ids)
 		cutoff := now.Add(-24 * time.Hour)
 		if _, err := tx.Exec(ctx, `DELETE FROM refresh_tokens WHERE expires_at < $1`, cutoff); err != nil {
+			return err
+		}
+		// Hitungan gagal login per (akun, IP) hanya berarti selama LoginWindow;
+		// penanda jaringan dikenal berlaku selama LoginKnownNetworkTTL.
+		if _, err := tx.Exec(ctx, `DELETE FROM login_throttle WHERE window_start < $1
+			AND (last_success_at IS NULL OR last_success_at < $2)`, cutoff, now.Add(-LoginKnownNetworkTTL)); err != nil {
 			return err
 		}
 		_, err = tx.Exec(ctx, `DELETE FROM auth_codes WHERE expires_at < $1`, cutoff)

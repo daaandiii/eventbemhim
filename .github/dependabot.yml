@@ -1,0 +1,107 @@
+# Dependabot (BL-73). Pembaruan VERSI bulanan yang dikelompokkan, dengan jeda 7 hari sejak rilis
+# (cooldown) agar versi yang baru terbit lalu ternyata disusupi (serangan rantai pasok) tidak
+# langsung diusulkan. Pembaruan KEAMANAN (Dependabot alerts + security updates, diaktifkan di
+# Settings repo) tidak menunggu jadwal maupun cooldown ini.
+# Semua PR tetap lewat ci + integration; jangan digabung saat freeze H-1 s.d. H+1 event.
+# Checklist peninjauan (termasuk image postgres/rabbitmq di tes integrasi): docs/ops/ci.md.
+# docs/tools (alat laporan/slide tugas) dan web/e2e sengaja tidak diberi pembaruan versi agar
+# pembangunan dokumen tidak berubah tanpa sengaja; keduanya tetap dipantau security.yml.
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directories:
+      - /backend
+      - /absensi
+    schedule:
+      interval: monthly
+      time: "07:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: monthly
+      time: "07:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    groups:
+      npm-prod-minor-patch:
+        dependency-type: production
+        update-types: [minor, patch]
+      npm-dev-minor-patch:
+        dependency-type: development
+        update-types: [minor, patch]
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+
+  # Action dipin ke SHA dengan komentar versi; Dependabot memperbarui keduanya.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      time: "07:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "chore(ci)"
+
+  # Image dasar di Dockerfile (dipin tag + digest). Major node dan minor nginx (mainline
+  # bernomor ganjil) dinaikkan manual setelah diuji.
+  - package-ecosystem: docker
+    directories:
+      - /backend
+      - /absensi
+      - /web
+      - /gateway
+    schedule:
+      interval: monthly
+      time: "07:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    groups:
+      docker-base:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: node
+        update-types: ["version-update:semver-major"]
+      - dependency-name: nginxinc/nginx-unprivileged
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "chore(deps)"
+
+  # Image pihak ketiga di compose (dipin tag + digest). Major PostgreSQL butuh pg_upgrade/dump,
+  # seri baru RabbitMQ butuh feature flag: keduanya manual.
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: monthly
+      time: "07:00"
+      timezone: Asia/Jakarta
+    cooldown:
+      default-days: 7
+    groups:
+      compose-images:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
+      - dependency-name: rabbitmq
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+    commit-message:
+      prefix: "chore(deps)"
