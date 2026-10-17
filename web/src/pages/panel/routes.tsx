@@ -27,6 +27,7 @@ const PaymentReview = lazy(() => import("@/pages/panel/PaymentReview"));
 const Receipt = lazy(() => import("@/pages/panel/Receipt"));
 const EventCertificates = lazy(() => import("@/pages/panel/EventCertificates"));
 const EventFinance = lazy(() => import("@/pages/panel/EventFinance"));
+const EventAnnouncements = lazy(() => import("@/pages/panel/EventAnnouncements"));
 
 function page(Component: ComponentType) {
   return (
@@ -50,6 +51,7 @@ export const panelOrgRoutes: RouteObject[] = [
       { path: "kehadiran", element: page(Attendance) },
       { path: "sertifikat", element: page(EventCertificates) },
       { path: "keuangan", element: page(EventFinance) },
+      { path: "pengumuman", element: page(EventAnnouncements) },
     ],
   },
   { path: "peserta/:userId", element: page(Participant360) },

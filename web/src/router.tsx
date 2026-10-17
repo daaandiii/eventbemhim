@@ -30,6 +30,7 @@ const Aktivitas = lazy(() => import("@/pages/app/Aktivitas"));
 const Profil = lazy(() => import("@/pages/app/Profil"));
 const Kuitansi = lazy(() => import("@/pages/app/Kuitansi"));
 const Persetujuan = lazy(() => import("@/pages/app/Persetujuan"));
+const BerhentiLangganan = lazy(() => import("@/pages/BerhentiLangganan"));
 // Panel panitia (w-panel): panelRoutes relatif terhadap "/panel" berisi indeks pemilih org dan
 // ":orgId/*". Modul rute dimuat lazy sehingga konfigurasi panel tidak masuk bundle awal.
 const PanelArea = lazy(() =>
@@ -167,6 +168,10 @@ export const routes: RouteObject[] = [
       },
       { path: "lupa-password", element: lazyPage("lupa-password", LupaPassword, authFallback) },
       { path: "reset-password", element: lazyPage("reset-password", ResetPassword, authFallback) },
+      {
+        path: "berhenti-langganan/:token",
+        element: lazyPage("berhenti-langganan", BerhentiLangganan, authFallback),
+      },
       {
         path: "app",
         element: lazyPage("app", AppLayout),

@@ -58,7 +58,7 @@ function EventHeader({ event }: { event: OrgEvent }) {
   );
 }
 
-/** Kerangka satu event: kepala tiket dan tab (Ringkasan sampai Keuangan). */
+/** Kerangka satu event: kepala tiket dan tab (Ringkasan sampai Pengumuman). */
 export default function EventLayout() {
   const orgId = useOrgId();
   const eventId = useParams().eventId ?? "";
@@ -72,6 +72,7 @@ export default function EventLayout() {
     { to: `${base}/kehadiran`, label: pt("event.tab.attendance") },
     { to: `${base}/sertifikat`, label: pt("event.tab.certificates") },
     { to: `${base}/keuangan`, label: pt("event.tab.finance") },
+    { to: `${base}/pengumuman`, label: pt("event.tab.announcements") },
   ];
   return (
     <div className="flex flex-col gap-6">

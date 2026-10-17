@@ -974,6 +974,99 @@ export const panelCopy = {
   "fin.receipt.invalid.body":
     "Pembayaran ini dibuat dalam mode sandbox atau berupa data simulasi. Tidak ada uang yang ditarik.",
   // <<< 2b:panel-keuangan
+  // >>> 2b:pengumuman
+  "event.tab.announcements": "Pengumuman",
+  "ann.title": "Pengumuman",
+  "ann.lead":
+    "Kirim kabar penting ke peserta lewat email, misalnya perubahan jadwal, ruang, atau tautan materi. Isi berupa teks biasa tanpa format.",
+  "ann.compose.title": "Tulis pengumuman",
+  "ann.audience.legend": "Penerima",
+  "ann.audience.confirmed": "Peserta terkonfirmasi",
+  "ann.audience.confirmed.help": "Semua peserta yang pendaftarannya sudah terkonfirmasi.",
+  "ann.audience.attended": "Peserta yang hadir",
+  "ann.audience.attended.help": "Hanya peserta yang sudah tercatat hadir di event ini.",
+  "ann.audience.promotion": "Promosi event",
+  "ann.audience.promotion.help":
+    "Akun terverifikasi yang menyetujui menerima informasi event dari penyelenggara ini dan belum mendaftar. Email memuat tautan berhenti berlangganan.",
+  "ann.subject": "Subjek",
+  "ann.subject.help": "Satu baris, 3 sampai 120 karakter. {n} karakter tersisa.",
+  "ann.body": "Isi pengumuman",
+  "ann.body.help":
+    "Teks biasa, 10 sampai 3.000 karakter. Pisahkan paragraf dengan baris kosong. {n} karakter tersisa.",
+  "ann.val.subject": "Subjek harus 3 sampai 120 karakter dalam satu baris.",
+  "ann.val.body": "Isi pengumuman harus 10 sampai 3.000 karakter.",
+  "ann.val.control": "Hapus karakter khusus yang tidak terlihat dari teks ini.",
+  "ann.preview.btn": "Pratinjau",
+  "ann.preview.loading": "Menyiapkan pratinjau…",
+  "ann.preview.title": "Pratinjau email",
+  "ann.preview.recipients": "{n} penerima",
+  "ann.preview.recipientsLabel": "Jumlah penerima saat ini",
+  "ann.preview.subjectLabel": "Subjek email",
+  "ann.preview.bodyLabel": "Contoh isi email",
+  "ann.preview.note":
+    'Nama "Nama Peserta" diganti nama setiap penerima. Penerima yang membatalkan atau menarik persetujuan sebelum email diproses tidak akan dikirimi.',
+  "ann.preview.stale":
+    "Isian berubah sejak pratinjau terakhir. Buat pratinjau lagi sebelum mengirim.",
+  "ann.preview.blocked": "Pengumuman ini belum bisa dikirim",
+  "ann.send.btn": "Kirim pengumuman",
+  "ann.send.needPreview": "Buat pratinjau dulu untuk melihat jumlah penerima sebelum mengirim.",
+  "ann.confirm.title": "Kirim pengumuman ke {n} penerima?",
+  "ann.confirm.body":
+    "Email dikirim bertahap dan tidak dapat ditarik kembali. Pengiriman ini memakai 1 dari kuota harian event.",
+  "ann.confirm.audience": "Penerima: {audiens}",
+  "ann.confirm.subject": "Subjek: {subjek}",
+  "ann.confirm.btn": "Ya, kirim",
+  "ann.sent": "Pengumuman masuk antrean kirim untuk {n} penerima.",
+  "ann.quota.title": "Kuota 24 jam terakhir",
+  "ann.quota.general": "Pengumuman: sisa {sisa} dari {batas}",
+  "ann.quota.promotion": "Promosi: sisa {sisa} dari {batas}",
+  "ann.quota.next": "Kuota terpakai semua. Pengumuman berikutnya bisa dikirim mulai {waktu}.",
+  "ann.quota.note":
+    "Batas dihitung per event dalam 24 jam terakhir, termasuk pengumuman dari panitia lain.",
+  "ann.err.limit":
+    "Batas pengumuman untuk event ini sudah tercapai. Gabungkan informasi ke pengumuman berikutnya.",
+  "ann.err.limitAt":
+    "Batas pengumuman untuk event ini sudah tercapai. Anda dapat mengirim lagi mulai {waktu}.",
+  "ann.err.promotionLimit": "Promosi untuk event ini hanya boleh dikirim sekali dalam 24 jam.",
+  "ann.err.inactive":
+    "Pengumuman hanya bisa dikirim untuk event yang sudah terbit atau sudah selesai. Promosi hanya untuk event terbit yang belum dimulai dan pendaftarannya masih dibuka.",
+  "ann.err.noRecipients": "Belum ada penerima untuk pilihan ini. Pilih kelompok penerima lain.",
+  "ann.history.title": "Riwayat pengumuman",
+  "ann.history.meta": "50 terbaru",
+  "ann.history.empty.title": "Belum ada pengumuman",
+  "ann.history.empty":
+    "Pengumuman yang Anda kirim untuk event ini akan tampil di sini beserta status pengirimannya.",
+  "ann.history.by": "Oleh {nama}",
+  "ann.history.recipients": "{n} penerima",
+  "ann.history.showBody": "Lihat isi",
+  "ann.history.delivery":
+    "Terkirim {sent}, diproses {pending}, gagal {failed}, tidak dikirim {notSent}",
+  "ann.status.queued": "Menunggu antrean",
+  "ann.status.sending": "Sedang dikirim",
+  "ann.status.done": "Selesai",
+  "ann.status.partial": "Ada yang gagal",
+  "ann.status.empty": "Tanpa penerima",
+  "ann.status.notSentNote":
+    '"Tidak dikirim" berarti alamat ditolak, alamat uji, atau penerima sudah tidak relevan.',
+  "unsub.title": "Berhenti berlangganan",
+  "unsub.loading": "Memeriksa status langganan…",
+  "unsub.lead":
+    "Email informasi event dikirim ke {email} karena Anda menyetujuinya. Anda dapat berhenti kapan saja. Email penting tentang pendaftaran, tiket, dan sertifikat tetap dikirim.",
+  "unsub.btn": "Berhenti berlangganan",
+  "unsub.done.title": "Anda sudah berhenti berlangganan",
+  "unsub.done.body":
+    "Kami tidak akan mengirim email informasi event lagi ke {email}. Anda dapat menyetujuinya kembali kapan saja dari halaman Profil.",
+  "unsub.already.title": "Anda tidak berlangganan",
+  "unsub.already.body":
+    "Alamat {email} tidak menerima email informasi event. Tidak ada yang perlu diubah.",
+  "unsub.invalid.title": "Tautan tidak valid",
+  "unsub.invalid.body":
+    "Tautan berhenti berlangganan ini rusak atau akunnya sudah dihapus. Periksa kembali tautan di email, atau atur persetujuan dari halaman Profil.",
+  "unsub.unavailable":
+    "Layanan berhenti berlangganan sedang tidak tersedia. Coba lagi beberapa saat lagi, atau atur persetujuan dari halaman Profil.",
+  "unsub.profile": "Buka halaman Profil",
+  "unsub.home": "Kembali ke beranda",
+  // <<< 2b:pengumuman
 } as const;
 
 export type PanelCopyKey = keyof typeof panelCopy;

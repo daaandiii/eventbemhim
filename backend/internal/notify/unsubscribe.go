@@ -38,7 +38,7 @@ const (
 	// persetujuan setelah masuk) agar tautan tidak berujung halaman tidak
 	// ditemukan; one-click List-Unsubscribe ke API tetap berlaku. Ubah ke true
 	// bersamaan dengan rilis halaman web /berhenti-langganan/<token>.
-	UnsubscribePageReady = false
+	UnsubscribePageReady = true
 	unsubscribeLabel     = "unsubscribe-promotion"
 	unsubscribeVersion   = 1
 	unsubscribeMACLen    = 16
