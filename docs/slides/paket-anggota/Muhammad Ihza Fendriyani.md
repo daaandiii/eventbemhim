@@ -9,21 +9,21 @@ Slide 13, 14; durasi 80 detik (1:20).
 Durasi 45 detik; bab 4.1.
 
 - Fase P3 dipetakan ke TOGAF Fase F
-- Strangler Fig: mulai dari pendaftaran dan pembayaran
-- Parallel Run dengan Google Form pada event pilot
+- Strangler Fig dan Parallel Run
+- Status: mode produksi aktif, tautan belum dibagikan
 
-Naskah: Jelaskan lima fase P3 [2], posisi TOGAF Fase F [3], dan langkah Strangler Fig serta Parallel Run [10]. Tanpa label milestone internal.
+Naskah: Jelaskan lima fase P3 [2], posisi TOGAF Fase F [3], dan langkah Strangler Fig serta Parallel Run [10]. Status: Assessment dan Design selesai; kapabilitas fase berikutnya sudah berjalan dalam mode produksi di bemhim.dandi.biz.id, tetapi tautan belum dibagikan sehingga Parallel Run belum dilakukan.
 
 ## Slide 14: Risk assessment
 
 Durasi 35 detik; bab 4.3.
 
 - NIST SP 800-30 Rev. 1: penilaian kualitatif
-- R1 callback palsu: verifikasi HMAC
-- R3 broker mati: outbox dan DLQ
-- R7 jaringan putus: kode pendek manual
+- R6 ketergantungan Tripay, IP whitelist
+- R7 jaringan putus: pemindai luring
+- R9 tanpa refund: pengecualian diaudit
 
-Naskah: Bacakan Tabel 4.4 [12]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sebut label Terimplementasi atau Rencana untuk setiap mitigasi, terutama R4, R7, dan R8 yang perlu mitigasi Rencana sebelum uji coba nyata.
+Naskah: Bacakan Tabel 4.4 [12]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sorot R6 (transaksi produksi menunggu IP server di whitelist Tripay; cadangan bayar manual), R7 (pemindai luring), dan R9 (tiket tanpa refund; pembayaran ganda, terlambat saat kuota penuh, dan event batal dicatat lalu diputuskan panitia). Sebut label Terimplementasi atau Rencana.
 
 ## Tanya jawab
 

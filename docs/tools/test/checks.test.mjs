@@ -44,7 +44,7 @@ test('parseCoverProfile menggabungkan blok ganda', () => {
 
 test('parser vitest, Playwright, dan log e2e', () => {
   assert.deepEqual(parseVitest({ numTotalTests: 5, numPassedTests: 5, numFailedTests: 0 }), { total: 5, passed: 5, failed: 0 });
-  assert.deepEqual(parsePlaywright({ stats: { expected: 3, unexpected: 1, flaky: 1, skipped: 0 } }), { total: 5, passed: 4, failed: 1 });
+  assert.deepEqual(parsePlaywright({ stats: { expected: 3, unexpected: 1, flaky: 1, skipped: 0 } }), { total: 5, passed: 4, failed: 1, skipped: 0 });
   assert.deepEqual(parseE2eLog('x\nRingkasan: 20 PASS, 0 FAIL\n'), { passed: 20, failed: 0, total: 20 });
   assert.equal(parseE2eLog('tanpa ringkasan'), null);
 });

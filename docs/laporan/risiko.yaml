@@ -8,15 +8,14 @@ risiko:
     kemungkinan: sedang
     dampak: tinggi
     mitigasi:
-      - { label: Terimplementasi, teks: "verifikasi HMAC, idempotensi (K-FR02b)" }
-      - { label: Rencana, teks: "rekonsiliasi harian Tripay produksi" }
+      - { label: Terimplementasi, teks: "HMAC, idempotensi (K-FR02b), rekonsiliasi (K-FR02c)" }
   - id: R2
     ancaman: "data pribadi bocor lewat *360-degree view*, ekspor, atau *log*"
     kemungkinan: rendah
     dampak: tinggi
     mitigasi:
       - { label: Terimplementasi, teks: "otorisasi per organisasi, *masking* (K-NFR05)" }
-      - { label: Rencana, teks: "DPIA formal, pelatihan panitia" }
+      - { label: Rencana, teks: "DPIA formal" }
   - id: R3
     ancaman: "pesan hilang saat *broker* atau mitra mati"
     kemungkinan: sedang
@@ -36,25 +35,30 @@ risiko:
     dampak: tinggi
     mitigasi:
       - { label: Terimplementasi, teks: "rantai HMAC dan verifikasi (K-NFR04)" }
-      - { label: Rencana, teks: "kunci MAC di brankas rahasia" }
   - id: R6
-    ancaman: API Tripay berubah atau merchant produksi belum ada
+    ancaman: "Tripay terganggu atau IP server belum di-*whitelist*"
     kemungkinan: sedang
-    dampak: sedang
+    dampak: tinggi
     mitigasi:
-      - { label: Terimplementasi, teks: "`payment.Provider` dan ACL (K-FR02a)" }
-      - { label: Rencana, teks: "adaptor Midtrans atau Xendit" }
+      - { label: Terimplementasi, teks: "ACL (K-FR02a), bayar manual (K-FR02d)" }
+      - { label: Rencana, teks: "daftarkan IP" }
   - id: R7
     ancaman: jaringan lokasi putus saat pemindaian
     kemungkinan: sedang
     dampak: tinggi
     mitigasi:
-      - { label: Terimplementasi, teks: "kode pendek manual, *retry webhook* (K-FR04)" }
-      - { label: Rencana, teks: "validasi gerbang luring" }
+      - { label: Terimplementasi, teks: "pemindai luring (K-FR04b), *retry webhook* (K-FR04)" }
   - id: R8
-    ancaman: "akun panitia diambil alih (sandi lemah, *phishing*)"
+    ancaman: "akun panitia diambil alih"
     kemungkinan: sedang
     dampak: tinggi
     mitigasi:
-      - { label: Terimplementasi, teks: "pembatasan percobaan masuk, token singkat (K-NFR01a)" }
+      - { label: Terimplementasi, teks: "batas masuk (K-NFR01a), peran (K-NFR01d)" }
       - { label: Rencana, teks: "autentikasi multifaktor" }
+  - id: R9
+    ancaman: "sengketa kebijakan tanpa *refund*"
+    kemungkinan: sedang
+    dampak: sedang
+    mitigasi:
+      - { label: Terimplementasi, teks: "persetujuan (K-NFR05b), pengecualian (K-FR02d)" }
+      - { label: Rencana, teks: "kebijakan tertulis (UU 8/1999 Pasal 18)" }

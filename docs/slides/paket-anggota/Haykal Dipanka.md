@@ -21,6 +21,7 @@ Durasi 50 detik; bab 3.2.
 - Bounded context dari functional decomposition
 - ACL menjaga batas ke Tripay dan absensi
 - Mitra tanpa akses DB inti (data coupling)
+- Peran panitia per organisasi
 
 Naskah: Jelaskan dekomposisi lima langkah [2] menjadi bounded context [10]. Tunjukkan rantai event lunas, tiket terbit, hadir, sertifikat, serta dua ACL.
 

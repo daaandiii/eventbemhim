@@ -51,7 +51,7 @@ export function testTable(m) {
     ],
     ['Komponen web', 'Vitest', ratio(m, 'web_tests_passed', 'web_tests_total'), 'halaman, komponen, format'],
     ['*End-to-end* API alur penuh', '`vertical-slice.sh`', ratio(m, 'e2e_passed', 'e2e_total'), 'bayar sampai sertifikat dan audit'],
-    ['*End-to-end* peramban', 'Playwright', ratio(m, 'playwright_passed', 'playwright_total'), 'alur peserta dan panitia, aksesibilitas (axe)'],
+    ['*End-to-end* peramban', 'Playwright', ratio(m, 'playwright_passed', 'playwright_total'), `alur peserta dan panitia, aksesibilitas (axe)${m.playwright_skipped ? `; ${formatValue(m.playwright_skipped)} dilewati (khusus HP)` : ''}`],
     ['Keamanan (`TestSecurity_*`)', '`go test`', ratio(m, 'security_tests_passed', 'security_tests_total'), 'OWASP API1, API3, API5; *replay* *callback*'],
   ];
   return mdTable(['Jenis uji', 'Alat', 'Lulus', 'Keterangan'], rows);

@@ -18,11 +18,11 @@ Naskah: Bandingkan pilihan dengan anjuran dosen (Node.js/Express, Python/FastAPI
 
 Durasi 50 detik; bab 3.4.
 
-- Pola kunci K3: event/webhook chain, 360-degree view, sertifikat otomatis
+- Pola kunci: event/webhook chain, 360-degree view, sertifikat otomatis
 - Outbox, Standard Webhooks, quorum queue + DLQ
-- Koreografi internal, koordinasi di batas sistem
+- Rekonsiliasi harian, email berkuota, pemindai luring
 
-Naskah: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [6].
+Naskah: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [6]. Tambahkan tiga mekanisme produksi: rekonsiliasi harian menutup callback yang hilang, email melebihi kuota ditunda bukan dibuang, dan pemindai luring menyimpan antrean pindai sampai jaringan pulih (store-and-forward).
 
 ## Tanya jawab
 

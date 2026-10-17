@@ -18,12 +18,12 @@ Naskah: Putar video demo (berkas MP4 terpisah dari PPTX) atau jalankan live meng
 
 Durasi 40 detik; bab 4.2.
 
-- Uji otomatis lulus: 417 dari 417
-- End-to-end API 20 dari 20, Playwright 20 dari 20
-- TestSecurity_* lulus: 10 dari 10
-- Cakupan Go: unit 27,4%, gabungan 54,3%
+- Uji lulus: 938 dari 939, gagal 0
+- End-to-end API 20 dari 20
+- TestSecurity_* lulus: 13 dari 13
+- Cakupan Go: unit 32,5%, gabungan 64,6%
 
-Naskah: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, mass assignment, serta replay callback dan webhook; CI GitHub saat ini baru menjalankan uji unit, uji integrasi dijalankan lewat make dan pemeriksaan DoD.
+Naskah: Semua angka diambil dari metrics.json pada commit laporan. Selisih total dan lulus adalah uji khusus tampilan HP yang sengaja dilewati pada project desktop, bukan kegagalan. Label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, RBAC, mass assignment, serta replay callback dan webhook; uji integrasi juga berjalan di CI dan menjadi syarat tag rilis.
 
 ## Tanya jawab
 
@@ -45,7 +45,7 @@ Naskah: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan labe
 
 **Q22. Berapa hasil uji dan cakupannya?** (pemilik)
 
-- Total 417 dari 417 uji otomatis lulus: unit Go 226 (cakupan 27,4%), integrasi 44 dari 44 (cakupan gabungan 54,3%; 1 uji *flaky*, `TestDLQPeekAndRequeue`, lulus saat diulang dan tercatat di `metrics.json`), Vitest 127, Playwright 20; *end-to-end* API 20 dari 20; keamanan 10 dari 10.
+- Total 938 dari 939 uji otomatis lulus: unit Go 455 (cakupan 32,5%), integrasi 86 dari 86 (cakupan gabungan 64,6%; 1 uji *flaky*, `TestDLQPeekAndRequeue`, lulus saat diulang dan tercatat di `metrics.json`), Vitest 379, Playwright 18; *end-to-end* API 20 dari 20; keamanan 13 dari 13.
 - Semua angka dibangkitkan dari `metrics.json` (artefak `go test -json`, coverprofile, Vitest, Playwright, log `vertical-slice.sh`), bukan diketik manual.
 - Bila ditanya cakupan unit yang rendah: logika lintas sistem (outbox, webhook, DLQ, sertifikat) diuji di uji integrasi dengan PostgreSQL dan RabbitMQ sungguhan, sehingga cakupan gabungan lebih tinggi.
 

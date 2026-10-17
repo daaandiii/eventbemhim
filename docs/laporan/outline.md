@@ -13,23 +13,24 @@ Sumber aturan: docs/PLAN.md §10.4-§10.8. Batas 20 halaman; PDF yang dirender C
 | `klaim.yaml` | klaim, status, label wajib, dan bukti uji |
 | `risiko.yaml` | risiko 4.3; tingkat risiko dihitung dari matriks NIST SP 800-30 Rev. 1 |
 | `referensi.json` | kandidat pustaka; yang disitasi `[@id]` menjadi Daftar Pustaka IEEE (urut kemunculan) |
-| `img/` | logo dan cuplikan `e2e-01-beranda.png` sampai `e2e-06-scanner-valid.png` dari web/e2e `report-shots` (diambil ulang setelah redesain arah B "Teal Berani") |
-| `final/` (gitignored) | `Tugas_Kelompok3_<Nama>.pdf` dan `.docx`; `final/identitas-contoh/` = versi placeholder identitas (`IDENTITAS=contoh`) |
-| `build/artifacts-b/` (gitignored) | salinan artefak uji yang dibaca `metrics.json` saat ini: uji Go, cakupan, dan *end-to-end* API dari `artifacts-g4/`, Vitest dan Playwright dari kode arah B (lihat `docs/decisions/b-dokumen.md`) |
+| `img/` | logo dan cuplikan `e2e-01-beranda.png` sampai `e2e-06-scanner-valid.png` dari web/e2e `report-shots` (diambil ulang 17 Okt 2026 malam pada kode siap produksi + RBAC) |
+| `final/` (gitignored) | `Tugas_Kelompok3.pdf` dan `.docx` (kelompok tanpa nama); `final/identitas-contoh/` = versi placeholder identitas (`IDENTITAS=contoh`); `final/arsip-pra-produksi/` = render lama bernama `Gate3Integrators` |
+| `build/artifacts-final/` (gitignored) | salinan artefak uji yang dibaca `metrics.json` saat ini: `make test`, `make test-integration` (heavy.sh) + ulangan satu uji yang berubah saat run, `vertical-slice.sh`, Playwright project `chrome` (lihat `docs/decisions/docs-render-produksi.md`) |
+| `build/artifacts-b/` (gitignored) | riwayat render arah B: uji Go, cakupan, dan *end-to-end* API dari `artifacts-g4/`, Vitest dan Playwright dari kode arah B (lihat `docs/decisions/b-dokumen.md`) |
 | `build/artifacts-g4/` (gitignored) | salinan artefak uji render final G4 (lihat `docs/decisions/docs-final-g4.md`), dipertahankan sebagai riwayat |
 
 Perintah (dari `docs/tools`): `npm run metrics`, `npm run build:laporan`, `npm run build:slides`, `npm run check:report`, `npm run check:format`, `npm run check:claims`, `npm run check:refs`, `npm test`. Versi placeholder: `IDENTITAS=contoh npm run build:laporan` (dan `build:slides`, `check:report`, `check:format`).
 
-## 2. Anggaran dan status (render ulang setelah redesain arah B, 17 Okt 2026, 19 halaman, PDF 2,73 MB)
+## 2. Anggaran dan status (render ulang kondisi akhir siap produksi, 17 Okt 2026 malam, 19 halaman, PDF 2,79 MB)
 
 | Bagian | Anggaran | Hasil | Isi |
 |---|---|---|---|
 | Cover | 1 | 1 | kelompok, anggota + NPM, studi kasus, tanggal, logo, MK, dosen, prodi |
 | Daftar Isi | 1 | 1 | level 1-2, nomor halaman dari lintasan render pertama |
-| BAB I | 1 | 1 | 1.1 (kalimat wajib contoh penyelenggara dan belum diujicobakan; peta ADM satu kalimat), 1.2 T1-T5 |
+| BAB I | 1 | 1 | 1.1 (penyesuaian yang disetujui dosen; mode produksi; kalimat wajib contoh penyelenggara dan belum diujicobakan; peta ADM), 1.2 T1-T5 |
 | BAB II | 3 | 3 | Gambar 2.1 (G2.1); Tabel 2.1-2.6 (4 domain, stakeholder P1, RACI, pain point, FR, NFR) |
 | BAB III | 6 | 6 | Gambar 3.1-3.3 (G3.1-G3.3); Tabel 3.1-3.7 |
-| BAB IV | 4 | 4 | Gambar 4.1 (G4.1), Gambar 4.2 (kisi cuplikan); Tabel 4.1 roadmap, 4.2 endpoint `x-report`, 4.3 uji, 4.4 risiko; ringkasan status klaim |
+| BAB IV | 4 | 4 | Gambar 4.1 (G4.1), Gambar 4.2 (kisi cuplikan); Tabel 4.1 roadmap + status produksi, 4.2 endpoint `x-report`, 4.3 uji, 4.4 risiko R1-R9; ringkasan status klaim |
 | BAB V | 1 | 1 | 5.1 K1-K5 menjawab T1-T5; 5.2 rekomendasi |
 | Daftar Pustaka | 1 | 1 | 12 entri IEEE (P1-P5, UU PDP, TOGAF 10th Edition, NIST CSF 2.0, SP 800-30, OWASP API 2023, Tripay, Standard Webhooks) |
 | Lampiran | 1 | 1 | Gambar L.1 ERD; URL repo dan video; daftar berkas `.drawio` |
@@ -50,4 +51,4 @@ Gambar ditempatkan agar jatuh di awal halaman (meniru *float*); setelah naskah b
 
 ## 4. Placeholder yang masih menunggu tim/user
 
-`[[ISI: wawancara panitia]]` (2.1), NPM dan tanggal (cover, `identitas.local.json`), URL video (Lampiran). Semua metrik `{{m.*}}` sudah terukur pada render final G4 (tidak ada "belum diukur"). Setelah `identitas.local.json` diisi: `npm run build:laporan && npm run build:slides && npm run check:report -- --final`.
+Hanya URL video di Lampiran dan slide 15 (`video_url` di `identitas.local.json`, diisi orkestrator). Wawancara panitia tidak dipakai (keputusan konsultasi dosen); NPM, tanggal ("Oktober 2026"), dan kelompok tanpa nama sudah terisi di `identitas.local.json`. Setelah URL video diisi: `npm run build:laporan && npm run build:slides && npm run check:report -- --final`.

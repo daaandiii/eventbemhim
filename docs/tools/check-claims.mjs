@@ -25,7 +25,7 @@ const ALLOWED = [
   /\[\[ISI[^\]]*\]\]/g,
   /`[^`]*`/g,
   /https?:\/\/\S+/g,
-  /\b(?:T|K|R|P|PP|FR|NFR|L|G|API|ADR|K-FR|K-NFR)-?\d+(?:\.\d+)?[a-c]?\b/g, // ID
+  /\b(?:T|K|R|P|PP|FR|NFR|L|G|API|ADR|K-FR|K-NFR)-?\d+(?:\.\d+)?[a-z]?\b/g, // ID
   /\bL\.\d\b/g,
   /^#{1,6} \d+(?:\.\d+)*/gm, // nomor judul
   /\b(?:Tabel|Gambar|subbab|Subbab|Bab|fase|Fase|Pasal)\s+[\dL]+(?:\.\d+)?(?:\s*(?:dan|,)\s*(?:Tabel\s+)?\d+(?:\.\d+)?)*/g,
@@ -126,7 +126,7 @@ export function checkRisks(risks, claims) {
     for (const m of r.mitigasi || []) {
       if (!['Terimplementasi', 'Rencana'].includes(m.label)) errors.push(`${r.id}: label mitigasi tidak sah "${m.label}"`);
       if (m.label === 'Terimplementasi') {
-        const refs = [...m.teks.matchAll(/K-[A-Z]+\d+[a-c]?/g)].map((x) => x[0]);
+        const refs = [...m.teks.matchAll(/K-[A-Z]+\d+[a-z]?/g)].map((x) => x[0]);
         if (!refs.length) errors.push(`${r.id}: mitigasi Terimplementasi tanpa rujukan klaim`);
         for (const id of refs) {
           const c = byId.get(id);

@@ -9,7 +9,7 @@
   "ver_postgres": { "nilai": "18.6", "sumber": "docker-compose.yml (image postgres)", "cek": { "berkas": "docker-compose.yml", "pola": "image: postgres:([0-9.]+)-" } },
   "ver_rabbitmq": { "nilai": "4.3.6", "sumber": "docker-compose.yml (image rabbitmq)", "cek": { "berkas": "docker-compose.yml", "pola": "image: rabbitmq:([0-9.]+)-" } },
   "ver_nginx": { "nilai": "1.30.6", "sumber": "gateway/Dockerfile (nginx-unprivileged)", "cek": { "berkas": "gateway/Dockerfile", "pola": "nginx-unprivileged:([0-9.]+)-" } },
-  "gateway_port": { "nilai": "3017", "sumber": "docker-compose.yml (satu-satunya port publish)", "cek": { "berkas": "docker-compose.yml", "pola": "GATEWAY_BIND:-127.0.0.1\\}:([0-9]+):8080" } },
+  "gateway_port": { "nilai": "3017", "sumber": "docker-compose.yml (satu-satunya port publish)", "cek": { "berkas": "docker-compose.yml", "pola": "GATEWAY_PORT:-([0-9]+)\\}:8080" } },
   "access_token_ttl_min": { "nilai": 15, "sumber": "backend/internal/authn/jwt.go (AccessTTL)", "cek": { "berkas": "backend/internal/authn/jwt.go", "pola": "const AccessTTL = ([0-9]+) \\* time.Minute" } },
   "refresh_ttl_days": { "nilai": 14, "sumber": "backend/internal/auth/config.go (RefreshTTL)", "cek": { "berkas": "backend/internal/auth/config.go", "pola": "RefreshTTL\\s+= ([0-9]+) \\* 24 \\* time.Hour" } },
   "webhook_tolerance_min": { "nilai": 5, "sumber": "backend/internal/webhooks/standard.go (DefaultTolerance)", "cek": { "berkas": "backend/internal/webhooks/standard.go", "pola": "const DefaultTolerance = ([0-9]+) \\* time.Minute" } },

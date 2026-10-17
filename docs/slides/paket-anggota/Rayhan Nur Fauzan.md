@@ -12,7 +12,7 @@ Durasi 45 detik; bab 2.1.
 - Pencocokan transfer dan rekap hadir manual
 - Setiap pihak menyimpan datanya sendiri
 
-Naskah: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi menunggu konfirmasi wawancara.
+Naskah: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat berdasarkan uraian studi kasus pada dokumen tugas. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi tidak disebut dokumen tugas.
 
 ## Slide 4: Pain points dan kebutuhan
 

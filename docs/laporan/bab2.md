@@ -1,4 +1,4 @@
-<!-- Bab II. Anggaran: 3 halaman. Angka hanya dari {{m.*}}, {{c.*}}, [@id]. Langkah bertanda "asumsi" wajib dikonfirmasi lewat wawancara panitia. -->
+<!-- Bab II. Anggaran: 3 halaman. Angka hanya dari {{m.*}}, {{c.*}}, [@id]. Langkah bertanda "asumsi" tidak disebut dokumen tugas. -->
 
 # BAB II ANALISIS MASALAH
 
@@ -30,7 +30,7 @@ Tabel 2.2 Pemangku kepentingan
 | Peserta | *End users*, subjek data | status jelas, hak atas data |
 | Tripay, pengelola absensi, tim TI | *Vendor/partner*, *IT operations* | integrasi aman, mudah dipantau |
 
-Tabel 2.3 RACI ringkas kondisi saat ini (asumsi, dikonfirmasi lewat wawancara)
+Tabel 2.3 RACI ringkas kondisi saat ini (asumsi)
 
 | Aktivitas | Ketua BEM/HIMA | Ketua pelaksana | Bendahara | Sekretaris | Petugas gerbang |
 |---|---|---|---|---|---|

@@ -34,6 +34,29 @@ klaim:
       - { jenis: go-test, nama: TestVerifyCallbackSignature }
       - { jenis: go-test, nama: TestSignOfficialVector }
 
+  - id: K-FR02c
+    klaim: Rekonsiliasi harian status pembayaran dengan penyedia pembayaran dan antrean tinjauan pembayaran untuk bendahara
+    kebutuhan: [FR-02]
+    status: implemented
+    ringkas: "rekonsiliasi harian dan tinjauan pembayaran"
+    bukti:
+      - { jenis: go-test, nama: TestReconcileDue }
+      - { jenis: go-test, nama: TestListTransactionsAgainstFake }
+      - { jenis: go-test, nama: TestPaymentUnderReviewIntegration }
+      - { jenis: go-test, nama: TestReviewActionsAndLabels }
+
+  - id: K-FR02d
+    klaim: Pembayaran manual dan pendaftaran di tempat dengan kuitansi; kebijakan tiket tanpa refund dengan kasus pengecualian (pembayaran ganda, terlambat saat kuota penuh, event dibatalkan) yang diputuskan panitia dan diaudit
+    kebutuhan: [FR-02, FR-07]
+    status: implemented
+    ringkas: "bayar manual, kuitansi, dan pengecualian *refund*"
+    bukti:
+      - { jenis: go-test, nama: TestWalkinIntegration }
+      - { jenis: go-test, nama: TestManualPaymentNormalize }
+      - { jenis: go-test, nama: TestRefundTemplatesFollowPolicy }
+      - { jenis: go-test, nama: TestRefundDecisionNoteAndUnderReview }
+      - { jenis: go-test, nama: TestPaymentExpiredNoRefundPromise }
+
   - id: K-FR03
     klaim: Tiket berkode QR dan kode pendek terbit otomatis lewat outbox dan RabbitMQ setelah lunas
     kebutuhan: [FR-03]
@@ -52,6 +75,16 @@ klaim:
       - { jenis: go-test, nama: TestIntegrationParallelScansOneValid }
       - { jenis: go-test, nama: TestIntegrationWebhookDeliveryRetry }
       - { jenis: go-test, nama: TestPanelAttendanceFlow }
+
+  - id: K-FR04b
+    klaim: Pemindai gerbang luring (paket hash kode pass tanpa data pribadi, antrean pindai di service worker, sinkron saat jaringan pulih)
+    kebutuhan: [FR-04]
+    status: implemented
+    ringkas: "pemindai luring"
+    bukti:
+      - { jenis: go-test, nama: TestBuildOfflinePack }
+      - { jenis: go-test, nama: TestIntegrationOfflinePack }
+      - { jenis: go-test, nama: TestOfflineHashVectors }
 
   - id: K-FR05
     klaim: Sertifikat PDF terbit otomatis setelah event ditutup dan dapat diverifikasi publik
@@ -93,6 +126,24 @@ klaim:
       - { jenis: go-test, nama: TestPasswordFlowAndRefreshRotation }
       - { jenis: go-test, nama: TestOTPLimitsAndLoginThrottle }
 
+  - id: K-NFR01d
+    klaim: Peran panitia per organisasi (ketua, bendahara, sekretaris, gerbang, anggota) dengan least privilege; setiap rute organisasi wajib berkebijakan peran
+    kebutuhan: [NFR-01]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestOrgRoleMatrix }
+      - { jenis: go-test, nama: TestHandleOrgEnforcesRoles }
+      - { jenis: go-test, nama: TestCheckPoliciesOrgRoles }
+      - { jenis: go-test, nama: TestSecurity_RBACCancelViaPatch }
+
+  - id: K-NFR01e
+    klaim: Batas per IP dan Turnstile opsional untuk register dan lupa sandi
+    kebutuhan: [NFR-01]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestTurnstileVerify }
+      - { jenis: go-test, nama: TestRegisterForgotRateLimitAndTurnstile }
+
   - id: K-NFR01b
     klaim: Masuk dengan akun Google (OIDC + PKCE)
     kebutuhan: [NFR-01]
@@ -108,7 +159,7 @@ klaim:
     kebutuhan: [NFR-01]
     status: implemented
     ringkas: "suite `TestSecurity_*`"
-    catatan: CI GitHub hanya menjalankan uji unit (go test tanpa tag integration); uji TestSecurity_* bertag integration dijalankan lewat make test-integration dan scripts/verify-dod.sh (heavy.sh). Metrik security_tests_* dari artefak go test -json.
+    catatan: Uji TestSecurity_* bertag integration dijalankan lewat make test-integration (heavy.sh) dan workflow CI integration.yml, yang juga menjadi syarat tag rilis (release.yml). Metrik security_tests_* dari artefak go test -json.
     bukti:
       - { jenis: go-test, nama: TestSecurity_BOLA_IDORLintasUser }
       - { jenis: go-test, nama: TestSecurity_BFLAAdmin }
@@ -138,6 +189,15 @@ klaim:
       - { jenis: go-test, nama: TestBuildTopology }
       - { jenis: go-test, nama: TestDLQPeekAndRequeue }
 
+  - id: K-NFR03b
+    klaim: Email dikirim worker dari outbox dengan kuota global dan per penerima; kelebihan kuota ditunda, bukan dibuang
+    kebutuhan: [NFR-03]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestQuotaDeferralThroughRabbitMQ }
+      - { jenis: go-test, nama: TestRecipientLimitsAndQuota }
+      - { jenis: go-test, nama: TestSendMapsQuotaToDefer }
+
   - id: K-NFR04
     klaim: Jejak audit tamper-evident (perubahan, penghapusan, dan pemotongan ekor rantai terdeteksi)
     kebutuhan: [NFR-04]
@@ -157,6 +217,16 @@ klaim:
       - { jenis: go-test, nama: TestCleanupUnverified }
       - { jenis: go-test, nama: TestPutPassErasedSendsNullCodes }
 
+  - id: K-NFR05b
+    klaim: Persetujuan privasi serta syarat dan ketentuan wajib saat pendaftaran; job retensi data
+    kebutuhan: [NFR-05]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestPrivacyConsentRequired }
+      - { jenis: go-test, nama: TestNormalizeTermsVersion }
+      - { jenis: go-test, nama: TestRetentionSQL }
+      - { jenis: go-test, nama: TestCollectorsIncludeRetention }
+
   - id: K-NFR06
     klaim: Seluruh layanan berjalan dengan docker compose dan hanya membuka satu port gateway
     kebutuhan: [NFR-06]
@@ -173,6 +243,16 @@ klaim:
       - { jenis: go-test, nama: TestRequestIDMiddleware }
       - { jenis: go-test, nama: TestFlowsAndHealthSQL }
       - { jenis: go-test, nama: TestHealthRabbitViaManagement }
+
+  - id: K-NFR07b
+    klaim: Endpoint kesiapan publik /api/readyz dan alert monitor (histeresis, dedupe, kanal webhook atau email)
+    kebutuhan: [NFR-07]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestPublicReadyz }
+      - { jenis: go-test, nama: TestReadyz }
+      - { jenis: go-test, nama: TestAlerterDedupeRepeatAndResolve }
+      - { jenis: go-test, nama: TestAlerterFlowStageNeedsTwoRounds }
 
   - id: K-DEMO
     klaim: Video demo maksimal 270 detik

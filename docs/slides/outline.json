@@ -1,6 +1,6 @@
 {
   "_meta": {
-    "deskripsi": "Kerangka 15 slide presentasi Kelompok 3 (final G4, angka dari metrics.json). Masukan untuk docs/tools/build-slides.mjs (pptxgenjs 4.0.1).",
+    "deskripsi": "Kerangka 15 slide presentasi Kelompok 3 (render ulang kondisi akhir: siap produksi, RBAC, angka dari metrics.json). Masukan untuk docs/tools/build-slides.mjs (pptxgenjs 4.0.1).",
     "sumber": "docs/PLAN.md §10.6, docs/laporan/PEDOMAN_GAYA.md, docs/laporan/draft/bab3.md",
     "aturan": {
       "rasio": "16:9",
@@ -23,7 +23,7 @@
       "no": 1,
       "judul": "EventBEMHIM: integrasi pendaftaran, pembayaran, absensi, dan sertifikat",
       "poin": [
-        "Kelompok {{i.kelompok.nomor}}: {{i.kelompok.nama}}",
+        "Kelompok {{i.kelompok.nomor}}",
         "Arsitektur dan Integrasi Sistem, kelas {{i.institusi.kelas}}"
       ],
       "gambar": "docs/laporan/img/unipi.png",
@@ -38,13 +38,13 @@
       "poin": [
         "Google Form, transfer manual, dan WhatsApp membentuk silo data",
         "T1–T5: analisis, arsitektur, prototipe, audit dan UU PDP, roadmap",
-        "Contoh penyelenggara; belum diujicobakan pada kegiatan nyata"
+        "Penyesuaian disetujui dosen: Tripay, tujuh anggota, NPM"
       ],
       "gambar": null,
       "pembicara": "Muhamad Dandi Aulia",
       "durasi_detik": 45,
       "bab": "1.1, 1.2",
-      "notes": "Muhamad Dandi Aulia: Jelaskan masalah silo data [@p1] [@p3], lalu tujuan T1 sampai T5. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata."
+      "notes": "Muhamad Dandi Aulia: Jelaskan masalah silo data [@p1] [@p3], lalu tujuan T1 sampai T5. Sebut penyesuaian yang disetujui dosen: Tripay pengganti Midtrans atau Xendit, tujuh anggota, dan istilah NPM. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata, walau sudah berjalan dalam mode produksi."
     },
     {
       "no": 3,
@@ -58,7 +58,7 @@
       "pembicara": "Rayhan Nur Fauzan",
       "durasi_detik": 45,
       "bab": "2.1",
-      "notes": "Rayhan Nur Fauzan: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi menunggu konfirmasi wawancara."
+      "notes": "Rayhan Nur Fauzan: Telusuri BPMN as-is dari tautan Google Form sampai sertifikat berdasarkan uraian studi kasus pada dokumen tugas. Tunjukkan baris silo data di bawah diagram. Langkah bertanda asumsi tidak disebut dokumen tugas."
     },
     {
       "no": 4,
@@ -95,7 +95,8 @@
       "poin": [
         "Bounded context dari functional decomposition",
         "ACL menjaga batas ke Tripay dan absensi",
-        "Mitra tanpa akses DB inti (data coupling)"
+        "Mitra tanpa akses DB inti (data coupling)",
+        "Peran panitia per organisasi"
       ],
       "gambar": "docs/diagrams/png/G3.2.png",
       "pembicara": "Haykal Dipanka",
@@ -121,30 +122,30 @@
       "no": 8,
       "judul": "Integration patterns",
       "poin": [
-        "Pola kunci K3: event/webhook chain, 360-degree view, sertifikat otomatis",
+        "Pola kunci: event/webhook chain, 360-degree view, sertifikat otomatis",
         "Outbox, Standard Webhooks, quorum queue + DLQ",
-        "Koreografi internal, koordinasi di batas sistem"
+        "Rekonsiliasi harian, email berkuota, pemindai luring"
       ],
       "gambar": "docs/diagrams/png/G3.3.png",
       "pembicara": "Eka Wibawa",
       "durasi_detik": 50,
       "bab": "3.4",
-      "notes": "Eka Wibawa: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [@p5]."
+      "notes": "Eka Wibawa: Ikuti sequence langkah 5 sampai 11. Jelaskan alasan koreografi dan cara menutup kelemahannya: correlation_id, v_registration_lifecycle, deteksi alur macet, audit berantai [@p5]. Tambahkan tiga mekanisme produksi: rekonsiliasi harian menutup callback yang hilang, email melebihi kuota ditunda bukan dibuang, dan pemindai luring menyimpan antrean pindai sampai jaringan pulih (store-and-forward)."
     },
     {
       "no": 9,
       "judul": "Security framework",
       "poin": [
         "NIST CSF 2.0: GOVERN sampai RECOVER",
-        "OWASP API1/API5, audit rantai HMAC",
-        "Satu port publik, jaringan internal",
-        "UU PDP: persetujuan, ekspor, hapus"
+        "RBAC peran panitia, least privilege",
+        "CSP, Turnstile opsional, audit rantai HMAC",
+        "UU PDP: persetujuan privasi dan syarat, ekspor, hapus"
       ],
       "gambar": "docs/diagrams/png/G3.4.png",
       "pembicara": "Muhamad Sobirin",
       "durasi_detik": 45,
       "bab": "3.5",
-      "notes": "Muhamad Sobirin: Petakan enam fungsi NIST CSF 2.0 [@nist-csf2] ke kontrol. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [@uu-pdp]."
+      "notes": "Muhamad Sobirin: Petakan enam fungsi NIST CSF 2.0 [@nist-csf2] ke kontrol. Jelaskan peran ketua, bendahara, sekretaris, gerbang, dan anggota: setiap rute organisasi wajib berkebijakan peran dan peran yang tidak cukup ditolak. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [@uu-pdp], termasuk persetujuan privasi serta syarat dan ketentuan saat mendaftar."
     },
     {
       "no": 10,
@@ -152,13 +153,13 @@
       "poin": [
         "Log JSON dengan request_id dan correlation_id",
         "Metrik outbox, antrean, webhook gagal, alur macet",
-        "Panel Integrasi: kesehatan sistem dan DLQ"
+        "/api/readyz dan alert monitor lewat webhook atau email"
       ],
       "gambar": "docs/laporan/img/e2e-04-panel-dashboard.png",
       "pembicara": "Muhamad Sobirin",
       "durasi_detik": 45,
       "bab": "3.6",
-      "notes": "Muhamad Sobirin: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra."
+      "notes": "Muhamad Sobirin: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra. Di produksi, /api/readyz melaporkan kesiapan basis data dan monitor, sedangkan monitor worker mengirim alert dengan histeresis dan dedupe agar tidak membanjiri panitia."
     },
     {
       "no": 11,
@@ -178,8 +179,8 @@
       "no": 12,
       "judul": "Bukti implementasi",
       "poin": [
-        "Uji otomatis lulus: {{m.tests_passed_all}} dari {{m.tests_total_all}}",
-        "End-to-end API {{m.e2e_passed}} dari {{m.e2e_total}}, Playwright {{m.playwright_passed}} dari {{m.playwright_total}}",
+        "Uji lulus: {{m.tests_passed_all}} dari {{m.tests_total_all}}, gagal {{m.tests_failed_all}}",
+        "End-to-end API {{m.e2e_passed}} dari {{m.e2e_total}}",
         "TestSecurity_* lulus: {{m.security_tests_passed}} dari {{m.security_tests_total}}",
         "Cakupan Go: unit {{m.go_coverage_pct}}%, gabungan {{m.go_coverage_pct_with_integration}}%"
       ],
@@ -187,43 +188,43 @@
       "pembicara": "Muhamad Bustomi",
       "durasi_detik": 40,
       "bab": "4.2",
-      "notes": "Muhamad Bustomi: Semua angka diambil dari metrics.json pada commit laporan. Jelaskan label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, mass assignment, serta replay callback dan webhook; CI GitHub saat ini baru menjalankan uji unit, uji integrasi dijalankan lewat make dan pemeriksaan DoD."
+      "notes": "Muhamad Bustomi: Semua angka diambil dari metrics.json pada commit laporan. Selisih total dan lulus adalah uji khusus tampilan HP yang sengaja dilewati pada project desktop, bukan kegagalan. Label Google: diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi. Label Tripay: transaksi sandbox nyata + callback ditandatangani tripaysim. Uji keamanan TestSecurity_* menguji BOLA, BFLA, RBAC, mass assignment, serta replay callback dan webhook; uji integrasi juga berjalan di CI dan menjadi syarat tag rilis."
     },
     {
       "no": 13,
       "judul": "Roadmap adopsi",
       "poin": [
         "Fase P3 dipetakan ke TOGAF Fase F",
-        "Strangler Fig: mulai dari pendaftaran dan pembayaran",
-        "Parallel Run dengan Google Form pada event pilot"
+        "Strangler Fig dan Parallel Run",
+        "Status: mode produksi aktif, tautan belum dibagikan"
       ],
       "gambar": "docs/diagrams/png/G4.1.png",
       "pembicara": "Muhammad Ihza Fendriyani",
       "durasi_detik": 45,
       "bab": "4.1",
-      "notes": "Muhammad Ihza Fendriyani: Jelaskan lima fase P3 [@p3], posisi TOGAF Fase F [@togaf10], dan langkah Strangler Fig serta Parallel Run [@p4]. Tanpa label milestone internal."
+      "notes": "Muhammad Ihza Fendriyani: Jelaskan lima fase P3 [@p3], posisi TOGAF Fase F [@togaf10], dan langkah Strangler Fig serta Parallel Run [@p4]. Status: Assessment dan Design selesai; kapabilitas fase berikutnya sudah berjalan dalam mode produksi di bemhim.dandi.biz.id, tetapi tautan belum dibagikan sehingga Parallel Run belum dilakukan."
     },
     {
       "no": 14,
       "judul": "Risk assessment",
       "poin": [
         "NIST SP 800-30 Rev. 1: penilaian kualitatif",
-        "R1 callback palsu: verifikasi HMAC",
-        "R3 broker mati: outbox dan DLQ",
-        "R7 jaringan putus: kode pendek manual"
+        "R6 ketergantungan Tripay, IP whitelist",
+        "R7 jaringan putus: pemindai luring",
+        "R9 tanpa refund: pengecualian diaudit"
       ],
       "gambar": null,
       "pembicara": "Muhammad Ihza Fendriyani",
       "durasi_detik": 35,
       "bab": "4.3",
-      "notes": "Muhammad Ihza Fendriyani: Bacakan Tabel 4.4 [@nist-800-30r1]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sebut label Terimplementasi atau Rencana untuk setiap mitigasi, terutama R4, R7, dan R8 yang perlu mitigasi Rencana sebelum uji coba nyata."
+      "notes": "Muhammad Ihza Fendriyani: Bacakan Tabel 4.4 [@nist-800-30r1]. Tingkat risiko dihitung dari matriks kemungkinan dan dampak. Sorot R6 (transaksi produksi menunggu IP server di whitelist Tripay; cadangan bayar manual), R7 (pemindai luring), dan R9 (tiket tanpa refund; pembayaran ganda, terlambat saat kuota penuh, dan event batal dicatat lalu diputuskan panitia). Sebut label Terimplementasi atau Rencana."
     },
     {
       "no": 15,
       "judul": "Kesimpulan dan rekomendasi",
       "poin": [
         "K1–K5 menjawab T1–T5",
-        "Rekomendasi: Parallel Run, Google Console, uji integrasi di CI",
+        "Rekomendasi: IP whitelist Tripay, MFA, Parallel Run",
         "Repo: {{i.repo_url}}",
         "Video: {{i.video_url}}"
       ],
@@ -231,7 +232,7 @@
       "pembicara": "Muhamad Dandi Aulia",
       "durasi_detik": 25,
       "bab": "Bab V, Lampiran",
-      "notes": "Muhamad Dandi Aulia: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup dengan URL repositori dan video, lalu buka sesi tanya jawab."
+      "notes": "Muhamad Dandi Aulia: Ringkas K1 sampai K5, sebutkan langkah yang masih perlu (whitelist IP Tripay produksi, Google Console, autentikasi multifaktor, DPIA formal, Parallel Run), tutup dengan URL repositori dan video, lalu buka sesi tanya jawab."
     }
   ]
 }

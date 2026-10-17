@@ -9,11 +9,11 @@ Slide 9, 10; durasi 90 detik (1:30).
 Durasi 45 detik; bab 3.5.
 
 - NIST CSF 2.0: GOVERN sampai RECOVER
-- OWASP API1/API5, audit rantai HMAC
-- Satu port publik, jaringan internal
-- UU PDP: persetujuan, ekspor, hapus
+- RBAC peran panitia, least privilege
+- CSP, Turnstile opsional, audit rantai HMAC
+- UU PDP: persetujuan privasi dan syarat, ekspor, hapus
 
-Naskah: Petakan enam fungsi NIST CSF 2.0 [11] ke kontrol. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [5].
+Naskah: Petakan enam fungsi NIST CSF 2.0 [11] ke kontrol. Jelaskan peran ketua, bendahara, sekretaris, gerbang, dan anggota: setiap rute organisasi wajib berkebijakan peran dan peran yang tidak cukup ditolak. Tunjukkan segmentasi jaringan pada diagram deployment dan tabel pasal UU PDP [5], termasuk persetujuan privasi serta syarat dan ketentuan saat mendaftar.
 
 ## Slide 10: Monitoring and observability
 
@@ -21,9 +21,9 @@ Durasi 45 detik; bab 3.6.
 
 - Log JSON dengan request_id dan correlation_id
 - Metrik outbox, antrean, webhook gagal, alur macet
-- Panel Integrasi: kesehatan sistem dan DLQ
+- /api/readyz dan alert monitor lewat webhook atau email
 
-Naskah: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra.
+Naskah: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendaftaran macet dilacak lewat correlation_id sampai webhook mitra. Di produksi, /api/readyz melaporkan kesiapan basis data dan monitor, sedangkan monitor worker mengirim alert dengan histeresis dan dedupe agar tidak membanjiri panitia.
 
 ## Tanya jawab
 
@@ -36,7 +36,7 @@ Naskah: Jelaskan tiga pilar log, metrik, dan tracing-lite. Contoh: satu pendafta
 **Q14. Bagaimana panitia organisasi A dicegah membuka data organisasi B (API1 BOLA)?** (pemilik)
 
 - Setiap kueri dibatasi organisasi (`events.org_id`), keanggotaan dicek per permintaan, dan admin hanya dari `ADMIN_EMAILS` terverifikasi.
-- Suite `TestSecurity_*` [7] menguji API1 (`TestSecurity_BOLA_IDORLintasUser`, `TestSecurity_PanelLintasOrg404`: lintas organisasi dijawab 404), API3 (`TestSecurity_MassAssignmentDitolak`), dan API5 (`TestSecurity_BFLAAdmin`); hasil 10 dari 10 lulus.
+- Suite `TestSecurity_*` [7] menguji API1 (`TestSecurity_BOLA_IDORLintasUser`, `TestSecurity_PanelLintasOrg404`: lintas organisasi dijawab 404), API3 (`TestSecurity_MassAssignmentDitolak`), dan API5 (`TestSecurity_BFLAAdmin`); hasil 13 dari 13 lulus.
 - Catatan jujur: CI GitHub baru menjalankan uji unit; uji integrasi termasuk `TestSecurity_*` dijalankan lewat `make test-integration` dan pemeriksaan DoD (rekomendasi 5.2).
 
 **Q15. Bagaimana *webhook* absensi diamankan?** (pemilik)

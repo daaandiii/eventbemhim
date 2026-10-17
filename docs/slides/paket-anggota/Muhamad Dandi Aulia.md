@@ -8,7 +8,7 @@ Slide 1, 2, 15; durasi 90 detik (1:30).
 
 Durasi 20 detik; bab Cover.
 
-- Kelompok 3: Gate3 Integrators
+- Kelompok 3
 - Arsitektur dan Integrasi Sistem, kelas TI5
 
 Naskah: Salam pembuka, perkenalan kelompok dan anggota, lalu sebutkan studi kasus event BEM/HIMA.
@@ -19,20 +19,20 @@ Durasi 45 detik; bab 1.1, 1.2.
 
 - Google Form, transfer manual, dan WhatsApp membentuk silo data
 - T1–T5: analisis, arsitektur, prototipe, audit dan UU PDP, roadmap
-- Contoh penyelenggara; belum diujicobakan pada kegiatan nyata
+- Penyesuaian disetujui dosen: Tripay, tujuh anggota, NPM
 
-Naskah: Jelaskan masalah silo data [1] [2], lalu tujuan T1 sampai T5. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata.
+Naskah: Jelaskan masalah silo data [1] [2], lalu tujuan T1 sampai T5. Sebut penyesuaian yang disetujui dosen: Tripay pengganti Midtrans atau Xendit, tujuh anggota, dan istilah NPM. Tegaskan BEM UNIPI dan HIMA Teknologi Informasi hanya contoh penyelenggara dan sistem belum diujicobakan pada kegiatan nyata, walau sudah berjalan dalam mode produksi.
 
 ## Slide 15: Kesimpulan dan rekomendasi
 
 Durasi 25 detik; bab Bab V, Lampiran.
 
 - K1–K5 menjawab T1–T5
-- Rekomendasi: Parallel Run, Google Console, uji integrasi di CI
+- Rekomendasi: IP whitelist Tripay, MFA, Parallel Run
 - Repo: https://github.com/daaandiii/eventbemhim
 - Video: [[ISI]]
 
-Naskah: Ringkas K1 sampai K5, sebutkan langkah manual yang masih perlu, tutup dengan URL repositori dan video, lalu buka sesi tanya jawab.
+Naskah: Ringkas K1 sampai K5, sebutkan langkah yang masih perlu (whitelist IP Tripay produksi, Google Console, autentikasi multifaktor, DPIA formal, Parallel Run), tutup dengan URL repositori dan video, lalu buka sesi tanya jawab.
 
 ## Tanya jawab
 

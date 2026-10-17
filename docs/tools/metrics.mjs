@@ -100,7 +100,7 @@ export function parseVitest(json) {
 export function parsePlaywright(json) {
   const s = json.stats || {};
   const passed = (s.expected ?? 0) + (s.flaky ?? 0);
-  return { total: passed + (s.unexpected ?? 0) + (s.skipped ?? 0), passed, failed: s.unexpected ?? 0 };
+  return { total: passed + (s.unexpected ?? 0) + (s.skipped ?? 0), passed, failed: s.unexpected ?? 0, skipped: s.skipped ?? 0 };
 }
 
 export function parseE2eLog(text) {
@@ -125,7 +125,7 @@ export function collectMetrics(artifactsDir) {
     go_integration_tests_total: null, go_integration_tests_passed: null,
     go_coverage_pct: null, go_coverage_pct_backend: null, go_coverage_pct_absensi: null, go_coverage_pct_with_integration: null,
     web_tests_total: null, web_tests_passed: null,
-    playwright_total: null, playwright_passed: null,
+    playwright_total: null, playwright_passed: null, playwright_skipped: null,
     e2e_total: null, e2e_passed: null,
     security_tests_total: null, security_tests_passed: null,
     go_flaky_tests: null, go_integration_flaky: null,
@@ -185,6 +185,7 @@ export function collectMetrics(artifactsDir) {
       const r = parsePlaywright(JSON.parse(fs.readFileSync(p, 'utf8')));
       add('playwright_total', r.total);
       add('playwright_passed', r.passed);
+      add('playwright_skipped', r.skipped);
       used.push(f);
     } else if (/^e2e-.*\.log$/.test(f)) {
       const r = parseE2eLog(fs.readFileSync(p, 'utf8'));
@@ -248,6 +249,10 @@ export function collectMetrics(artifactsDir) {
   if (parts.length) {
     m.tests_total_all = parts.reduce((a, [t]) => a + t, 0);
     m.tests_passed_all = parts.reduce((a, [, p]) => a + p, 0);
+    // Uji yang sengaja dilewati (mis. uji khusus viewport HP pada project desktop) tetap masuk total;
+    // dilaporkan terpisah agar selisih total dan lulus tidak terbaca sebagai kegagalan.
+    m.tests_skipped_all = (m.playwright_skipped ?? 0);
+    m.tests_failed_all = m.tests_total_all - m.tests_passed_all - m.tests_skipped_all;
   }
   const ops = loadOpenApiOps();
   if (ops.length) {

@@ -22,14 +22,14 @@ Tabel 3.1 *Bounded context* dan *event* yang diterbitkan
 
 | *Bounded context* | Paket | Tanggung jawab | *Event* |
 |---|---|---|---|
-| Identity and Access | `auth`, `org` | akun, JWT, OIDC, anggota organisasi | `user.erased` |
+| Identity and Access | `auth`, `org` | akun, JWT, OIDC, peran organisasi | `user.erased` |
 | Event Catalog | `events` | kuota, harga, jadwal | `event.closed` |
-| Payment (+ ACL Tripay) | `payment`, `payment/tripay` | transaksi, *callback* | `ticket.requested` |
+| Payment (+ ACL Tripay) | `payment`, `payment/tripay` | transaksi, *callback*, rekonsiliasi | `ticket.requested` |
 | Registration and Ticketing | `registration`, `ticketing` | pendaftaran, kursi, tiket | `ticket.issued` |
 | Attendance (+ ACL Absensi) | `attendance`, `absensiclient` | sinkron pass, *webhook* pindai | `attendance.recorded` |
 | Certification | `certificate` | PDF, nomor seri, `/verify` | `certificate.requested` |
 | Funding Ledger dan Audit | `ledger`, `audit` | sponsor, pengeluaran, rantai HMAC | - |
-| Notification | `mailer`, `notify` | surel status | - |
+| Notification | `mailer`, `notify` | surel, pengumuman | - |
 
 Pada *context map*, konteks inti saling memberi tahu dengan *event* melalui *outbox* dan RabbitMQ; batas ke sistem luar dijaga *Anti-Corruption Layer* (ACL). Inti dan mitra hanya bertukar `ticket_ref`, kode pass, dan hasil pindai (*data coupling* [@p3]). Tata kelola memakai ADR, OpenAPI berversi, satu pemilik per tabel, dan peran basis data *least privilege*; ERD di Gambar L.1.
 
@@ -67,7 +67,7 @@ Tabel 3.3 Pola integrasi
 | 7 | ACL dan *Branch by Abstraction* [@p4] | `payment/tripay`, `absensiclient` | NFR-02 |
 | 8 | API *gateway* [@p4] | satu pintu masuk, *rate limit* | NFR-01, NFR-06 |
 
-Level integrasi dipilih menurut konsistensi data, isolasi, dan latensi [@p5] (Tabel 3.4); Tabel 3.5 membandingkan orkestrasi dan koreografi.
+Rekonsiliasi harian menutup *callback* yang hilang, email melebihi kuota ditunda, dan pemindai luring mengantrekan pindai sampai jaringan pulih (*store-and-forward*). Level integrasi dipilih menurut konsistensi data, isolasi, dan latensi [@p5] (Tabel 3.4); Tabel 3.5 membandingkan orkestrasi dan koreografi.
 
 Tabel 3.4 Matriks level integrasi
 
@@ -99,12 +99,12 @@ Tabel 3.6 Fungsi NIST CSF 2.0 dan kontrol prototipe
 
 | Fungsi | Kontrol |
 |---|---|
-| GOVERN | ADR; peran peserta, panitia (anggota organisasi), dan admin terverifikasi |
+| GOVERN | ADR; peran peserta, admin, dan panitia per organisasi |
 | IDENTIFY | inventaris aset dan data pribadi per sistem; penilaian risiko 4.3 |
-| PROTECT | *access token* {{c.access_token_ttl_min}} menit, rotasi *refresh token*, OIDC dan PKCE, otorisasi per objek, HMAC, segmentasi jaringan |
-| DETECT | *log* ber-`request_id`; metrik `webhook_failures`, `registrations_stuck`, `audit_chain_valid` |
+| PROTECT | *access token* {{c.access_token_ttl_min}} menit, rotasi *refresh token*, OIDC dan PKCE, otorisasi per objek dan peran, HMAC, CSP, Turnstile opsional, segmentasi jaringan |
+| DETECT | *log* ber-`request_id`; metrik `webhook_failures`, `audit_chain_valid`; *alert* monitor |
 | RESPOND | panel Integrasi (intip dan kirim ulang DLQ); templat insiden data pribadi |
-| RECOVER | *outbox* dan *retry* idempoten; rekonsiliasi pembayaran dan pass mitra |
+| RECOVER | *outbox*, *retry* idempoten, rekonsiliasi, *backup* terenkripsi |
 
 *Audit trail* berupa rantai HMAC: setiap entri memuat pelaku, waktu, aksi, sistem asal, dan MAC entri sebelumnya, sehingga perubahan terdeteksi saat verifikasi. Hanya *gateway* yang membuka port (berkas G3.4, Lampiran). Tabel 3.7 memetakan pasal UU PDP [@uu-pdp] ke fitur.
 
@@ -112,7 +112,7 @@ Tabel 3.7 Pasal UU PDP dan fitur prototipe
 
 | Pasal | Kewajiban | Fitur |
 |---|---|---|
-| 20, 21, 22 | persetujuan terekam dan informasi pemrosesan | kotak persetujuan tidak tercentang; `consents` *append-only*; halaman `/privasi` |
+| 20, 21, 22 | persetujuan terekam dan informasi pemrosesan | persetujuan privasi dan syarat tidak tercentang; `consents` *append-only*; `/privasi` |
 | 7, 8, 9 | akses, hapus, tarik persetujuan | `me/export`, `me/erase`, tarik persetujuan |
 | 25 | data anak | `allow_minors` bawaan *false* |
 | 31, 34 | perekaman pemrosesan, penilaian dampak | *audit trail*; DPIA *360-degree view* |
@@ -120,4 +120,4 @@ Tabel 3.7 Pasal UU PDP dan fitur prototipe
 
 ## 3.6 Monitoring and Observability
 
-Observabilitas disusun per tiga pilar: *log* JSON dengan `request_id` dan `correlation_id` (data pribadi dimasking); metrik Prometheus seperti `outbox_pending`, kedalaman antrean, dan `webhook_failures`; serta jejak *tracing-lite* yang meneruskan `request_id` dari *gateway* sampai *webhook* mitra. Panel Integrasi menampilkan kesehatan sistem, alur macet, dan DLQ.
+Observabilitas disusun per tiga pilar: *log* JSON ber-`request_id` dan `correlation_id` dengan data pribadi dimasking; metrik Prometheus seperti `outbox_pending` dan `webhook_failures`; serta *tracing-lite* yang meneruskan `request_id` dari *gateway* sampai *webhook* mitra. Panel Integrasi menampilkan kesehatan sistem, alur macet, dan DLQ; `/api/readyz` melaporkan kesiapan, dan monitor *worker* mengirim *alert* lewat *webhook* atau email.
