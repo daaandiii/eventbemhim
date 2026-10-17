@@ -86,7 +86,7 @@ Dasar: `metrics.json` (artefak `docs/laporan/build/artifacts-final/`: `make test
 | A2 | Terpenuhi | `G2.1.drawio` + PNG; DoD D6 "diagram ter-render" |
 | A3 | Terpenuhi | Tabel 2.2 (kategori P1) dan Tabel 2.3 (RACI) |
 | A4 | Terpenuhi | `check:claims`: FR-01 sampai NFR-07 terpetakan ke klaim dengan uji lulus |
-| A5 | Terpenuhi kecuali video | hanya `[[ISI]]` URL video (Lampiran, slide 15) tersisa; wawancara tidak dipakai (konsultasi dosen), NPM dan tanggal "Oktober 2026" terisi |
+| A5 | Terpenuhi | URL video terisi (Lampiran, slide 15), `check:report --final` LULUS; wawancara tidak dipakai (konsultasi dosen), NPM dan tanggal "Oktober 2026" terisi |
 | B1 | Terpenuhi | Tabel 3.3: tiga pola kunci + lima pola pendukung |
 | B2 | Terpenuhi | Gambar 3.1-3.3 disisipkan; G3.4 di daftar berkas Lampiran dan slide 9 |
 | B3 | Terpenuhi | `docs/adr/0001` sampai `0004`; ADR-0002 dirujuk di 3.3 |
