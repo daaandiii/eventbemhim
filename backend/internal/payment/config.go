@@ -14,6 +14,10 @@ import (
 // DefaultChannelsAllowlist dipakai bila PAYMENT_CHANNELS_ALLOWLIST kosong.
 var DefaultChannelsAllowlist = []string{"QRIS", "BRIVA", "BNIVA", "MANDIRIVA", "BCAVA", "DANA", "SHOPEEPAY"}
 
+// ChannelsAllowAllValue adalah nilai PAYMENT_CHANNELS_ALLOWLIST yang menyerahkan
+// pilihan kanal sepenuhnya ke dasbor Tripay (semua kanal aktif ditampilkan).
+const ChannelsAllowAllValue = "*"
+
 // Config adalah konfigurasi pembayaran dari env (docs/PLAN.md §4a).
 type Config struct {
 	BaseURL      string
@@ -28,11 +32,14 @@ type Config struct {
 	CallbackVerify      string
 	CallbackIPAllowlist []netip.Prefix // kosong = log-only
 	ChannelsAllowlist   []string
-	ShortExpiry         time.Duration // QRIS/QRIS_SHOPEEPAY/DANA/SHOPEEPAY (default 45 mnt)
-	LongExpiry          time.Duration // kanal lain (default 120 mnt)
-	HoldExtra           time.Duration // hold kursi = max(expires_at) + 15 mnt
-	CreateTimeout       time.Duration // HTTP create (15 dtk)
-	DetailTimeout       time.Duration // transaction/detail di sweeper (10 dtk)
+	// ChannelsAllowAll: PAYMENT_CHANNELS_ALLOWLIST="*". Semua kanal yang aktif di Tripay
+	// ditampilkan, kecuali yang mewajibkan nomor HP (aplikasi belum memintanya).
+	ChannelsAllowAll bool
+	ShortExpiry      time.Duration // QRIS/QRIS_SHOPEEPAY/DANA/SHOPEEPAY (default 45 mnt)
+	LongExpiry       time.Duration // kanal lain (default 120 mnt)
+	HoldExtra        time.Duration // hold kursi = max(expires_at) + 15 mnt
+	CreateTimeout    time.Duration // HTTP create (15 dtk)
+	DetailTimeout    time.Duration // transaction/detail di sweeper (10 dtk)
 }
 
 // Configured melaporkan apakah kredensial Tripay lengkap.
@@ -82,9 +89,13 @@ func ConfigFromEnv(get platform.Getenv, public platform.BaseURL) Config {
 	if c.CallbackVerify != "detail" {
 		c.CallbackVerify = "off"
 	}
-	c.ChannelsAllowlist = splitList(get("PAYMENT_CHANNELS_ALLOWLIST"))
-	if len(c.ChannelsAllowlist) == 0 {
-		c.ChannelsAllowlist = DefaultChannelsAllowlist
+	if raw := strings.TrimSpace(get("PAYMENT_CHANNELS_ALLOWLIST")); raw == ChannelsAllowAllValue {
+		c.ChannelsAllowAll = true
+	} else {
+		c.ChannelsAllowlist = splitList(raw)
+		if len(c.ChannelsAllowlist) == 0 {
+			c.ChannelsAllowlist = DefaultChannelsAllowlist
+		}
 	}
 	for _, s := range splitList(get("TRIPAY_CALLBACK_IP_ALLOWLIST")) {
 		if p, err := netip.ParsePrefix(s); err == nil {

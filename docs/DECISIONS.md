@@ -31,6 +31,7 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 
 ## Keputusan teknis
 
+- **Kanal pembayaran mengikuti dasbor Tripay (permintaan user, 17-10-2026):** `PAYMENT_CHANNELS_ALLOWLIST=*` menampilkan semua kanal yang aktif di Tripay (enable/disable di dasbor berlaku ≤5 menit karena cache kanal), kecuali kanal yang wajib nomor HP (OVO) karena aplikasi belum meminta nomor HP; urutan QRIS, virtual account, e-wallet, gerai ritel. Kosong tetap memakai 7 kanal bawaan; daftar kode tetap membatasi ke kanal itu saja. Diterapkan di produksi.
 - **Biaya Tripay ditanggung pelanggan** pada konfigurasi merchant sandbox T38300: respons create `amount` = harga + `fee_customer` (contoh 10.000 + 4.250 = 14.250; `fee_merchant` = 0). UI wajib menampilkan "Total bayar" = `amount` respons; ledger mencatat `ticket_income` = harga tiket, biaya pelanggan tidak menjadi pemasukan panitia. Cek nominal callback: `total_amount − fee_customer == harga tiket`.
 - **`--effort` CLI** hanya menerima low|medium|high|xhigh|max (bukan "ultracode"); sesi headless dead-man switch memakai `--effort max` dan meminta workflow secara eksplisit di prompt.
 - **Biner `claude`** adalah symlink berversi (auto-update ke 2.1.302 pukul 04:10; sesi berjalan tetap 2.1.301). Deteksi sesi hidup memakai PID + lstart, bukan `pgrep -x`.

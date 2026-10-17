@@ -36,7 +36,7 @@ Gunakan [nginx-existing.conf.example](nginx-existing.conf.example) sebagai dasar
 ## Integrasi pihak ketiga
 
 ### 4. Tripay
-- [ ] Aktivasi kanal pembayaran sudah dilakukan di M0a; cek ulang di dasbor bahwa kanal yang ingin ditampilkan aktif (daftar kanal yang ditawarkan aplikasi diatur `PAYMENT_CHANNELS_ALLOWLIST`; kosong = QRIS, BRIVA, BNIVA, MANDIRIVA, BCAVA, DANA, SHOPEEPAY).
+- [ ] Aktivasi kanal pembayaran sudah dilakukan di M0a; cek ulang di dasbor bahwa kanal yang ingin ditampilkan aktif (kanal yang ditawarkan = aktif di dasbor Tripay dan lolos `PAYMENT_CHANNELS_ALLOWLIST`, cache 5 menit; kosong = QRIS, BRIVA, BNIVA, MANDIRIVA, BCAVA, DANA, SHOPEEPAY; `*` = ikuti dasbor Tripay sepenuhnya, kecuali kanal yang wajib nomor HP seperti OVO).
 - [ ] Callback URL di dasbor **opsional**, karena aplikasi mengirim `callback_url` per transaksi (`<PUBLIC_BASE_URL>/api/v1/payments/callback/tripay`).
 - [ ] Latih alur demo pembayaran: dasbor Tripay → **Simulator → Transaksi → Ubah Status → Dibayar**, pilih **Kirim Callback: Ya**. Status pendaftaran harus berubah menjadi terkonfirmasi dan tiket terbit. Di Mac tanpa domain publik, gunakan `docker compose --profile tools run --rm -T tripaysim -reference <REFERENSI_TRIPAY> -fetch -scenario paid` (butuh `TRIPAY_CALLBACK_VERIFY=off`).
 - [ ] Di server publik dan untuk produksi: `TRIPAY_CALLBACK_VERIFY=detail` (core mengecek ulang status ke API Tripay). Untuk kredensial produksi, ganti juga `TRIPAY_BASE_URL` ke `https://tripay.co.id/api` dan isi kunci produksi, lalu `docker compose up -d`.

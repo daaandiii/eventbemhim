@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 	"uuid"
@@ -601,7 +602,9 @@ func truncate(s string, n int) string {
 var ErrNotConfigured = errors.New("payment: provider belum dikonfigurasi")
 
 // Channels mengembalikan kanal aktif yang lolos allowlist dan (bila amount >
-// 0) rentang minimum/maksimum.
+// 0) rentang minimum/maksimum. Mode allowlist "*" menampilkan semua kanal aktif
+// dari Tripay (kecuali yang wajib nomor HP), diurutkan QRIS, virtual account,
+// e-wallet, gerai ritel.
 func (s *Service) Channels(ctx context.Context, amount int64) ([]Channel, error) {
 	if s.Provider == nil {
 		return nil, ErrNotConfigured
@@ -616,13 +619,24 @@ func (s *Service) Channels(ctx context.Context, amount int64) ([]Channel, error)
 	}
 	out := make([]Channel, 0, len(all))
 	for _, c := range all {
-		if _, ok := allowed[c.Code]; !ok || !c.Active {
+		if !c.Active {
+			continue
+		}
+		if s.Cfg.ChannelsAllowAll {
+			if phoneRequired[c.Code] {
+				continue
+			}
+		} else if _, ok := allowed[c.Code]; !ok {
 			continue
 		}
 		if amount > 0 && ((c.MinAmount > 0 && amount < c.MinAmount) || (c.MaxAmount > 0 && amount > c.MaxAmount)) {
 			continue
 		}
 		out = append(out, c)
+	}
+	if s.Cfg.ChannelsAllowAll {
+		sort.SliceStable(out, func(i, j int) bool { return channelRank(out[i]) < channelRank(out[j]) })
+		return out, nil
 	}
 	// Urutan mengikuti allowlist.
 	for i := 1; i < len(out); i++ {
@@ -631,6 +645,23 @@ func (s *Service) Channels(ctx context.Context, amount int64) ([]Channel, error)
 		}
 	}
 	return out, nil
+}
+
+// channelRank menentukan urutan kanal pada mode allowlist "*": QRIS lebih dulu,
+// lalu virtual account, e-wallet, gerai ritel, dan sisanya. Urutan Tripay
+// dipertahankan di dalam kelompok yang sama.
+func channelRank(c Channel) int {
+	switch {
+	case strings.HasPrefix(c.Code, "QRIS"):
+		return 0
+	case strings.EqualFold(c.Group, "Virtual Account"):
+		return 1
+	case strings.EqualFold(c.Group, "E-Wallet"):
+		return 2
+	case strings.EqualFold(c.Group, "Convenience Store"):
+		return 3
+	}
+	return 4
 }
 
 func describe(err error) string {
