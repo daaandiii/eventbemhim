@@ -263,6 +263,9 @@ test("panitia: KPI, peserta, 360, gerbang, scan VALID lalu DUPLIKAT, tutup event
       await expect(dialog.getByText(/peserta hadir akan menerima sertifikat/)).toBeVisible({
         timeout: 20_000,
       });
+      // Event klon belum berakhir: tutup lebih awal wajib dikonfirmasi (BL-28/close confirm_early).
+      const early = dialog.getByRole("checkbox", { name: /Saya mengerti perangkat gerbang/ });
+      if (await early.count()) await early.check();
       await dialog.getByRole("button", { name: "Tutup event" }).click();
       await expect(page.getByText(/Event ditutup/).first()).toBeVisible({ timeout: 20_000 });
     });

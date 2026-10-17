@@ -1109,7 +1109,7 @@ export interface paths {
          * Pendaftaran di tempat (walk-in)
          * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
          *
-         *     Panitia mendaftarkan peserta yang datang langsung (BL-47). Akun dicari lewat email (atau NPM bila email kosong) di antara akun terverifikasi dan akun tamu sebelumnya; email yang belum terdaftar dibuatkan akun tamu (tanpa sandi, belum terverifikasi; full_name wajib) yang bisa diklaim peserta kemudian lewat "Lupa kata sandi" dengan email yang sama. Email terdaftar yang belum diverifikasi ditolak 409 ACCOUNT_UNVERIFIED; NPM yang cocok dengan lebih dari satu akun 409 NPM_AMBIGUOUS; NPM tanpa akun 422 ACCOUNT_NOT_FOUND. Jendela daftar online diabaikan, tetapi event harus terbit dan belum selesai (409 EVENT_NOT_OPEN/EVENT_ENDED), kuota tersisa (409 EVENT_FULL), dan syarat NPM/usia berlaku. Panitia menyatakan peserta sudah membaca pemberitahuan privasi versi terbaru (privacy_notice_version wajib; consent dicatat via walkin). Event berbayar wajib menyertakan payment (tunai/transfer, bukti dan catatan wajib; 422 PAYMENT_REQUIRED) yang dicatat lewat jalur yang sama dengan konfirmasi pembayaran manual; event gratis menolak payment (422 PAYMENT_NOT_ALLOWED). Peserta yang sudah terkonfirmasi 409 ALREADY_REGISTERED; pendaftaran online yang masih menunggu pembayaran dikonfirmasi lewat payment (200) atau 409 REGISTRATION_PENDING bila payment kosong. Profil hanya dilengkapi (NPM kosong diisi), tidak ditimpa. Batas 60 permintaan per menit per panitia (429). Diaudit (registration.created via walkin, auth.register untuk akun tamu, payment.paid untuk pembayaran manual).
+         *     Panitia mendaftarkan peserta yang datang langsung (BL-47). Akun dicari lewat email di antara akun terverifikasi dan akun tamu sebelumnya; pencarian lewat NPM (bila email kosong) hanya menemukan peserta yang sudah punya pendaftaran aktif di event ini. Akun terverifikasi hanya dipakai untuk pendaftaran aktif milik peserta sendiri di event ini (mis. mencatat pembayaran tunai atas pendaftaran online); akun terverifikasi tanpa pendaftaran aktif ditolak 409 ACCOUNT_SELF_SERVICE tanpa nama atau data akun (peserta mendaftar sendiri karena consent privasi harus diberikan pemiliknya). Email yang belum terdaftar dibuatkan akun tamu (tanpa sandi, belum terverifikasi; full_name wajib) yang bisa diklaim peserta kemudian lewat "Lupa kata sandi" dengan email yang sama. Email terdaftar yang belum diverifikasi ditolak 409 ACCOUNT_UNVERIFIED; NPM yang cocok dengan lebih dari satu pendaftaran aktif 409 NPM_AMBIGUOUS; NPM tanpa akun atau tanpa pendaftaran aktif di event ini sama-sama 422 ACCOUNT_NOT_FOUND. Jendela daftar online diabaikan, tetapi event harus terbit dan belum selesai (409 EVENT_NOT_OPEN/EVENT_ENDED), kuota tersisa (409 EVENT_FULL), dan syarat NPM/usia berlaku. Panitia menyatakan peserta sudah membaca pemberitahuan privasi versi terbaru (privacy_notice_version wajib; consent dicatat via walkin). Event berbayar wajib menyertakan payment (tunai/transfer, bukti dan catatan wajib; 422 PAYMENT_REQUIRED) yang dicatat lewat jalur yang sama dengan konfirmasi pembayaran manual; event gratis menolak payment (422 PAYMENT_NOT_ALLOWED). Peserta yang sudah terkonfirmasi 409 ALREADY_REGISTERED; pendaftaran online yang masih menunggu pembayaran dikonfirmasi lewat payment (200) atau 409 REGISTRATION_PENDING bila payment kosong. Profil hanya dilengkapi (NPM kosong diisi), tidak ditimpa. Batas 60 permintaan per menit per panitia (429). Diaudit (registration.created via walkin, auth.register untuk akun tamu, payment.paid untuk pembayaran manual).
          */
         post: operations["createWalkinRegistration"];
         delete?: never;
@@ -1297,7 +1297,7 @@ export interface paths {
         put?: never;
         /**
          * Tutup event dan terbitkan sertifikat
-         * @description UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir. Pagar waktu: sebelum starts_at ditolak (409 EVENT_NOT_STARTED); sebelum ends_at wajib body {"confirm_early": true} (409 EARLY_CLOSE_CONFIRMATION_REQUIRED). Setelah ends_at body boleh kosong. Respons berisi ringkasan CloseInfo terbaru.
+         * @description UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir. Pagar waktu: sebelum starts_at ditolak (409 EVENT_NOT_STARTED); sebelum ends_at confirm_early=false eksplisit ditolak (409 EARLY_CLOSE_CONFIRMATION_REQUIRED); klien lama yang tidak mengirim field confirm_early tetap diizinkan selama masa kompatibilitas (CERT_EARLY_CLOSE_STRICT tidak true; diaudit sebagai legacy), dalam mode ketat ikut 409. Klien baru wajib mengirim {"confirm_early": true} setelah dialog konfirmasi. Setelah ends_at body boleh kosong. Respons berisi ringkasan CloseInfo terbaru.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -2870,7 +2870,7 @@ export interface components {
             code: "awaiting_payment" | "ticket_pending" | "ticket_issued" | "checked_in" | "certificate_issued" | "absent" | "expired" | "cancelled" | "refunded";
             /** @description delayed: ticket_pending >120 dtk; ready_to_scan: tiket sudah tersinkron ke gerbang. */
             flags: ("delayed" | "ready_to_scan")[];
-            /** @description Alasan untuk cancelled/expired/refunded, mis. user_cancelled, event_cancelled, payment_expired. Registrasi expired/cancelled (bukan karena event batal) yang punya kasus pengembalian dana memakai refund_pending (tercatat, menunggu penanganan panitia; next_action none), refund_completed (dana sudah dikembalikan), atau refund_declined (panitia memutuskan dana tidak dikembalikan; next_action none). Rinciannya di Registration.refunds. */
+            /** @description Alasan untuk cancelled/expired/refunded, mis. user_cancelled, event_cancelled, payment_expired. Registrasi expired/cancelled (bukan karena event batal) yang punya kasus pengembalian dana memakai refund_pending (tercatat, menunggu penanganan panitia; next_action none), refund_completed (dana sudah dikembalikan), atau refund_declined (panitia memutuskan dana tidak dikembalikan; next_action none). Rinciannya di Registration.refunds. Registrasi awaiting_payment yang pembayarannya ditahan untuk ditinjau memakai payment_under_review (next_action none; lihat Registration.payment_under_review). */
             reason?: string | null;
             next_action: components["schemas"]["NextAction"];
         };
@@ -3166,6 +3166,8 @@ export interface components {
             unverified: number;
             verify_errors: number;
             undecodable: number;
+            /** @description Pembayaran lunas yang dibuat di mode Tripay lain (sandbox atau produksi); tidak dicek dan tidak ditandai. */
+            other_mode?: number;
             /** @description Daftar Tripay tidak terbaca sampai ujung jendela. */
             truncated: boolean;
             items_truncated: boolean;
@@ -3173,7 +3175,7 @@ export interface components {
         /** @description Satu selisih atau catatan rekonsiliasi (tanpa data pribadi). */
         PaymentReconciliationItem: {
             /** @enum {string} */
-            kind: "provider_paid_unknown" | "missed_paid" | "amount_diff" | "status_diff" | "missed_refund" | "verify_error" | "simulated_callback";
+            kind: "provider_paid_unknown" | "missed_paid" | "amount_diff" | "status_diff" | "missed_refund" | "verify_error" | "simulated_callback" | "other_mode";
             kind_label: string;
             /** @enum {string} */
             severity: "difference" | "info";
@@ -3361,6 +3363,8 @@ export interface components {
             certificate?: components["schemas"]["Certificate"] | null;
             /** @description Kasus pengembalian dana registrasi ini, urut waktu dicatat (selalu ada di respons; kosong bila tidak ada). Pada registrasi confirmed, entri duplicate_payment berarti pembayaran ganda. */
             refunds?: components["schemas"]["RegistrationRefund"][];
+            /** @description true bila ada attempt pembayaran registrasi ini yang ditahan untuk ditinjau panitia (needs_review terbuka, belum PAID/REFUND; BL-58). Selama true, payment menampilkan attempt yang ditinjau, journey.next_action bukan pay/register_again, dan peserta tidak boleh diajak membayar ulang. */
+            payment_under_review?: boolean;
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -3374,7 +3378,7 @@ export interface components {
             payment_id: string;
             /** @description Referensi pembayaran (EBH-...) untuk disebut saat menghubungi panitia. */
             merchant_ref: string;
-            /** @description pending (menunggu penanganan panitia) atau completed (dana sudah dikembalikan); status keputusan lain dapat ditambahkan panel refund. */
+            /** @description pending (menunggu keputusan panitia), completed (dana sudah dikembalikan), atau declined (panitia memutuskan dana tidak dikembalikan; alasannya di decision_note). */
             status: string;
             /** @description event_cancelled, late_payment_full, duplicate_payment, manual, atau provider_refund. */
             reason: string;
@@ -3392,6 +3396,8 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             completed_at: string | null;
+            /** @description Alasan keputusan panitia bila status declined (dana tidak dikembalikan). null untuk pending dan completed; catatan transfer dan metode pengembalian bersifat internal dan tidak ikut. */
+            decision_note?: string | null;
         };
         RegistrationCreate: {
             certificate_name?: string;
@@ -3680,13 +3686,10 @@ export interface components {
             fetched_at: string;
             partner_reachable: boolean;
         };
-        /** @description Body opsional (klien lama mengirim body kosong). Sebelum starts_at penutupan selalu ditolak; sebelum ends_at wajib confirm_early=true. */
+        /** @description Body opsional (klien lama mengirim body kosong). Sebelum starts_at penutupan selalu ditolak; sebelum ends_at klien baru wajib confirm_early=true. Field yang tidak dikirim diperlakukan sebagai klien lama (diizinkan selama masa kompatibilitas, ditolak bila CERT_EARLY_CLOSE_STRICT=true). */
         CloseEventRequest: {
-            /**
-             * @description Konfirmasi eksplisit menutup event yang belum mencapai ends_at (perangkat gerbang langsung dicabut, sertifikat hanya untuk yang sudah hadir).
-             * @default false
-             */
-            confirm_early: boolean;
+            /** @description Konfirmasi eksplisit menutup event yang belum mencapai ends_at (perangkat gerbang langsung dicabut, sertifikat hanya untuk yang sudah hadir). */
+            confirm_early?: boolean;
             /** @description Diabaikan server (kompatibilitas). */
             acknowledged?: boolean;
             /** @description Diabaikan server (kompatibilitas). */
@@ -4352,7 +4355,7 @@ export interface components {
         WalkinCreate: {
             /** @description Email peserta; wajib bila npm kosong dan untuk membuat akun tamu. */
             email?: string;
-            /** @description Dipakai mencari akun bila email kosong; mengisi NPM akun yang masih kosong. */
+            /** @description Dipakai mencari peserta dengan pendaftaran aktif di event ini bila email kosong; mengisi NPM akun yang masih kosong. */
             npm?: string;
             /** @description Wajib bila email belum punya akun (akun tamu). */
             full_name?: string;
@@ -4565,7 +4568,7 @@ export interface components {
             starts_at?: string;
             /** @description Event published dan sudah dimulai; sebelum starts_at penutupan manual ditolak (409 EVENT_NOT_STARTED). */
             can_close?: boolean;
-            /** @description Menutup sekarang berarti sebelum ends_at; POST close wajib confirm_early=true (409 EARLY_CLOSE_CONFIRMATION_REQUIRED bila tidak). */
+            /** @description Menutup sekarang berarti sebelum ends_at; klien baru wajib mengirim confirm_early=true pada POST close (409 EARLY_CLOSE_CONFIRMATION_REQUIRED bila false atau, dalam mode ketat, tidak dikirim). */
             early_close?: boolean;
         };
         /** @description Baris audit_log (rantai MAC tidak diekspos; verifikasi lewat /admin/audit/verify). */
