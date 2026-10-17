@@ -46,3 +46,8 @@ Keputusan yang diambil selama eksekusi (keputusan besar ada di docs/PLAN.md §2 
 - **Tanpa tujuan backup di luar host**: backup terenkripsi lokal di server dengan retensi; tujuan remote opsional.
 - **URL belum dibagikan ke peserta.** Pembukaan email untuk semua penerima dan `DEMO_MODE=false` di server menunggu konfirmasi user.
 - **Tugas kuliah tetap wajib tuntas**, termasuk laporan, slide, demo, dan cara pengumpulannya (`docs/ops/pengumpulan.md`). Dokumen dirender ulang setelah fitur siap produksi masuk.
+
+## Hasil konsultasi dosen (user, 2026-10-17 sore)
+
+- Dosen menyetujui semua penyesuaian ("menyesuaikan saja"): Tripay sebagai pengganti anjuran Midtrans/Xendit, kelompok 7 orang, cara hitung batas 20 halaman, dan kebijakan AI. Laporan dan ADR cukup menyebut penyesuaian ini tanpa butir "menunggu konsultasi".
+- Wawancara panitia tidak diwajibkan ketentuan dosen (Bab 2 hanya meminta analisis current state dan pain points). Placeholder wawancara dihapus; Bab 2 memakai uraian studi kasus pada dokumen tugas, dengan langkah yang tidak disebut dokumen ditandai "asumsi".

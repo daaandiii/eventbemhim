@@ -4,7 +4,7 @@
 
 ## 2.1 Current State
 
-Gambar 2.1 memodelkan proses saat ini dengan BPMN [@p5] berdasarkan dokumen tugas dan [[ISI: wawancara panitia]]; langkah yang tidak disebut dokumen tugas ditandai "asumsi".
+Gambar 2.1 memodelkan proses saat ini dengan BPMN [@p5] berdasarkan uraian studi kasus pada dokumen tugas dan praktik umum kepanitiaan event mahasiswa; langkah yang tidak disebut dokumen tugas ditandai "asumsi".
 
 <!-- GAMBAR G2.1: docs/diagrams/png/G2.1.png -->
 Gambar 2.1 BPMN *as-is* penyelenggaraan *event* (G2.1)
