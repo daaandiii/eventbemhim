@@ -98,6 +98,8 @@ test("peserta: daftar event berbayar, bayar BRIVA, tiket dan QR tampil", async (
     await expect(picker).toBeVisible({ timeout: 30_000 });
     await picker.locator('input[type="radio"][value="BRIVA"]').check();
     await expect(picker.getByText("Total bayar", { exact: true })).toBeVisible();
+    // Fase 2b: persetujuan S&K (tiket berbayar tidak dapat di-refund) wajib dicentang.
+    await picker.getByRole("checkbox", { name: /Syarat dan Ketentuan/ }).check();
     await picker.getByRole("button", { name: "Lanjutkan", exact: true }).click();
     const confirm = page.getByRole("dialog");
     await expect(confirm.getByRole("heading", { name: "Konfirmasi pembayaran" })).toBeVisible();

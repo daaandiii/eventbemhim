@@ -21,11 +21,14 @@ import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
 /**
- * Anggaran = JS awal terukur setelah lazy-load halaman auth dan dokumen (2026-10-17: 183,4 KiB)
- * ditambah 10%, dibulatkan ke atas. Target 150 KiB belum tercapai; alasan dan langkah berikutnya
- * dicatat di docs/decisions/web-2a-rute.md. Turunkan angka ini setiap kali bundle awal mengecil.
+ * Anggaran = JS awal terukur ditambah 10%, dibulatkan ke atas. Riwayat: 183,4 KiB setelah
+ * lazy-load halaman auth dan dokumen (fase 2a, anggaran 202); 181,4 KiB setelah dialog daftar
+ * event dan pembuat gambar tiket dipisah menjadi chunk lazy (fase 2b publik, 2026-10-17, anggaran
+ * 200). Target 150 KiB belum tercapai; alasan dan langkah berikutnya dicatat di
+ * docs/decisions/web-2a-rute.md dan docs/decisions/web-2b-publik.md. Turunkan angka ini setiap
+ * kali bundle awal mengecil.
  */
-const BUDGET_KIB = 202;
+const BUDGET_KIB = 200;
 
 const webDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 

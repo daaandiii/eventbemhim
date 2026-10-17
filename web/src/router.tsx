@@ -1,7 +1,7 @@
 import { type ComponentType, lazy, type ReactNode, Suspense, useEffect, useRef } from "react";
 import { type RouteObject, useLocation, useRoutes } from "react-router";
 import { PageLoading } from "@/components/PageLoading";
-import { RootLayout } from "@/components/RootLayout";
+import { focusHashTarget, RootLayout } from "@/components/RootLayout";
 import { RouteError } from "@/components/RouteError";
 import { t } from "@/copy/id";
 import Beranda from "@/pages/Beranda";
@@ -28,6 +28,8 @@ const Tiket = lazy(() => import("@/pages/app/Tiket"));
 const Sertifikat = lazy(() => import("@/pages/app/Sertifikat"));
 const Aktivitas = lazy(() => import("@/pages/app/Aktivitas"));
 const Profil = lazy(() => import("@/pages/app/Profil"));
+const Kuitansi = lazy(() => import("@/pages/app/Kuitansi"));
+const Persetujuan = lazy(() => import("@/pages/app/Persetujuan"));
 // Panel panitia (w-panel): panelRoutes relatif terhadap "/panel" berisi indeks pemilih org dan
 // ":orgId/*". Modul rute dimuat lazy sehingga konfigurasi panel tidak masuk bundle awal.
 const PanelArea = lazy(() =>
@@ -53,13 +55,16 @@ const initialLocationKey: string = (() => {
 })();
 
 /**
- * Fokus ke h1 begitu halaman lazy tampil. RootLayout hanya mencoba sekitar 1 detik setelah ganti
+ * Fokus ke h1 begitu halaman lazy tampil. RootLayout hanya mencoba sekitar 2 detik setelah ganti
  * rute, padahal di jaringan lambat chunk bisa tiba lebih lama. Seperti RootLayout, muatan pertama
  * tidak memindah fokus. Isian yang sedang fokus di dalam <main> (mis. autofokus) tidak direbut.
+ * Alamat ber-hash (mis. /privasi#prototipe): target hash yang digulir dan difokus, bukan h1.
  */
 function FocusHeadingOnReveal() {
-  const { key } = useLocation();
+  const { key, hash } = useLocation();
   const firstLoad = useRef(key === initialLocationKey);
+  // Sekali saat halaman tampil (hash saat itu); ganti hash berikutnya ditangani RootLayout.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: sengaja hanya saat tampil.
   useEffect(() => {
     if (firstLoad.current) return;
     const main = document.querySelector("main");
@@ -70,6 +75,7 @@ function FocusHeadingOnReveal() {
       main.contains(active) &&
       (active.isContentEditable || active.matches("input, textarea, select"));
     if (typing) return;
+    if (hash && focusHashTarget(hash)) return;
     main.querySelector<HTMLHeadingElement>("h1")?.focus({ preventScroll: false });
   }, []);
   return null;
@@ -171,6 +177,11 @@ export const routes: RouteObject[] = [
           { path: "sertifikat", element: lazyPage("app-sertifikat", Sertifikat) },
           { path: "aktivitas", element: lazyPage("app-aktivitas", Aktivitas) },
           { path: "profil", element: lazyPage("app-profil", Profil) },
+          {
+            path: "pembayaran/:paymentId/kuitansi",
+            element: lazyPage("app-kuitansi", Kuitansi),
+          },
+          { path: "persetujuan", element: lazyPage("app-persetujuan", Persetujuan) },
         ],
       },
       { path: "panel/*", element: lazyPage("panel", PanelArea) },

@@ -16,7 +16,10 @@ describe("halaman publik", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "Event BEM dan HIMA UNIPI" }),
     ).toBeInTheDocument();
-    expect(screen.getByRole("note", { name: "Pemberitahuan prototipe" })).toBeInTheDocument();
+    // Banner sandbox muncul setelah GET /payments/mode melaporkan sandbox (BL-06, fase 2b).
+    expect(
+      await screen.findByRole("note", { name: "Pemberitahuan prototipe" }),
+    ).toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Event terdekat" })).toBeInTheDocument();
     expect(screen.getAllByText("Data contoh").length).toBeGreaterThan(0);
     expect(document.title).toBe("EventBEMHIM");

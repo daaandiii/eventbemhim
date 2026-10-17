@@ -22,6 +22,11 @@ const Participant360 = lazy(() => import("@/pages/panel/Participant360"));
 const Funds = lazy(() => import("@/pages/panel/Funds"));
 const Refunds = lazy(() => import("@/pages/panel/Refunds"));
 const Audit = lazy(() => import("@/pages/panel/Audit"));
+const OrgSettings = lazy(() => import("@/pages/panel/OrgSettings"));
+const PaymentReview = lazy(() => import("@/pages/panel/PaymentReview"));
+const Receipt = lazy(() => import("@/pages/panel/Receipt"));
+const EventCertificates = lazy(() => import("@/pages/panel/EventCertificates"));
+const EventFinance = lazy(() => import("@/pages/panel/EventFinance"));
 
 function page(Component: ComponentType) {
   return (
@@ -43,12 +48,17 @@ export const panelOrgRoutes: RouteObject[] = [
       { path: "peserta", element: page(Participants) },
       { path: "gerbang", element: page(Gates) },
       { path: "kehadiran", element: page(Attendance) },
+      { path: "sertifikat", element: page(EventCertificates) },
+      { path: "keuangan", element: page(EventFinance) },
     ],
   },
   { path: "peserta/:userId", element: page(Participant360) },
   { path: "dana", element: page(Funds) },
   { path: "refund", element: page(Refunds) },
   { path: "audit", element: page(Audit) },
+  { path: "pengaturan", element: page(OrgSettings) },
+  { path: "tinjauan-pembayaran", element: page(PaymentReview) },
+  { path: "pembayaran/:paymentId/kuitansi", element: page(Receipt) },
 ];
 
 /** Rute panel relatif terhadap "/panel": pemilih org di indeks, panel org di ":orgId". */

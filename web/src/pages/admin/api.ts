@@ -5,11 +5,13 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { requestJson } from "@/api/client";
+import { ApiError, authFetch, requestJson } from "@/api/client";
+import type { components } from "@/api/schema";
 
 /**
- * Klien admin `/api/v1/admin/…`. Bentuk respons diketik manual dari kode backend
- * (internal/admin, internal/ops, internal/auditapi) karena schema.d.ts milik agen lain.
+ * Klien admin `/api/v1/admin/…`. Tipe lama diketik manual dari kode backend (internal/admin,
+ * internal/ops, internal/auditapi); tipe fase 2b diturunkan dari schema.d.ts dengan enum
+ * dilonggarkan ke string agar nilai baru dari server tetap dirender netral.
  */
 
 export type CursorPage<T> = {
@@ -105,12 +107,64 @@ export type RequeueResult = {
 
 export type FlowCheck = { key: string; label: string; count: number };
 
+type S = components["schemas"];
+
+/** Rincian email 24 jam per status + suppress_reason (BL-41); status dibiarkan string (toleran). */
+export type EmailReasonCount = Omit<S["EmailReasonCount"], "status" | "level"> & {
+  status: string;
+  level: string;
+};
+export type EmailWarning = Omit<S["EmailWarning"], "level"> & { level: string };
+
 export type FlowsResponse = {
   checked_at: string;
   flows: FlowCheck[];
   emails_24h: Record<string, number>;
-  config: { mail_delivery: string; tripay_callback_verify: string };
+  email_breakdown_24h?: EmailReasonCount[];
+  email_warnings?: EmailWarning[];
+  config: { mail_delivery?: string; tripay_callback_verify?: string };
 };
+
+/** Permintaan hak subjek UU PDP (BL-80); kind/status toleran terhadap nilai baru. */
+export type DsrKind = S["DsrRequest"]["kind"];
+export type DsrStatus = S["DsrRequest"]["status"];
+export type DsrRequest = Omit<S["DsrRequest"], "kind" | "status"> & {
+  kind: DsrKind | (string & {});
+  status: DsrStatus | (string & {});
+};
+export type DsrList = {
+  items: DsrRequest[];
+  pagination: { next_cursor: string | null; limit: number; total?: number | null };
+  summary: { open: number; overdue: number };
+};
+export type DsrCreate = Omit<S["DsrRequestCreate"], "kind"> & { kind: string };
+export type DsrUpdate = { status?: string; note?: string | null };
+export type DsrFilter = "open" | "received" | "in_progress" | "completed" | "rejected" | "";
+
+export type PaymentReviewItem = S["PaymentReviewItem"];
+export type PaymentReviewPage = {
+  items: PaymentReviewItem[];
+  pagination: { next_cursor: string | null; limit: number; total?: number | null };
+};
+export type PaymentReviewFilter = { org_id: string; state: "open" | "resolved"; event_id: string };
+
+export type ReconciliationItem = Omit<
+  S["PaymentReconciliationItem"],
+  "kind" | "severity" | "action"
+> & { kind: string; severity: string; action: string };
+export type Reconciliation = Omit<
+  S["PaymentReconciliation"],
+  "status" | "items" | "source" | "payment_mode" | "summary"
+> & {
+  status: S["PaymentReconciliation"]["status"] | (string & {});
+  source: string;
+  payment_mode: string;
+  items: ReconciliationItem[];
+  /** other_mode ada di backend (reconcile.go) tapi belum di openapi; semua angka toleran hilang. */
+  summary: Partial<S["PaymentReconciliation"]["summary"]> & { other_mode?: number };
+};
+export type ReconciliationList = { items: Reconciliation[] };
+export type ReconciliationStarted = S["PaymentReconciliationStarted"];
 
 export type AuditEntry = {
   seq: number;
@@ -157,6 +211,12 @@ export const adminKeys = {
   audit: (f: AuditFilter) =>
     ["admin", "audit", f.action ?? "", f.entity_type ?? "", f.source_system ?? ""] as const,
   verify: ["admin", "audit-verify"] as const,
+  dsrAll: ["admin", "dsr"] as const,
+  dsrList: (status: DsrFilter) => ["admin", "dsr", "list", status] as const,
+  dsr: (id: string) => ["admin", "dsr", "item", id] as const,
+  reviews: (f: PaymentReviewFilter) =>
+    ["admin", "payment-review", f.org_id, f.state, f.event_id] as const,
+  reconciliations: ["admin", "reconciliations"] as const,
 };
 
 export function useAdminUsers(q: string, role: string) {
@@ -297,5 +357,169 @@ export function useAudit(filter: AuditFilter) {
 export function useVerifyAudit() {
   return useMutation({
     mutationFn: () => requestJson<AuditVerify>(`${A}/audit/verify`),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Permintaan hak subjek (DSR, BL-80): /admin/dsr-requests
+
+/** Daftar DSR berhalaman cursor; ringkasan open/overdue dari halaman pertama. */
+export function useDsrList(status: DsrFilter) {
+  return useInfiniteQuery({
+    queryKey: adminKeys.dsrList(status),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      requestJson<DsrList>(`${A}/dsr-requests`, {
+        query: { status, cursor: pageParam, limit: "50" },
+      }),
+    getNextPageParam: (last) => last.pagination.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+    // Setiap akses daftar diaudit server (admin.dsr.listed); hindari refetch berulang.
+    staleTime: 60_000,
+  });
+}
+
+export function useDsr(id: string) {
+  return useQuery({
+    queryKey: adminKeys.dsr(id),
+    queryFn: () => requestJson<DsrRequest>(`${A}/dsr-requests/${encodeURIComponent(id)}`),
+    enabled: id !== "",
+    staleTime: 30_000,
+  });
+}
+
+export function useCreateDsr() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: DsrCreate) =>
+      requestJson<DsrRequest>(`${A}/dsr-requests`, { method: "POST", body }),
+    onSuccess: (row) => {
+      client.setQueryData(adminKeys.dsr(row.id), row);
+      void client.invalidateQueries({ queryKey: adminKeys.dsrAll });
+    },
+  });
+}
+
+function useDsrWrite<V>(id: string, fn: (vars: V) => Promise<DsrRequest>) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSuccess: (row) => {
+      client.setQueryData(adminKeys.dsr(id), row);
+      void client.invalidateQueries({ queryKey: ["admin", "dsr", "list"] });
+    },
+  });
+}
+
+export function useUpdateDsr(id: string) {
+  return useDsrWrite(id, (body: DsrUpdate) =>
+    requestJson<DsrRequest>(`${A}/dsr-requests/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body,
+    }),
+  );
+}
+
+export function useEraseDsr(id: string) {
+  return useDsrWrite(id, () =>
+    requestJson<DsrRequest>(`${A}/dsr-requests/${encodeURIComponent(id)}/erase`, {
+      method: "POST",
+      body: { confirm: "HAPUS" },
+    }),
+  );
+}
+
+/** Nama berkas dari Content-Disposition (filename*= atau filename=), atau cadangan. */
+export function filenameFromDisposition(header: string | null, fallback: string): string {
+  if (!header) return fallback;
+  const star = /filename\*\s*=\s*(?:UTF-8'')?([^;]+)/i.exec(header);
+  if (star?.[1]) {
+    try {
+      return decodeURIComponent(star[1].trim().replace(/^"|"$/g, ""));
+    } catch {
+      // jatuh ke filename=
+    }
+  }
+  const plain = /filename\s*=\s*"?([^";]+)"?/i.exec(header);
+  const name = plain?.[1]?.trim();
+  // Hanya nama dasar: buang komponen path bila ada.
+  return name ? (name.split(/[\\/]/).pop() ?? fallback) : fallback;
+}
+
+/** Unduh ekspor data subjek (JSON ber-Bearer); nama berkas dari Content-Disposition. */
+export async function downloadDsrExport(id: string): Promise<string> {
+  const base = typeof window === "undefined" ? "http://localhost" : window.location.origin;
+  let res: Response;
+  try {
+    res = await authFetch(
+      new Request(`${base}${A}/dsr-requests/${encodeURIComponent(id)}/export`, {
+        headers: { Accept: "application/json" },
+        credentials: "include",
+      }),
+    );
+  } catch {
+    throw new ApiError(0, { code: "NETWORK" });
+  }
+  if (!res.ok) {
+    let problem = {};
+    try {
+      problem = (await res.json()) as object;
+    } catch {
+      // badan bukan JSON
+    }
+    throw new ApiError(res.status, problem);
+  }
+  const filename = filenameFromDisposition(
+    res.headers.get("Content-Disposition"),
+    `data-pribadi-dsr-${id.slice(0, 8)}.json`,
+  );
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === "function") {
+    const href = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = href;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 1000);
+  }
+  return filename;
+}
+
+// ---------------------------------------------------------------------------
+// Tinjauan pembayaran semua org dan rekonsiliasi Tripay (BL-58)
+
+export function useAdminPaymentReviews(filter: PaymentReviewFilter) {
+  return useInfiniteQuery({
+    queryKey: adminKeys.reviews(filter),
+    initialPageParam: "",
+    queryFn: ({ pageParam }) =>
+      requestJson<PaymentReviewPage>(`${A}/payments/review`, {
+        query: { ...filter, cursor: pageParam, limit: "50" },
+      }),
+    getNextPageParam: (last) => last.pagination.next_cursor ?? undefined,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useReconciliations() {
+  return useQuery({
+    queryKey: adminKeys.reconciliations,
+    queryFn: () =>
+      requestJson<ReconciliationList>(`${A}/payments/reconciliations`, {
+        query: { limit: "14" },
+      }),
+  });
+}
+
+export function useRunReconciliation() {
+  return useMutation({
+    /** null: days tidak dikirim, server memakai PAYMENT_RECONCILE_DAYS. */
+    mutationFn: (days: number | null) =>
+      requestJson<ReconciliationStarted>(`${A}/payments/reconciliations`, {
+        method: "POST",
+        query: { days: days === null ? undefined : String(days) },
+      }),
   });
 }

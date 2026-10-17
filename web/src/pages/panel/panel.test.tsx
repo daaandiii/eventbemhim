@@ -308,12 +308,12 @@ describe("panel panitia", () => {
     await waitFor(() => expect(closed).toBe(true));
   });
 
-  it("batalkan event dinonaktifkan bila sudah ada peserta lunas", async () => {
+  it("batalkan event tetap aktif walau sudah ada peserta lunas (fase 2b: POST cancel beralasan)", async () => {
     renderPanel(`/panel/${ORG}/events/${EVENT}`);
+    expect(await screen.findByRole("button", { name: "Batalkan event" })).toBeEnabled();
     expect(
-      await screen.findByText("Event yang sudah punya peserta lunas tidak bisa dibatalkan."),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Batalkan event" })).toBeDisabled();
+      screen.queryByText("Event yang sudah punya peserta lunas tidak bisa dibatalkan."),
+    ).toBeNull();
   });
 
   it("view 360: kartu status dan timeline dengan badge sumber serta ID permintaan", async () => {
@@ -420,7 +420,7 @@ describe("panel panitia", () => {
     expect(screen.getByText("Sudah dipakai, versi 2")).toBeInTheDocument();
   });
 
-  it("refund: catatan wajib sebelum ditandai selesai", async () => {
+  it("refund: kasus tidak dikembalikan bisa ditandai dikembalikan, catatan dan metode wajib", async () => {
     let sent: unknown;
     server.use(
       http.get(api(`/orgs/${ORG}/refunds`), () =>
@@ -437,7 +437,7 @@ describe("panel panitia", () => {
               payment_method: "QRIS",
               amount: 25000,
               reason: "Event dibatalkan",
-              status: "pending",
+              status: "declined",
               method: null,
               note: null,
               completed_at: null,
@@ -461,8 +461,13 @@ describe("panel panitia", () => {
     fireEvent.change(within(dialog).getByLabelText(/Catatan/), {
       target: { value: "Transfer BRI 17 Okt" },
     });
+    fireEvent.change(within(dialog).getByLabelText(/Metode pengembalian/), {
+      target: { value: "Transfer BRI" },
+    });
     fireEvent.click(within(dialog).getByRole("button", { name: "Tandai sudah dikembalikan" }));
-    await waitFor(() => expect(sent).toEqual({ note: "Transfer BRI 17 Okt" }));
+    await waitFor(() =>
+      expect(sent).toEqual({ note: "Transfer BRI 17 Okt", method: "Transfer BRI" }),
+    );
   });
 
   it("peserta: email dimasking, filter status dikirim ke API, tautan 360", async () => {

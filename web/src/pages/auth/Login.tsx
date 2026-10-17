@@ -5,13 +5,13 @@ import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { ApiError, api, errorMessage, unwrap } from "@/api/client";
 import { googleLoginError } from "@/api/errors";
 import { setSession, useAuth } from "@/auth/store";
-import { CopyButton } from "@/components/CopyButton";
-import { GoogleButton, isInAppBrowser } from "@/components/GoogleButton";
+import { GoogleButton, InAppBrowserNotice, isInAppBrowser } from "@/components/GoogleButton";
 import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input, PasswordInput } from "@/components/ui/input";
 import { t } from "@/copy/id";
 import { AuthCard, authLinkClass, isEmail, safeNext } from "@/pages/auth/AuthCard";
+import { useAuthConfig } from "@/pages/auth/turnstile";
 
 function loginErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
@@ -29,6 +29,9 @@ export default function Login() {
   const next = safeNext(params.get("next"));
   const { status } = useAuth();
   const inApp = typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent);
+  // google_enabled=false (server tanpa OAuth Google): tombol dan pemisah "atau" disembunyikan.
+  const { config: authConfig } = useAuthConfig();
+  const googleOn = authConfig.google_enabled !== false;
   const googleError = params.get("error");
   const [email, setEmail] = useState(params.get("email") ?? "");
   const [password, setPassword] = useState("");
@@ -100,23 +103,17 @@ export default function Login() {
         <Alert tone="success" icon={CheckCircleIcon} title={t("auth.reset.success")} />
       ) : null}
       {googleError ? <Alert tone="danger" title={t(googleLoginError(googleError))} /> : null}
-      {inApp ? (
-        <Alert tone="warning" title={t("auth.inApp.title")}>
-          <p>{t("auth.inApp.body")}</p>
-          <CopyButton
-            className="mt-3"
-            value={typeof window === "undefined" ? "" : window.location.href}
-            label={t("auth.inApp.copy")}
-            copiedLabel={t("btn.linkCopied")}
-          />
-        </Alert>
+      {googleOn ? (
+        <>
+          {inApp ? <InAppBrowserNotice context="login" /> : null}
+          <GoogleButton returnTo={next} disabled={inApp} />
+          <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
+            <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
+            {t("auth.or")}
+            <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
+          </div>
+        </>
       ) : null}
-      <GoogleButton returnTo={next} disabled={inApp} />
-      <div className="flex items-center gap-3 text-sm font-semibold text-muted-foreground">
-        <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
-        {t("auth.or")}
-        <span aria-hidden="true" className="h-0.5 flex-1 rounded-full bg-border" />
-      </div>
       <form noValidate onSubmit={submit} className="flex flex-col gap-4">
         <Field label={t("auth.login.email")} error={errors.email}>
           {(props) => (

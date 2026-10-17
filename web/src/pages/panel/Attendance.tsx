@@ -9,6 +9,7 @@ import {
   QrCodeIcon,
   UserCheckIcon,
   UserMinusIcon,
+  UserPlusIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
@@ -27,6 +28,8 @@ import {
 } from "@/features/panel/api";
 import { LiveAttendance } from "@/features/panel/components";
 import { entryMethodLabel } from "@/features/panel/format";
+import { WalkinDialog } from "@/features/panel/participants/WalkinDialog";
+import type { OrgEvent } from "@/features/panel/types";
 import { Card, FormError, Section, selectClass } from "@/features/panel/ui";
 import { formatClock, formatNumber } from "@/lib/idfmt";
 import { useEventOutlet } from "@/pages/panel/EventLayout";
@@ -119,7 +122,22 @@ function ManualCheckin({ orgId, eventId }: { orgId: string; eventId: string }) {
   );
 }
 
-/** Kehadiran event: penghitung langsung, ringkasan, cara masuk, check-in manual. */
+/** Kartu pendaftaran di tempat (walk-in) dengan dialog form; hanya untuk event terbit. */
+function WalkinCard({ orgId, event }: { orgId: string; event: OrgEvent }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card title={pt("pp.walkin.cardTitle")}>
+      <p className="max-w-[68ch] text-base text-muted-foreground">{pt("pp.walkin.cardBody")}</p>
+      <Button variant="teal" className="w-full sm:w-fit" onClick={() => setOpen(true)}>
+        <UserPlusIcon aria-hidden="true" />
+        {pt("pp.walkin.open")}
+      </Button>
+      <WalkinDialog open={open} onOpenChange={setOpen} orgId={orgId} event={event} />
+    </Card>
+  );
+}
+
+/** Kehadiran event: penghitung langsung, ringkasan, cara masuk, walk-in, check-in manual. */
 export default function Attendance() {
   const { event, orgId } = useEventOutlet();
   const me = usePanelMe();
@@ -199,6 +217,7 @@ export default function Attendance() {
           </div>
         ) : null}
       </Section>
+      {event.status === "published" ? <WalkinCard orgId={orgId} event={event} /> : null}
       {event.status === "published" ? <ManualCheckin orgId={orgId} eventId={event.id} /> : null}
     </div>
   );

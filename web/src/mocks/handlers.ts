@@ -7,6 +7,7 @@ import type {
   RegistrationCreate,
   TokenResponse,
 } from "@/api/types";
+import { handlers2b } from "@/mocks/2b";
 import { adminHandlers, resetAdminDb } from "@/mocks/admin";
 import {
   DEMO_PASSWORD,
@@ -85,6 +86,8 @@ function viewerFor(eventId: string): EventDetail["viewer"] {
 }
 
 export const handlers = [
+  // Fase 2b lebih dulu: MSW memakai handler pertama yang cocok, jadi mock 2b menang.
+  ...handlers2b,
   ...adminHandlers,
   // Auth
   http.post(p("/api/v1/auth/login"), async ({ request }) => {

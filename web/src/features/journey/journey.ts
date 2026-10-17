@@ -42,7 +42,10 @@ export type JourneyView = {
 
 export type JourneyContext = {
   /** Registrasi lengkap bila ada (untuk tenggat, nominal, jam hadir). */
-  registration?: Pick<Registration, "hold_until" | "amount_idr" | "payment" | "ticket"> | null;
+  registration?:
+    | (Pick<Registration, "hold_until" | "amount_idr" | "payment" | "ticket"> &
+        Partial<Pick<Registration, "refunds">>)
+    | null;
   eventStartsAt?: string;
 };
 
@@ -57,7 +60,83 @@ function deadlineOf(journey: Journey, ctx: JourneyContext): string | null {
 
 const CANCEL_PARTICIPANT = new Set(["participant", "user_cancelled", "participant_cancelled"]);
 const CANCEL_EVENT = new Set(["event_cancelled"]);
-const EXPIRED_REFUND = new Set(["late_payment_full", "refund_pending", "paid_after_full"]);
+/** Alasan lama (sebelum BL-44) untuk pembayaran yang masuk setelah kuota penuh. */
+const EXPIRED_REFUND = new Set(["late_payment_full", "paid_after_full"]);
+/**
+ * Alasan expired/cancelled dengan kasus pengembalian dana (BL-44). pending dan declined:
+ * next_action none, jadi tidak ada ajakan daftar lagi agar peserta tidak membayar dua kali.
+ */
+const REFUND_HOLD = new Set(["refund_pending", "refund_declined"]);
+
+/** Kasus pengembalian dana terakhir yang sudah selesai (untuk nominal dan tanggal). */
+function completedRefund(ctx: JourneyContext) {
+  const done = (ctx.registration?.refunds ?? []).filter(
+    (r) => r.status === "completed" && r.completed_at,
+  );
+  return done.length > 0 ? done[done.length - 1] : undefined;
+}
+
+/**
+ * Bantuan untuk event yang dibatalkan. Backend tetap memakai reason event_cancelled dan menaruh
+ * keputusan panitia hanya di registration.refunds, jadi teks mengikuti status kasus di sana.
+ */
+function eventCancelledHelp(ctx: JourneyContext): string {
+  const refunds = ctx.registration?.refunds ?? [];
+  if (refunds.some((r) => r.status === "completed")) {
+    const refund = completedRefund(ctx);
+    return refund?.completed_at
+      ? t("journey.refund_completed.help", {
+          jumlah: formatRupiah(refund.amount_idr, { zeroAsFree: false }),
+          tanggal: formatDateLong(refund.completed_at),
+        })
+      : t("journey.refund_completed.helpNoDate");
+  }
+  if (refunds.some((r) => r.status === "declined")) return t("journey.refund_declined.help");
+  return t("journey.cancelled_event.help");
+}
+
+/** Tampilan journey untuk alasan refund_pending/refund_completed/refund_declined, atau null. */
+function refundView(journey: Journey, ctx: JourneyContext): JourneyView | null {
+  switch (journey.reason) {
+    case "refund_pending":
+      return {
+        variant: "refund_pending",
+        tone: "warning",
+        icon: "HourglassHigh",
+        title: t("journey.refund_pending.title"),
+        help: t("journey.refund_pending.help"),
+      };
+    case "refund_declined":
+      return {
+        variant: "refund_declined",
+        tone: "neutral",
+        icon: "XCircle",
+        title: t("journey.refund_declined.title"),
+        help: t("journey.refund_declined.help"),
+      };
+    case "refund_completed": {
+      const refund = completedRefund(ctx);
+      const again = journey.next_action.kind === "register_again";
+      return {
+        variant: "refund_completed",
+        tone: "neutral",
+        icon: "ArrowUUpLeft",
+        title: t("journey.refund_completed.title"),
+        help: refund?.completed_at
+          ? t("journey.refund_completed.help", {
+              jumlah: formatRupiah(refund.amount_idr, { zeroAsFree: false }),
+              tanggal: formatDateLong(refund.completed_at),
+            })
+          : t("journey.refund_completed.helpNoDate"),
+        cta: again
+          ? { kind: "register_again", label: t("journey.expired.cta") }
+          : { kind: "see_events", label: t("journey.refunded.cta") },
+      };
+    }
+    default:
+      return null;
+  }
+}
 
 /** Judul + bantuan dua baris dan CTA next_action untuk satu journey. */
 export function journeyView(journey: Journey, ctx: JourneyContext = {}): JourneyView {
@@ -65,6 +144,11 @@ export function journeyView(journey: Journey, ctx: JourneyContext = {}): Journey
   const deadline = deadlineOf(journey, ctx);
   const jam = deadline ? formatTime(deadline).replace(" WIB", "") : "";
   const reason = journey.reason ?? "";
+
+  if (journey.code === "expired" || journey.code === "cancelled") {
+    const refund = refundView(journey, ctx);
+    if (refund) return refund;
+  }
 
   switch (journey.code) {
     case "awaiting_payment": {
@@ -193,7 +277,7 @@ export function journeyView(journey: Journey, ctx: JourneyContext = {}): Journey
         icon: "XCircle",
         title: t("journey.cancelled.title"),
         help: CANCEL_EVENT.has(reason)
-          ? t("journey.cancelled_event.help")
+          ? eventCancelledHelp(ctx)
           : t("journey.cancelled_other.help"),
         cta: { kind: "see_events", label: t("journey.cancelled.cta") },
       };
@@ -384,8 +468,19 @@ export function eventCta(
         };
       case "expired":
       case "cancelled": {
+        // Kasus refund yang belum selesai atau ditolak: arahkan ke status, jangan ajak bayar lagi.
+        if (REFUND_HOLD.has(journey.reason ?? "")) {
+          return {
+            key: "cta.registrationStatus",
+            label: t("cta.registrationStatus"),
+            enabled: true,
+            action: { type: "registration", registrationId: regId },
+          };
+        }
         const byParticipant =
-          journey.code === "expired" || CANCEL_PARTICIPANT.has(journey.reason ?? "");
+          journey.reason === "refund_completed" ||
+          journey.code === "expired" ||
+          CANCEL_PARTICIPANT.has(journey.reason ?? "");
         if (!byParticipant) {
           return {
             key: "cta.registrationStatus",

@@ -4,12 +4,14 @@ import {
   EnvelopeSimpleIcon,
   EyeIcon,
   type Icon,
+  InfoIcon,
   MinusCircleIcon,
   QuestionIcon,
   WarningCircleIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
 import { useState } from "react";
+import { Link } from "react-router";
 import { errorMessage } from "@/api/client";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -25,12 +27,15 @@ import {
   PageHeader,
   sectionTitleClass,
   tableButtonClass,
+  textLinkClass,
 } from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRelative } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
 import {
   type DlqMessage,
+  type EmailReasonCount,
+  type EmailWarning,
   type FlowCheck,
   type HealthCheck,
   type QueueInfo,
@@ -55,7 +60,27 @@ const healthNames: Record<string, CopyKey> = {
   smtp: "admin.health.name.smtp",
   tripay: "admin.health.name.tripay",
   google: "admin.health.name.google",
+  privacy_notice: "admin.health.name.privacy_notice",
+  payment_mode: "admin.health.name.payment_mode",
+  email: "admin.health.name.email",
+  payment_review: "admin.health.name.payment_review",
 };
+
+/** Label antrean RabbitMQ yang dikenal (nama tanpa prefiks eventbem.); lainnya tampil mentah. */
+const queueLabels: Record<string, CopyKey> = {
+  "notifications-auth": "admin.queue.label.notifications-auth",
+  notifications: "admin.queue.label.notifications",
+  ticketing: "admin.queue.label.ticketing",
+  "absensi-sync": "admin.queue.label.absensi-sync",
+  certificates: "admin.queue.label.certificates",
+};
+
+/** Label manusia untuk antrean (asal DLQ bila DLQ), atau null bila tidak dikenal. */
+export function queueLabel(q: { name: string; original_queue?: string }): string | null {
+  const base = q.original_queue ?? q.name.replace(/^eventbem\./, "").replace(/\.dlq$/, "");
+  const key = queueLabels[base];
+  return key ? t(key) : null;
+}
 
 const mailModes: Record<string, CopyKey> = {
   log: "admin.config.mail.log",
@@ -69,7 +94,15 @@ const emailStatus: Record<string, CopyKey> = {
   throttled: "admin.emails.status.throttled",
   queued: "admin.emails.status.queued",
   suppressed: "admin.emails.status.suppressed",
+  deferred: "admin.emails.status.deferred",
+  sending: "admin.emails.status.sending",
 };
+
+/** Label status email_log; status baru tampil mentah. */
+export function emailStatusLabel(status: string): string {
+  const key = emailStatus[status];
+  return key ? t(key) : status;
+}
 
 /** Label status kesehatan (MICROCOPY §10 health). */
 export function healthLabel(status: string): string {
@@ -77,10 +110,20 @@ export function healthLabel(status: string): string {
   return status in healthTone ? t(key) : status;
 }
 
-/** Tone baris alur macet: -1 tidak diketahui, 0 lancar, >0 tertahan. */
-export function flowView(count: number): { tone: Tone; icon: Icon; label: string } {
+/**
+ * Tone baris alur macet: -1 tidak diketahui, 0 lancar, >0 tertahan. Email tertahan konfigurasi
+ * (email_blocked_24h) disorot rust karena peserta tidak menerima email sama sekali.
+ */
+export function flowView(count: number, key?: string): { tone: Tone; icon: Icon; label: string } {
   if (count < 0) return { tone: "neutral", icon: QuestionIcon, label: t("admin.flows.unknown") };
   if (count === 0) return { tone: "success", icon: CheckCircleIcon, label: t("admin.flows.clear") };
+  if (key === "email_blocked_24h") {
+    return {
+      tone: "danger",
+      icon: XCircleIcon,
+      label: t("admin.flows.blocked", { n: formatNumber(count) }),
+    };
+  }
   return {
     tone: "warning",
     icon: WarningCircleIcon,
@@ -157,6 +200,16 @@ function HealthSection() {
                   />
                   {check.detail ? (
                     <p className="text-sm text-muted-foreground">{check.detail}</p>
+                  ) : null}
+                  {check.name === "payment_review" && check.status !== "ok" ? (
+                    <span className="flex flex-wrap gap-x-4 gap-y-1">
+                      <Link to="/admin/tinjauan-pembayaran" className={textLinkClass}>
+                        {t("admin.health.openReview")}
+                      </Link>
+                      <Link to="/admin/rekonsiliasi" className={textLinkClass}>
+                        {t("admin.health.openRecon")}
+                      </Link>
+                    </span>
                   ) : null}
                 </li>
               );
@@ -339,7 +392,12 @@ function QueuesSection() {
       primary: true,
       cell: (q) => (
         <span className="inline-flex flex-wrap items-center gap-2">
-          <span className="font-mono text-sm break-all">{q.name}</span>
+          <span className="flex min-w-0 flex-col">
+            <span className="font-mono text-sm break-all">{q.name}</span>
+            {queueLabel(q) ? (
+              <span className="text-sm text-muted-foreground">{queueLabel(q)}</span>
+            ) : null}
+          </span>
           {q.is_dlq ? (
             <StatusBadge
               size="sm"
@@ -422,6 +480,105 @@ function QueuesSection() {
   );
 }
 
+/** Kartu peringatan email (BL-41): warning = kuning, info = netral; judul, detail, jumlah. */
+function EmailWarnings({ warnings }: { warnings: EmailWarning[] }) {
+  if (warnings.length === 0) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      <h3 className={cardTitleClass}>{t("admin.emails.warnings")}</h3>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {warnings.map((w) => {
+          const warning = w.level === "warning";
+          return (
+            <li
+              key={w.key}
+              className={cn(
+                "flex flex-col gap-2 rounded-3xl p-5",
+                warning ? "bg-warning-subtle" : "bg-card shadow-card",
+              )}
+            >
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p
+                  className={cn(
+                    "flex items-start gap-2 font-bold",
+                    warning ? "text-warning" : "text-foreground",
+                  )}
+                >
+                  {warning ? (
+                    <WarningCircleIcon
+                      aria-hidden="true"
+                      weight="bold"
+                      className="mt-0.5 size-5 shrink-0"
+                    />
+                  ) : (
+                    <InfoIcon aria-hidden="true" weight="bold" className="mt-0.5 size-5 shrink-0" />
+                  )}
+                  <span>{w.title}</span>
+                </p>
+                <span className="font-display text-base font-extrabold whitespace-nowrap tabular-nums">
+                  {t("admin.emails.warningCount", { n: formatNumber(w.count) })}
+                </span>
+              </div>
+              <p className="text-sm text-foreground">{w.detail}</p>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+const breakdownColumns: Column<EmailReasonCount>[] = [
+  {
+    key: "label",
+    header: t("admin.emails.col.label"),
+    primary: true,
+    cell: (r) => (
+      <span className="flex flex-col gap-0.5">
+        <span className="inline-flex items-start gap-1.5 font-semibold">
+          {r.level === "warning" ? (
+            <WarningCircleIcon
+              aria-hidden="true"
+              weight="bold"
+              className="mt-0.5 size-4 shrink-0 text-warning"
+            />
+          ) : null}
+          {r.label}
+        </span>
+        {r.hint ? <span className="text-sm text-muted-foreground">{r.hint}</span> : null}
+      </span>
+    ),
+  },
+  { key: "status", header: t("admin.emails.col.status"), cell: (r) => emailStatusLabel(r.status) },
+  {
+    key: "reason",
+    header: t("admin.emails.col.reason"),
+    cell: (r) => <span className="font-mono text-[13px] break-all">{r.reason || "-"}</span>,
+  },
+  {
+    key: "count",
+    header: t("admin.emails.col.count"),
+    numeric: true,
+    cell: (r) => formatNumber(r.count),
+  },
+];
+
+/** Rincian email 24 jam per status dan alasan; saran (hint) tertulis di bawah label. */
+function EmailBreakdown({ rows }: { rows: EmailReasonCount[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <div className="mt-5 flex flex-col gap-3">
+      <h4 className="text-base font-bold">{t("admin.emails.breakdown")}</h4>
+      <DataTable
+        caption={t("admin.emails.breakdown")}
+        columns={breakdownColumns}
+        rows={rows}
+        rowKey={(r) => `${r.status}:${r.reason ?? ""}`}
+      />
+    </div>
+  );
+}
+
 function FlowsSection() {
   const flows = useFlows();
   return (
@@ -438,7 +595,7 @@ function FlowsSection() {
         <>
           <ul className="flex flex-col divide-y divide-border rounded-3xl bg-card px-5 shadow-card md:px-6">
             {flows.data.flows.map((flow: FlowCheck) => {
-              const view = flowView(flow.count);
+              const view = flowView(flow.count, flow.key);
               return (
                 <li
                   key={flow.key}
@@ -450,6 +607,7 @@ function FlowsSection() {
               );
             })}
           </ul>
+          <EmailWarnings warnings={flows.data.email_warnings ?? []} />
           <div className="rounded-3xl bg-card p-5 shadow-card md:p-6">
             <h3 className={cn(cardTitleClass, "flex items-center gap-2.5")}>
               <span
@@ -465,11 +623,10 @@ function FlowsSection() {
             ) : (
               <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-sm">
                 {Object.entries(flows.data.emails_24h).map(([status, n]) => {
-                  const key = emailStatus[status];
                   return (
                     <div key={status} className="contents">
                       <dt className="font-semibold text-muted-foreground">
-                        {key ? t(key) : status}
+                        {emailStatusLabel(status)}
                       </dt>
                       <dd className="font-display text-base font-extrabold tabular-nums">
                         {formatNumber(n)}
@@ -479,10 +636,11 @@ function FlowsSection() {
                 })}
               </dl>
             )}
+            <EmailBreakdown rows={flows.data.email_breakdown_24h ?? []} />
             <p className="mt-4 text-sm text-muted-foreground">
               {t("admin.config.mail")}:{" "}
               <span className="font-mono font-medium text-foreground">
-                {flows.data.config.mail_delivery}
+                {flows.data.config.mail_delivery ?? "-"}
               </span>
             </p>
           </div>

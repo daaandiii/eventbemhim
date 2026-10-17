@@ -1,17 +1,20 @@
 import {
+  ArrowUUpLeftIcon,
   BellIcon,
   CertificateIcon,
   CreditCardIcon,
   type Icon,
   ScanIcon,
+  ShieldCheckIcon,
   TicketIcon,
   UserPlusIcon,
+  XCircleIcon,
 } from "@phosphor-icons/react";
 import { Link } from "react-router";
 import { useActivity } from "@/api/queries";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { t } from "@/copy/id";
+import { type CopyKey, t } from "@/copy/id";
 import { formatDateTime, formatRelative } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { AppPage } from "@/pages/app/AppPage";
@@ -20,7 +23,8 @@ import { AppPage } from "@/pages/app/AppPage";
  * Ikon per jenis kejadian dari awalan action (registration.created, ticket.issued, ...).
  * Dekoratif: judul dari server tetap pembawa makna.
  */
-function activityIcon(action: string): Icon {
+export function activityIcon(action: string): Icon {
+  if (action === "refund.declined") return XCircleIcon;
   switch (action.split(".")[0]) {
     case "registration":
       return UserPlusIcon;
@@ -32,9 +36,32 @@ function activityIcon(action: string): Icon {
       return ScanIcon;
     case "certificate":
       return CertificateIcon;
+    case "refund":
+      return ArrowUUpLeftIcon;
+    case "consent":
+      return ShieldCheckIcon;
     default:
       return BellIcon;
   }
+}
+
+/** Judul cadangan untuk aksi yang judul servernya masih umum ("Aktivitas tercatat"). */
+const FALLBACK_TITLE: Record<string, CopyKey> = {
+  "refund.created": "activity.refund.created",
+  "refund.completed": "activity.refund.completed",
+  "refund.declined": "activity.refund.declined",
+  "consent.terms_accepted": "activity.consent.terms_accepted",
+};
+
+/**
+ * Judul tampilan: judul server bila spesifik; untuk aksi yang dikenal tetapi judulnya umum atau
+ * kosong, pakai salinan lokal. Aksi tak dikenal tetap memakai judul server (netral).
+ */
+export function activityTitle(item: { action: string; title: string }): string {
+  const generic = !item.title.trim() || item.title.trim() === t("activity.generic");
+  const fallback = FALLBACK_TITLE[item.action];
+  if (generic && fallback) return t(fallback);
+  return item.title.trim() || t("activity.generic");
 }
 
 /**
@@ -81,7 +108,9 @@ export default function Aktivitas() {
                   <ItemIcon weight="bold" className="size-5" />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5 pt-0.5">
-                  <p className="text-base leading-6 font-semibold break-words">{item.title}</p>
+                  <p className="text-base leading-6 font-semibold break-words">
+                    {activityTitle(item)}
+                  </p>
                   <p className="text-[13px] leading-[18px] text-muted-foreground">
                     <time dateTime={item.at} title={formatDateTime(item.at)}>
                       {formatRelative(item.at)}

@@ -12,14 +12,14 @@ import {
 } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { api, downloadWithAuth, errorMessage, unwrap } from "@/api/client";
 import { qk, useMe } from "@/api/queries";
 import type { Consent, Me } from "@/api/types";
 import { logout, setUser } from "@/auth/store";
-import { GoogleButton } from "@/components/GoogleButton";
+import { GoogleButton, InAppBrowserNotice, isInAppBrowser } from "@/components/GoogleButton";
 import { Alert, ErrorState, LoadingBlock } from "@/components/States";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Field, Input, PasswordInput } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
@@ -27,6 +27,15 @@ import { t } from "@/copy/id";
 import { formatDateShort } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { AppPage } from "@/pages/app/AppPage";
+import { at } from "@/pages/app/copy";
+import { consentGateHref } from "@/pages/auth/returnTo";
+import { useAuthConfig } from "@/pages/auth/turnstile";
+
+/** Persetujuan yang bisa ditarik lewat API (adult_confirmation tidak, dan hanya ada di ekspor). */
+type WithdrawablePurpose = "privacy_notice" | "promotion";
+function isWithdrawable(purpose: string): purpose is WithdrawablePurpose {
+  return purpose === "privacy_notice" || purpose === "promotion";
+}
 
 /** Profil: data diri, akun Google tertaut, hak atas data (unduh, hapus), persetujuan. */
 export default function Profil() {
@@ -40,6 +49,16 @@ export default function Profil() {
         <ErrorState error={error} onRetry={() => void refetch()} />
       ) : (
         <>
+          {me.privacy_consent_required || me.adult_confirmation_required ? (
+            <Alert tone="warning" title={at("consentGate.lead")}>
+              <Link
+                to={consentGateHref("/app")}
+                className={buttonVariants({ variant: "teal", size: "md", className: "mt-3" })}
+              >
+                {at("consentGate.title")}
+              </Link>
+            </Alert>
+          ) : null}
           <PersonalData me={me} />
           <GoogleSection me={me} />
           <Consents me={me} />
@@ -192,6 +211,10 @@ function PersonalData({ me }: { me: Me }) {
 }
 
 function GoogleSection({ me }: { me: Me }) {
+  const { config } = useAuthConfig();
+  const inApp = typeof navigator !== "undefined" && isInAppBrowser(navigator.userAgent);
+  // Server tanpa OAuth Google: bagian tautkan disembunyikan (status tertaut tetap ditampilkan).
+  if (config.google_enabled === false && !me.google_linked) return null;
   return (
     <Card id="google" title={t("profile.google")} icon={GoogleLogoIcon}>
       {me.google_linked ? (
@@ -205,9 +228,12 @@ function GoogleSection({ me }: { me: Me }) {
           {me.has_password === false ? (
             <p className="text-sm text-muted-foreground">{t("profile.googleNeedPassword")}</p>
           ) : (
-            <div className="max-w-xs">
-              <GoogleButton returnTo="/app/profil" />
-            </div>
+            <>
+              {inApp ? <InAppBrowserNotice context="link" /> : null}
+              <div className="max-w-xs">
+                <GoogleButton returnTo="/app/profil" disabled={inApp} />
+              </div>
+            </>
           )}
         </>
       )}
@@ -215,7 +241,7 @@ function GoogleSection({ me }: { me: Me }) {
   );
 }
 
-function ConsentRow({ consent }: { consent: Consent }) {
+function ConsentRow({ consent }: { consent: Consent & { purpose: WithdrawablePurpose } }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
   const purpose =
@@ -276,13 +302,17 @@ function ConsentRow({ consent }: { consent: Consent }) {
 }
 
 function Consents({ me }: { me: Me }) {
+  // Hanya persetujuan yang bisa ditarik; purpose lain (mis. adult_confirmation) tidak ditampilkan.
+  const rows = me.consents.filter((c): c is Consent & { purpose: WithdrawablePurpose } =>
+    isWithdrawable(c.purpose),
+  );
   return (
     <Card id="persetujuan" title={t("consents.title")} icon={ShieldCheckIcon}>
-      {me.consents.length === 0 ? (
+      {rows.length === 0 ? (
         <p className="text-base text-muted-foreground">{t("consents.empty")}</p>
       ) : (
         <ul className="flex flex-col gap-4">
-          {me.consents.map((c) => (
+          {rows.map((c) => (
             <ConsentRow key={c.purpose} consent={c} />
           ))}
         </ul>

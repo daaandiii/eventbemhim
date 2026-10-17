@@ -1,173 +1,422 @@
-import { ArrowUUpLeftIcon, CheckCircleIcon, CheckIcon } from "@phosphor-icons/react";
+import {
+  ArrowUUpLeftIcon,
+  CheckIcon,
+  GavelIcon,
+  InfoIcon,
+  ReceiptIcon,
+} from "@phosphor-icons/react";
 import { useState } from "react";
-import { errorMessage } from "@/api/client";
-import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
+import { Link } from "react-router";
+import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { Button } from "@/components/ui/button";
-import { ConfirmDialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
 import { pt } from "@/copy/panel";
-import { useCompleteRefund, useRefunds } from "@/features/panel/api";
-import { ToneBadge } from "@/features/panel/components";
-import type { Refund } from "@/features/panel/types";
-import { PageHeader, segmentClass, segmentTrackClass, tableButtonClass } from "@/features/panel/ui";
-import { formatDateTime, formatRupiah } from "@/lib/idfmt";
+import {
+  useDecideRefund,
+  useMarkRefundCompleted,
+  useRefundCases,
+  useRefundCount,
+} from "@/features/panel/finance/api";
+import {
+  KeyValues,
+  NoteField,
+  RefLine,
+  SegmentTabs,
+  StatusPill,
+} from "@/features/panel/finance/components";
+import {
+  countChars,
+  financeError,
+  isStaleConflict,
+  METHOD_MAX,
+  NOTE_MAX,
+  paymentMethodLabel,
+  refundReasonLabel,
+  refundStatusView,
+  rupiah,
+} from "@/features/panel/finance/format";
+import type { RefundCase, RefundStatusFilter } from "@/features/panel/finance/types";
+import { FormError, PageHeader, tableButtonClass, tableLinkClass } from "@/features/panel/ui";
+import { formatDateTime } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
-import { useOrgId } from "@/pages/panel/guard";
+import { panelPath, useOrgId } from "@/pages/panel/guard";
 
-/** Pengembalian dana: daftar menunggu/selesai, tandai sudah dikembalikan + catatan wajib. */
-export default function Refunds() {
-  usePageTitle(pt("refund.title"));
-  const orgId = useOrgId();
-  const [status, setStatus] = useState<"pending" | "completed">("pending");
-  const refunds = useRefunds(orgId, status);
-  const complete = useCompleteRefund(orgId);
-  const [target, setTarget] = useState<Refund | null>(null);
-  const [note, setNote] = useState("");
+type Mode = "decide" | "complete";
+type Decision = "refunded" | "not_refunded";
+
+/**
+ * Dialog keputusan kasus refund. mode "decide" (kasus menunggu): pilih dikembalikan atau tidak.
+ * mode "complete" (kasus yang sudah diputuskan tidak dikembalikan lalu ternyata dikembalikan):
+ * langsung mark-completed. Catatan/alasan dikirim ke peserta lewat email.
+ */
+function DecisionDialog({
+  orgId,
+  target,
+  mode,
+  onClose,
+}: {
+  orgId: string;
+  target: RefundCase;
+  mode: Mode;
+  onClose: () => void;
+}) {
+  const decide = useDecideRefund(orgId);
+  const complete = useMarkRefundCompleted(orgId);
+  const [decision, setDecision] = useState<Decision | "">(mode === "complete" ? "refunded" : "");
   const [method, setMethod] = useState("");
-  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [errors, setErrors] = useState<{ decision?: string; method?: string; note?: string }>({});
+  const [formError, setFormError] = useState("");
+  const pending = decide.isPending || complete.isPending;
+  const refunded = decision === "refunded";
 
-  const open = (r: Refund) => {
-    setTarget(r);
-    setNote("");
-    setMethod("");
-    setError("");
+  const submit = async () => {
+    const errs: typeof errors = {};
+    if (!decision) errs.decision = pt("fin.decide.decisionRequired");
+    if (refunded && !method.trim()) errs.method = pt("fin.decide.methodRequired");
+    if (refunded && countChars(method.trim()) > METHOD_MAX)
+      errs.method = pt("fin.decide.methodTooLong");
+    if (!note.trim()) {
+      errs.note =
+        decision === "not_refunded"
+          ? pt("fin.decide.reasonRequired")
+          : pt("fin.decide.noteRequired");
+    } else if (countChars(note.trim()) > NOTE_MAX) {
+      errs.note = pt("fin.note.tooLong");
+    }
+    setErrors(errs);
+    setFormError("");
+    if (Object.keys(errs).length > 0 || !decision) return;
+    try {
+      if (mode === "complete") {
+        await complete.mutateAsync({ id: target.id, note: note.trim(), method: method.trim() });
+      } else {
+        await decide.mutateAsync({
+          id: target.id,
+          decision,
+          note: note.trim(),
+          method: refunded ? method.trim() : undefined,
+        });
+      }
+      toast(refunded ? pt("fin.decide.doneRefunded") : pt("fin.decide.doneDeclined"));
+      onClose();
+    } catch (err) {
+      setFormError(
+        isStaleConflict(err) ? `${financeError(err)} ${pt("fin.staleHint")}` : financeError(err),
+      );
+    }
   };
 
-  const columns: Column<Refund>[] = [
+  const nominal = rupiah(target.amount);
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => (!o ? onClose() : undefined)}
+      title={mode === "complete" ? pt("fin.complete.title") : pt("fin.decide.title")}
+      description={pt("fin.decide.body", {
+        nama: target.participant_name,
+        nominal,
+        alasan: refundReasonLabel(target.reason, target.reason_label),
+      })}
+      size="form"
+    >
+      <div className="flex flex-col gap-4">
+        {formError ? <FormError>{formError}</FormError> : null}
+        {mode === "decide" ? (
+          <fieldset
+            className="flex flex-col gap-2"
+            aria-describedby={errors.decision ? "decision-error" : undefined}
+          >
+            <legend className="mb-1.5 text-sm font-bold">{pt("fin.decide.decision")}</legend>
+            {(
+              [
+                ["refunded", pt("fin.decide.refunded"), pt("fin.decide.refundedHelp")],
+                ["not_refunded", pt("fin.decide.notRefunded"), pt("fin.decide.notRefundedHelp")],
+              ] as const
+            ).map(([value, label, help]) => (
+              <label
+                key={value}
+                className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-accent"
+              >
+                <input
+                  type="radio"
+                  name="refund-decision"
+                  value={value}
+                  checked={decision === value}
+                  onChange={() => setDecision(value)}
+                  className="mt-1 size-5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                />
+                <span className="flex flex-col">
+                  <span className="font-bold">{label}</span>
+                  <span className="text-sm text-muted-foreground">{help}</span>
+                </span>
+              </label>
+            ))}
+            {errors.decision ? (
+              <p id="decision-error" className="text-sm text-destructive">
+                {errors.decision}
+              </p>
+            ) : null}
+          </fieldset>
+        ) : null}
+        {refunded ? (
+          <Field
+            label={pt("fin.decide.method")}
+            help={pt("fin.decide.methodHelp", { max: METHOD_MAX })}
+            error={errors.method}
+          >
+            {(p) => (
+              <Input
+                {...p}
+                value={method}
+                maxLength={METHOD_MAX}
+                onChange={(e) => setMethod(e.target.value)}
+              />
+            )}
+          </Field>
+        ) : null}
+        {decision ? (
+          <NoteField
+            label={decision === "not_refunded" ? pt("fin.decide.reason") : pt("fin.decide.note")}
+            help={
+              decision === "not_refunded" ? pt("fin.decide.reasonHelp") : pt("fin.decide.noteHelp")
+            }
+            value={note}
+            onChange={setNote}
+            error={errors.note}
+          />
+        ) : null}
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {pt("fin.cancel")}
+          </Button>
+          <Button variant="teal" onClick={() => void submit()} loading={pending}>
+            {mode === "complete" ? pt("fin.complete.submit") : pt("fin.decide.submit")}
+          </Button>
+        </DialogFooter>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Kasus refund: kebijakan tanpa refund + tiga pengecualian yang diputuskan panitia. */
+export default function Refunds() {
+  usePageTitle(pt("fin.refunds.title"));
+  const orgId = useOrgId();
+  const [status, setStatus] = useState<RefundStatusFilter>("pending");
+  const cases = useRefundCases(orgId, status);
+  const pendingCount = useRefundCount(orgId, "pending");
+  const [target, setTarget] = useState<{ row: RefundCase; mode: Mode } | null>(null);
+  const rows = cases.data?.pages.flatMap((p) => p.items) ?? [];
+  const total = cases.data?.pages[0]?.pagination?.total;
+
+  const columns: Column<RefundCase>[] = [
     {
       key: "participant",
-      header: pt("refund.col.participant"),
+      header: pt("fin.col.participant"),
       primary: true,
-      cell: (r) => <span className="font-bold">{r.participant_name}</span>,
-    },
-    { key: "event", header: pt("refund.col.event"), cell: (r) => r.event_title },
-    {
-      key: "amount",
-      header: pt("refund.col.amount"),
-      numeric: true,
       cell: (r) => (
-        <span className="font-bold whitespace-nowrap">
-          {formatRupiah(r.amount, { zeroAsFree: false })}
-        </span>
+        <div className="flex flex-col">
+          <span className="font-bold">{r.participant_name}</span>
+          {r.participant_email_masked ? (
+            <span className="text-sm font-normal text-muted-foreground">
+              {r.participant_email_masked}
+            </span>
+          ) : null}
+        </div>
       ),
     },
-    { key: "reason", header: pt("refund.col.reason"), cell: (r) => r.reason },
+    {
+      key: "case",
+      header: pt("fin.col.case"),
+      cell: (r) => (
+        <div className="flex flex-col gap-1">
+          <span className="font-bold">{refundReasonLabel(r.reason, r.reason_label)}</span>
+          <span className="text-sm">{r.event_title}</span>
+          {r.reason_note ? (
+            <span className="text-sm text-muted-foreground">
+              {pt("fin.refunds.reasonNote", { catatan: r.reason_note })}
+            </span>
+          ) : null}
+          {r.registration_status === "confirmed" ? (
+            <span className="flex items-start gap-1 text-sm text-muted-foreground">
+              <InfoIcon aria-hidden="true" weight="bold" className="mt-0.5 size-4 shrink-0" />
+              {pt("fin.refunds.stillHoldsTicket")}
+            </span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      key: "amount",
+      header: pt("fin.col.amount"),
+      cell: (r) => (
+        <KeyValues
+          className="md:min-w-44"
+          rows={[
+            { label: pt("fin.refunds.caseAmount"), value: rupiah(r.amount), strong: true },
+            ...(typeof r.payment_total_idr === "number"
+              ? [{ label: pt("fin.refunds.paidTotal"), value: rupiah(r.payment_total_idr) }]
+              : []),
+            ...(typeof r.fee_customer_idr === "number"
+              ? [{ label: pt("fin.refunds.feeCustomer"), value: rupiah(r.fee_customer_idr) }]
+              : []),
+            ...(typeof r.fee_merchant_idr === "number"
+              ? [{ label: pt("fin.refunds.feeMerchant"), value: rupiah(r.fee_merchant_idr) }]
+              : []),
+          ]}
+        />
+      ),
+    },
+    {
+      key: "payment",
+      header: pt("fin.col.payment"),
+      cell: (r) => (
+        <div className="flex flex-col gap-1 text-sm">
+          <span>{paymentMethodLabel(r.payment_method)}</span>
+          {r.paid_at ? (
+            <span className="text-muted-foreground">
+              {pt("fin.paidAt", { waktu: formatDateTime(r.paid_at) })}
+            </span>
+          ) : null}
+          <RefLine label={pt("fin.ref.merchant")} value={r.merchant_ref} />
+          <RefLine label={pt("fin.ref.provider")} value={r.provider_ref} />
+        </div>
+      ),
+    },
     {
       key: "status",
-      header: pt("refund.col.status"),
-      cell: (r) =>
-        r.status === "completed" ? (
-          <div className="flex flex-col items-start gap-1">
-            {/* Selesai = status akhir, gaya netral bergaris putus (kontrak arah B). */}
-            <ToneBadge
-              tone="neutral"
-              label={pt("refund.completed")}
-              icon={CheckCircleIcon}
-              size="sm"
-            />
-            {r.completed_at ? (
-              <span className="text-xs text-muted-foreground">
-                {pt("refund.completedAt", { waktu: formatDateTime(r.completed_at) })}
+      header: pt("fin.col.status"),
+      cell: (r) => {
+        const decidedAt = r.decided_at ?? r.completed_at;
+        return (
+          <div className="flex flex-col items-start gap-1 text-sm">
+            <StatusPill view={refundStatusView(r.status, r.status_label)} />
+            {decidedAt && r.status !== "pending" ? (
+              <span className="text-muted-foreground">
+                {pt("fin.refunds.decidedAt", { waktu: formatDateTime(decidedAt) })}
               </span>
             ) : null}
-            {r.note ? <span className="text-xs text-muted-foreground">{r.note}</span> : null}
+            {r.status === "completed" && r.method ? (
+              <span>{pt("fin.refunds.method", { metode: r.method })}</span>
+            ) : null}
+            {r.note ? (
+              <span className="text-muted-foreground">
+                {r.status === "declined"
+                  ? pt("fin.refunds.declineReason", { alasan: r.note })
+                  : pt("fin.refunds.note", { catatan: r.note })}
+              </span>
+            ) : null}
           </div>
-        ) : (
-          <Button size="sm" variant="outline" className={tableButtonClass} onClick={() => open(r)}>
-            <CheckIcon aria-hidden="true" />
-            {pt("refund.mark")}
-          </Button>
-        ),
+        );
+      },
+    },
+    {
+      key: "actions",
+      header: pt("fin.col.actions"),
+      cell: (r) => (
+        <div className="flex flex-col items-start gap-1">
+          {r.status === "pending" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className={tableButtonClass}
+              onClick={() => setTarget({ row: r, mode: "decide" })}
+            >
+              <GavelIcon aria-hidden="true" />
+              {pt("fin.decide.open")}
+            </Button>
+          ) : null}
+          {r.status === "declined" ? (
+            <Button
+              size="sm"
+              variant="outline"
+              className={tableButtonClass}
+              onClick={() => setTarget({ row: r, mode: "complete" })}
+            >
+              <CheckIcon aria-hidden="true" />
+              {pt("fin.complete.open")}
+            </Button>
+          ) : null}
+          <Link
+            to={panelPath(orgId, `pembayaran/${r.payment_id}/kuitansi`)}
+            className={tableLinkClass}
+            aria-label={pt("fin.receipt.linkFor", { nama: r.participant_name })}
+          >
+            <ReceiptIcon aria-hidden="true" weight="bold" className="size-4" />
+            {pt("fin.receipt.link")}
+          </Link>
+        </div>
+      ),
     },
   ];
 
   return (
     <div className="flex flex-col gap-6">
-      <PageHeader title={pt("refund.title")} />
-      <div className="-mx-4 -my-1 overflow-x-auto px-4 py-1 sm:-mx-1 sm:px-1">
-        <div role="tablist" aria-label={pt("refund.title")} className={segmentTrackClass}>
-          {(["pending", "completed"] as const).map((s) => (
-            <button
-              key={s}
-              type="button"
-              role="tab"
-              aria-selected={status === s}
-              onClick={() => setStatus(s)}
-              className={segmentClass(status === s)}
-            >
-              {s === "pending" ? pt("refund.pending") : pt("refund.completed")}
-            </button>
-          ))}
-        </div>
-      </div>
-      {refunds.isPending ? (
+      <PageHeader title={pt("fin.refunds.title")} lead={pt("fin.refunds.lead")} />
+      <Alert tone="info" icon={InfoIcon} title={pt("fin.policy.title")}>
+        <p>{pt("fin.policy.body")}</p>
+        <p className="mt-1">{pt("fin.policy.tripay")}</p>
+        <Link
+          to="/kebijakan-refund"
+          className="mt-1 inline-flex min-h-11 items-center font-bold text-primary underline underline-offset-[3px] hover:text-primary-hover"
+        >
+          {pt("fin.policy.link")}
+        </Link>
+      </Alert>
+      <SegmentTabs
+        label={pt("fin.refunds.title")}
+        value={status}
+        onChange={setStatus}
+        options={[
+          { value: "pending", label: pt("fin.tab.pending"), count: pendingCount.data ?? null },
+          { value: "completed", label: pt("fin.tab.completed") },
+          { value: "declined", label: pt("fin.tab.declined") },
+        ]}
+      />
+      {cases.isPending ? (
         <LoadingBlock rows={2} />
-      ) : refunds.isError ? (
-        <ErrorState error={refunds.error} onRetry={() => void refunds.refetch()} />
-      ) : refunds.data.items.length === 0 ? (
-        <EmptyState icon={ArrowUUpLeftIcon} body={pt("refund.empty")} />
+      ) : cases.isError ? (
+        <ErrorState error={cases.error} onRetry={() => void cases.refetch()} />
+      ) : rows.length === 0 ? (
+        <EmptyState icon={ArrowUUpLeftIcon} body={pt(`fin.refunds.empty.${status}`)} />
       ) : (
-        <DataTable
-          caption={pt("refund.title")}
-          columns={columns}
-          rows={refunds.data.items}
-          rowKey={(r) => r.id}
-        />
+        <>
+          {typeof total === "number" ? (
+            <p className="text-sm text-muted-foreground" aria-live="polite">
+              {pt("fin.refunds.total", { n: total })}
+            </p>
+          ) : null}
+          <DataTable
+            caption={pt("fin.refunds.title")}
+            columns={columns}
+            rows={rows}
+            rowKey={(r) => r.id}
+          />
+          {cases.hasNextPage ? (
+            <Button
+              variant="secondary"
+              className="w-fit"
+              loading={cases.isFetchingNextPage}
+              onClick={() => void cases.fetchNextPage()}
+            >
+              {pt("common.loadMore")}
+            </Button>
+          ) : null}
+        </>
       )}
-      <ConfirmDialog
-        open={target !== null}
-        onOpenChange={(o) => (!o ? setTarget(null) : undefined)}
-        title={pt("refund.mark.title")}
-        description={
-          target
-            ? pt("refund.mark.body", {
-                nama: target.participant_name,
-                nominal: formatRupiah(target.amount, { zeroAsFree: false }),
-              })
-            : undefined
-        }
-        confirmLabel={pt("refund.mark")}
-        loading={complete.isPending}
-        onConfirm={async () => {
-          if (!target) return;
-          if (!note.trim()) {
-            setError(pt("refund.noteRequired"));
-            return;
-          }
-          try {
-            await complete.mutateAsync({ id: target.id, note: note.trim(), method: method.trim() });
-            toast(pt("refund.done"));
-            setTarget(null);
-          } catch (err) {
-            setError(errorMessage(err));
-          }
-        }}
-      >
-        <div className="flex flex-col gap-4">
-          <Field label={pt("refund.method")} optional help={pt("refund.methodHelp")}>
-            {(p) => (
-              <Input
-                {...p}
-                value={method}
-                maxLength={60}
-                onChange={(e) => setMethod(e.target.value)}
-              />
-            )}
-          </Field>
-          <Field label={pt("refund.note")} help={pt("refund.noteHelp")} error={error || undefined}>
-            {(p) => (
-              <Input
-                {...p}
-                value={note}
-                maxLength={500}
-                onChange={(e) => setNote(e.target.value)}
-              />
-            )}
-          </Field>
-        </div>
-      </ConfirmDialog>
+      {target ? (
+        <DecisionDialog
+          key={target.row.id + target.mode}
+          orgId={orgId}
+          target={target.row}
+          mode={target.mode}
+          onClose={() => setTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }

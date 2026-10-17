@@ -1,18 +1,22 @@
 import {
+  ArrowCounterClockwiseIcon,
+  BankIcon,
+  CheckCircleIcon,
   DownloadSimpleIcon,
+  FlaskIcon,
   HandCoinsIcon,
   LockSimpleIcon,
   PlusIcon,
   ReceiptIcon,
   WalletIcon,
+  WarningCircleIcon,
 } from "@phosphor-icons/react";
 import { type FormEvent, useState } from "react";
-import { errorMessage } from "@/api/client";
 import { KpiCard } from "@/components/KpiCard";
-import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
+import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { DemoChip } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
+import { Dialog, DialogFooter } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/input";
 import { type Column, DataTable } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
@@ -24,18 +28,44 @@ import {
   useOrgEvents,
   usePanelMe,
 } from "@/features/panel/api";
-import { ledgerKindLabel } from "@/features/panel/format";
-import type { LedgerEntry, OrgEvent } from "@/features/panel/types";
-import { FormError, fieldLabelClass, PageHeader, selectClass } from "@/features/panel/ui";
-import { datetimeLocalToIso, formatDateTime, formatRupiah } from "@/lib/idfmt";
+import { ToneBadge } from "@/features/panel/components";
+import { useReconciliation, useRecordPayout, useReverseEntry } from "@/features/panel/finance/api";
+import { KeyValues, NoteField } from "@/features/panel/finance/components";
+import {
+  canReverse,
+  countChars,
+  financeError,
+  financeKindLabel,
+  fundsSourceLabel,
+  NOTE_MAX,
+} from "@/features/panel/finance/format";
+import type { FinanceLedgerEntry, FundsSource } from "@/features/panel/finance/types";
+import type { OrgEvent } from "@/features/panel/types";
+import {
+  Card,
+  FormError,
+  fieldLabelClass,
+  PageHeader,
+  selectClass,
+  tableButtonClass,
+} from "@/features/panel/ui";
+import { datetimeLocalToIso, formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
 import { useOrgId } from "@/pages/panel/guard";
 
-type Kind = "sponsor" | "expense";
+/** Batas nominal per entri sesuai server (422 INVALID_AMOUNT di atasnya). */
+const AMOUNT_MAX = 1_000_000_000;
+
+type Kind = "sponsor" | "expense" | "payout";
 
 /** Rupiah untuk buku kas: nol tetap "Rp0", bukan "Gratis". */
 const rupiah = (n: number) => formatRupiah(n, { zeroAsFree: false });
+
+function submitLabel(kind: Kind): string {
+  if (kind === "payout") return pt("fin.payout.submit");
+  return kind === "sponsor" ? pt("funds.addSponsor") : pt("funds.addExpense");
+}
 
 function EntryForm({
   orgId,
@@ -48,11 +78,20 @@ function EntryForm({
   events: OrgEvent[];
   onDone: () => void;
 }) {
-  const add = useAddLedgerEntry(orgId, kind);
+  const addSponsor = useAddLedgerEntry(orgId, "sponsor");
+  const addExpense = useAddLedgerEntry(orgId, "expense");
+  const payout = useRecordPayout(orgId);
+  const pending =
+    kind === "payout"
+      ? payout.isPending
+      : kind === "sponsor"
+        ? addSponsor.isPending
+        : addExpense.isPending;
   const [amount, setAmount] = useState("");
   const [desc, setDesc] = useState("");
   const [eventId, setEventId] = useState("");
   const [date, setDate] = useState("");
+  const [source, setSource] = useState<FundsSource>("merchant");
   const [errors, setErrors] = useState<{ amount?: string; desc?: string }>({});
   const [formError, setFormError] = useState("");
   const submit = async (e: FormEvent) => {
@@ -60,26 +99,36 @@ function EntryForm({
     const n = Number(amount);
     const errs: typeof errors = {};
     if (!Number.isInteger(n) || n <= 0) errs.amount = pt("funds.amountInvalid");
-    if (!desc.trim() || desc.trim().length > 300) errs.desc = pt("funds.descHelp");
+    else if (n > AMOUNT_MAX) errs.amount = pt("fin.funds.amountMax");
+    if (!desc.trim() || countChars(desc.trim()) > 300) errs.desc = pt("funds.descHelp");
     setErrors(errs);
     setFormError("");
     if (Object.keys(errs).length > 0) return;
+    const base = {
+      amount: n,
+      description: desc.trim(),
+      event_id: eventId || undefined,
+      occurred_at: date ? datetimeLocalToIso(date) : undefined,
+    };
     try {
-      await add.mutateAsync({
-        amount: n,
-        description: desc.trim(),
-        event_id: eventId || undefined,
-        occurred_at: date ? datetimeLocalToIso(date) : undefined,
-      });
-      toast(pt("funds.saved"));
+      if (kind === "payout") {
+        await payout.mutateAsync({ ...base, funds_source: source });
+        toast(pt("fin.payout.saved"));
+      } else {
+        await (kind === "sponsor" ? addSponsor : addExpense).mutateAsync(base);
+        toast(pt("funds.saved"));
+      }
       onDone();
     } catch (err) {
-      setFormError(errorMessage(err));
+      setFormError(financeError(err));
     }
   };
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
       {formError ? <FormError>{formError}</FormError> : null}
+      {kind === "payout" ? (
+        <p className="text-sm text-muted-foreground">{pt("fin.payout.lead")}</p>
+      ) : null}
       <Field label={pt("funds.amount")} error={errors.amount}>
         {(p) => (
           <Input
@@ -91,11 +140,44 @@ function EntryForm({
           />
         )}
       </Field>
-      <Field label={pt("funds.desc")} help={pt("funds.descHelp")} error={errors.desc}>
+      <Field
+        label={pt("funds.desc")}
+        help={kind === "payout" ? pt("fin.payout.descHelp") : pt("funds.descHelp")}
+        error={errors.desc}
+      >
         {(p) => (
           <Input {...p} value={desc} maxLength={300} onChange={(e) => setDesc(e.target.value)} />
         )}
       </Field>
+      {kind === "payout" ? (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-1.5 text-sm font-bold">{pt("fin.payout.source")}</legend>
+          {(
+            [
+              ["merchant", pt("fin.source.merchant"), pt("fin.payout.sourceMerchantHelp")],
+              ["manual", pt("fin.source.manual"), pt("fin.payout.sourceManualHelp")],
+            ] as const
+          ).map(([value, label, help]) => (
+            <label
+              key={value}
+              className="flex min-h-11 cursor-pointer items-start gap-3 rounded-2xl border border-border p-3 has-checked:border-primary has-checked:bg-accent"
+            >
+              <input
+                type="radio"
+                name="funds-source"
+                value={value}
+                checked={source === value}
+                onChange={() => setSource(value)}
+                className="mt-1 size-5 shrink-0 accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+              />
+              <span className="flex flex-col">
+                <span className="font-bold">{label}</span>
+                <span className="text-sm text-muted-foreground">{help}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      ) : null}
       <Field label={pt("funds.event")} optional>
         {(p) => (
           <select
@@ -127,15 +209,184 @@ function EntryForm({
         <Button type="button" variant="secondary" onClick={onDone}>
           {pt("common.back")}
         </Button>
-        <Button type="submit" loading={add.isPending}>
-          {kind === "sponsor" ? pt("funds.addSponsor") : pt("funds.addExpense")}
+        <Button type="submit" loading={pending}>
+          {submitLabel(kind)}
         </Button>
       </div>
     </form>
   );
 }
 
-/** Dana & sponsor: ringkasan buku kas, entri manual sponsor/pengeluaran, ekspor CSV. */
+function ReverseDialog({
+  orgId,
+  entry,
+  onClose,
+}: {
+  orgId: string;
+  entry: FinanceLedgerEntry;
+  onClose: () => void;
+}) {
+  const reverse = useReverseEntry(orgId);
+  const [note, setNote] = useState("");
+  const [error, setError] = useState("");
+  const [formError, setFormError] = useState("");
+  const submit = async () => {
+    const trimmed = note.trim();
+    if (!trimmed) return setError(pt("fin.reverse.noteRequired"));
+    if (countChars(trimmed) > NOTE_MAX) return setError(pt("fin.note.tooLong"));
+    setError("");
+    setFormError("");
+    try {
+      await reverse.mutateAsync({ id: entry.id, note: trimmed });
+      toast(pt("fin.reverse.done"));
+      onClose();
+    } catch (err) {
+      setFormError(financeError(err));
+    }
+  };
+  return (
+    <Dialog
+      open
+      onOpenChange={(o) => (!o ? onClose() : undefined)}
+      title={pt("fin.reverse.title")}
+      description={pt("fin.reverse.body", {
+        keterangan: entry.description,
+        nominal: rupiah(entry.amount),
+      })}
+      size="form"
+    >
+      <div className="flex flex-col gap-4">
+        {formError ? <FormError>{formError}</FormError> : null}
+        <NoteField
+          label={pt("fin.reverse.note")}
+          help={pt("fin.reverse.noteHelp")}
+          value={note}
+          onChange={setNote}
+          error={error || undefined}
+        />
+        <DialogFooter>
+          <Button variant="secondary" onClick={onClose}>
+            {pt("fin.cancel")}
+          </Button>
+          <Button
+            variant="destructive-solid"
+            onClick={() => void submit()}
+            loading={reverse.isPending}
+          >
+            {pt("fin.reverse.submit")}
+          </Button>
+        </DialogFooter>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Rekonsiliasi org: dana yang semestinya belum disetor + pemeriksaan konsistensi buku kas. */
+function ReconciliationCard({ orgId }: { orgId: string }) {
+  const rec = useReconciliation(orgId);
+  return (
+    <Card
+      title={pt("fin.rec.title")}
+      meta={
+        rec.data
+          ? pt("fin.generatedAt", { waktu: formatDateTime(rec.data.generated_at) })
+          : undefined
+      }
+    >
+      {rec.isPending ? (
+        <LoadingBlock rows={1} />
+      ) : rec.isError ? (
+        <ErrorState error={rec.error} onRetry={() => void rec.refetch()} />
+      ) : (
+        <div className="flex flex-col gap-4">
+          {rec.data.payment_mode === "sandbox" ? (
+            <Alert tone="warning" icon={FlaskIcon} title={pt("fin.mode.sandbox.title")}>
+              {pt("fin.mode.sandbox.body")}
+            </Alert>
+          ) : null}
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <KpiCard
+              label={pt("fin.rec.heldMerchant")}
+              value={rec.data.held.merchant_idr}
+              icon={BankIcon}
+              format={rupiah}
+              context={pt("fin.rec.heldMerchantHelp")}
+            />
+            <KpiCard
+              label={pt("fin.rec.heldManual")}
+              value={rec.data.held.manual_idr}
+              icon={HandCoinsIcon}
+              format={rupiah}
+              context={pt("fin.rec.heldManualHelp")}
+            />
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <KeyValues
+              rows={[
+                {
+                  label: pt("fin.rec.online", { n: formatNumber(rec.data.online.count) }),
+                  value: rupiah(rec.data.online.received_idr),
+                },
+                {
+                  label: pt("fin.rec.manualCash", { n: formatNumber(rec.data.manual.count) }),
+                  value: rupiah(rec.data.manual.cash_idr),
+                },
+                {
+                  label: pt("fin.rec.manualTransfer"),
+                  value: rupiah(rec.data.manual.transfer_idr),
+                },
+                {
+                  label: pt("fin.rec.sandbox", { n: formatNumber(rec.data.sandbox.count) }),
+                  value: rupiah(rec.data.sandbox.price_idr),
+                },
+              ]}
+            />
+            <KeyValues
+              rows={[
+                {
+                  label: pt("fin.rec.payoutMerchant"),
+                  value: rupiah(rec.data.payouts.merchant_idr),
+                },
+                { label: pt("fin.rec.payoutManual"), value: rupiah(rec.data.payouts.manual_idr) },
+                {
+                  label: pt("fin.rec.refundsDone"),
+                  value: rupiah(
+                    rec.data.refunds.completed_online_idr + rec.data.refunds.completed_manual_idr,
+                  ),
+                },
+                {
+                  label: pt("fin.rec.refundsPending", {
+                    n: formatNumber(rec.data.refunds.pending_count),
+                  }),
+                  value: rupiah(rec.data.refunds.pending_idr),
+                },
+              ]}
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-bold">{pt("fin.rec.checks")}</h3>
+            <ul className="flex flex-col gap-2">
+              {rec.data.checks.map((c) => (
+                <li key={c.code} className="flex flex-col items-start gap-1 sm:flex-row sm:gap-3">
+                  <ToneBadge
+                    tone={c.ok ? "success" : "warning"}
+                    icon={c.ok ? CheckCircleIcon : WarningCircleIcon}
+                    label={c.ok ? pt("fin.rec.ok") : pt("fin.rec.notOk")}
+                    size="sm"
+                    className="shrink-0"
+                  />
+                  <span className="text-sm">{c.detail}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Dana & sponsor: ringkasan buku kas, entri manual, setoran ke bendahara, rekonsiliasi, ekspor. */
 export default function Funds() {
   usePageTitle(pt("funds.title"));
   const orgId = useOrgId();
@@ -145,11 +396,12 @@ export default function Funds() {
   const [eventId, setEventId] = useState("");
   const ledger = useLedger(orgId, eventId);
   const [kind, setKind] = useState<Kind | null>(null);
+  const [reverseTarget, setReverseTarget] = useState<FinanceLedgerEntry | null>(null);
   const [exporting, setExporting] = useState(false);
-  const rows = ledger.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows: FinanceLedgerEntry[] = ledger.data?.pages.flatMap((p) => p.items) ?? [];
   const summary = ledger.data?.pages[0]?.summary;
 
-  const columns: Column<LedgerEntry>[] = [
+  const columns: Column<FinanceLedgerEntry>[] = [
     {
       key: "date",
       header: pt("funds.col.date"),
@@ -165,9 +417,16 @@ export default function Funds() {
       key: "kind",
       header: pt("funds.col.kind"),
       cell: (r) => (
-        <span>
-          {ledgerKindLabel(r.kind, Boolean(r.reverses_entry_id))}
-          {r.reversed_by ? ` (${pt("funds.reversed")})` : ""}
+        <span className="flex flex-col">
+          <span>
+            {financeKindLabel(r.kind, Boolean(r.reverses_entry_id))}
+            {r.reversed_by ? ` (${pt("funds.reversed")})` : ""}
+          </span>
+          {r.funds_source ? (
+            <span className="text-sm text-muted-foreground">
+              {pt("fin.ledger.source", { sumber: fundsSourceLabel(r.funds_source) })}
+            </span>
+          ) : null}
         </span>
       ),
     },
@@ -189,6 +448,25 @@ export default function Funds() {
         </span>
       ),
     },
+    {
+      key: "actions",
+      header: pt("fin.col.actions"),
+      cell: (r) =>
+        canReverse(r) ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className={tableButtonClass}
+            onClick={() => setReverseTarget(r)}
+            aria-label={pt("fin.reverse.openFor", { keterangan: r.description })}
+          >
+            <ArrowCounterClockwiseIcon aria-hidden="true" />
+            {pt("fin.reverse.open")}
+          </Button>
+        ) : (
+          <span className="text-sm text-muted-foreground">-</span>
+        ),
+    },
   ];
 
   return (
@@ -206,6 +484,10 @@ export default function Funds() {
               <PlusIcon aria-hidden="true" weight="bold" />
               {pt("funds.addExpense")}
             </Button>
+            <Button variant="secondary" onClick={() => setKind("payout")}>
+              <BankIcon aria-hidden="true" weight="bold" />
+              {pt("fin.payout.open")}
+            </Button>
             <Button
               variant="outline"
               loading={exporting}
@@ -215,7 +497,7 @@ export default function Funds() {
                   await exportLedger(orgId, eventId);
                   toast(pt("funds.exported"));
                 } catch (err) {
-                  toast(errorMessage(err), "danger");
+                  toast(financeError(err), "danger");
                 } finally {
                   setExporting(false);
                 }
@@ -251,13 +533,13 @@ export default function Funds() {
             format={rupiah}
           />
           <KpiCard
-            label={pt("funds.out")}
+            label={pt("fin.funds.outWithPayout")}
             value={summary.total_out}
             icon={ReceiptIcon}
             format={rupiah}
           />
           <KpiCard
-            label={pt("funds.net")}
+            label={pt("fin.funds.netUndeposited")}
             value={summary.net}
             icon={WalletIcon}
             format={rupiah}
@@ -296,14 +578,22 @@ export default function Funds() {
           ) : null}
         </>
       )}
+      <ReconciliationCard orgId={orgId} />
       <Dialog
         open={kind !== null}
         onOpenChange={(open) => (!open ? setKind(null) : undefined)}
-        title={kind === "expense" ? pt("funds.addExpense") : pt("funds.addSponsor")}
+        title={
+          kind === "payout"
+            ? pt("fin.payout.title")
+            : kind === "expense"
+              ? pt("funds.addExpense")
+              : pt("funds.addSponsor")
+        }
         size="form"
       >
         {kind ? (
           <EntryForm
+            key={kind}
             orgId={orgId}
             kind={kind}
             events={events.data?.items ?? []}
@@ -311,6 +601,14 @@ export default function Funds() {
           />
         ) : null}
       </Dialog>
+      {reverseTarget ? (
+        <ReverseDialog
+          key={reverseTarget.id}
+          orgId={orgId}
+          entry={reverseTarget}
+          onClose={() => setReverseTarget(null)}
+        />
+      ) : null}
     </div>
   );
 }

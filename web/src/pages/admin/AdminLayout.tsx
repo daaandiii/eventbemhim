@@ -1,13 +1,18 @@
 import {
   BuildingsIcon,
+  GoogleLogoIcon,
   type Icon,
+  IdentificationCardIcon,
+  ListChecksIcon,
   PlugsConnectedIcon,
+  ScalesIcon,
   ShieldCheckIcon,
   UsersThreeIcon,
 } from "@phosphor-icons/react";
 import { Suspense } from "react";
 import { Link, Navigate, NavLink, Outlet, useLocation } from "react-router";
-import { useAuth } from "@/auth/store";
+import { logout, useAuth } from "@/auth/store";
+import { GoogleButton } from "@/components/GoogleButton";
 import { PageHeading } from "@/components/PageHeading";
 import { PageLoading } from "@/components/PageLoading";
 import { buttonVariants } from "@/components/ui/button";
@@ -15,13 +20,80 @@ import { t } from "@/copy/id";
 import { pillNavClass } from "@/features/panel/ui";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
+import { useDsrList } from "@/pages/admin/api";
 
-const items: { to: string; label: string; icon: Icon }[] = [
+const items: { to: string; label: string; icon: Icon; badge?: "dsr" }[] = [
   { to: "/admin/pengguna", label: t("nav.admin.users"), icon: UsersThreeIcon },
   { to: "/admin/penyelenggara", label: t("nav.admin.orgs"), icon: BuildingsIcon },
   { to: "/admin/integrasi", label: t("nav.admin.integration"), icon: PlugsConnectedIcon },
+  {
+    to: "/admin/tinjauan-pembayaran",
+    label: t("nav.admin.paymentReview"),
+    icon: ListChecksIcon,
+  },
+  { to: "/admin/rekonsiliasi", label: t("nav.admin.reconcile"), icon: ScalesIcon },
+  {
+    to: "/admin/hak-subjek",
+    label: t("nav.admin.dsr"),
+    icon: IdentificationCardIcon,
+    badge: "dsr",
+  },
   { to: "/admin/audit", label: t("nav.admin.auditVerify"), icon: ShieldCheckIcon },
 ];
+
+/**
+ * Lencana jumlah DSR terbuka di nav (summary dari GET /admin/dsr-requests?status=open, kunci
+ * kueri sama dengan halaman Hak subjek sehingga satu permintaan). Lewat tenggat = rust.
+ */
+function DsrBadge() {
+  const query = useDsrList("open");
+  const summary = query.data?.pages[0]?.summary;
+  if (!summary || summary.open === 0) return null;
+  const overdue = summary.overdue > 0;
+  const label = overdue
+    ? t("admin.nav.dsrOverdue", { n: summary.open, m: summary.overdue })
+    : t("admin.nav.dsrCount", { n: summary.open });
+  return (
+    <span
+      className={cn(
+        "ml-auto inline-flex min-w-6 items-center justify-center rounded-full px-1.5 text-[13px] leading-6 font-extrabold tabular-nums",
+        overdue ? "bg-destructive text-destructive-foreground" : "bg-ink text-ink-foreground",
+      )}
+    >
+      <span aria-hidden="true">{summary.open}</span>
+      <span className="sr-only">{label}</span>
+    </span>
+  );
+}
+
+/** Email admin yang masuk dengan sandi saat ADMIN_REQUIRE_GOOGLE aktif (Me.admin_requires_google). */
+function RequiresGoogle() {
+  usePageTitle(t("admin.requiresGoogle.title"));
+  return (
+    <div className="mx-auto flex w-full max-w-[48rem] flex-col items-start gap-4 px-4 py-12 sm:px-6">
+      <span
+        aria-hidden="true"
+        className="inline-flex size-14 items-center justify-center rounded-lg bg-muted text-primary"
+      >
+        <GoogleLogoIcon weight="bold" className="size-7" />
+      </span>
+      <PageHeading>{t("admin.requiresGoogle.title")}</PageHeading>
+      <p className="max-w-[68ch] text-base text-muted-foreground">
+        {t("admin.requiresGoogle.body")}
+      </p>
+      <div className="flex w-full max-w-sm flex-col gap-3">
+        <GoogleButton returnTo="/app" />
+        <button
+          type="button"
+          className={buttonVariants({ variant: "secondary" })}
+          onClick={() => void logout()}
+        >
+          {t("admin.requiresGoogle.logout")}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 function Forbidden() {
   usePageTitle(t("admin.forbidden.title"));
@@ -57,7 +129,7 @@ export default function AdminLayout() {
   }
   // Hanya admin efektif; role "admin" tanpa email di ADMIN_EMAILS tetap ditolak server (403).
   const isAdmin = user?.is_admin === true;
-  if (!isAdmin) return <Forbidden />;
+  if (!isAdmin) return user?.admin_requires_google ? <RequiresGoogle /> : <Forbidden />;
   return (
     <div className="mx-auto flex w-full max-w-[80rem] flex-col gap-6 px-4 pt-6 pb-12 sm:px-6 md:flex-row md:gap-10 md:pt-10 lg:px-8">
       <div className="flex flex-col gap-4 md:sticky md:top-6 md:w-60 md:shrink-0 md:self-start">
@@ -86,6 +158,7 @@ export default function AdminLayout() {
                 >
                   <item.icon aria-hidden="true" weight="bold" />
                   {item.label}
+                  {item.badge === "dsr" ? <DsrBadge /> : null}
                 </NavLink>
               </li>
             ))}

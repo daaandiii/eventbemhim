@@ -2,20 +2,45 @@ import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router";
-import { api, errorMessage, unwrap } from "@/api/client";
+import { api } from "@/api/client";
 import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/input";
 import { t } from "@/copy/id";
 import { AuthCard, authLinkClass, isEmail } from "@/pages/auth/AuthCard";
+import {
+  authErrorMessage,
+  TurnstileWidget,
+  unwrapWithRetry,
+  useAuthConfig,
+  useRetryLock,
+  useTurnstileToken,
+} from "@/pages/auth/turnstile";
 
 /** /lupa-password: minta kode atur ulang. Respons selalu generik (tidak membocorkan akun). */
 export default function LupaPassword() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string>();
+  const [turnstileError, setTurnstileError] = useState<string>();
+  const { config: authConfig } = useAuthConfig();
+  const siteKey = authConfig.turnstile_site_key;
+  const turnstile = useTurnstileToken();
+  const lock = useRetryLock();
   const mutation = useMutation({
     mutationFn: () =>
-      unwrap(api.POST("/api/v1/auth/forgot-password", { body: { email: email.trim() } })),
+      unwrapWithRetry(
+        api.POST("/api/v1/auth/forgot-password", {
+          body: {
+            email: email.trim(),
+            ...(siteKey && turnstile.token ? { turnstile_token: turnstile.token } : {}),
+          },
+        }),
+      ),
+    onError: (err) => lock.lockFrom(err),
+    // Token Turnstile sekali pakai: reset setelah setiap respons.
+    onSettled: () => {
+      if (siteKey) turnstile.reset();
+    },
   });
 
   const submit = (e: React.FormEvent) => {
@@ -25,6 +50,11 @@ export default function LupaPassword() {
       return;
     }
     setError(undefined);
+    if (siteKey && !turnstile.token) {
+      setTurnstileError(t("auth.turnstile.required"));
+      return;
+    }
+    setTurnstileError(undefined);
     mutation.mutate();
   };
 
@@ -66,14 +96,28 @@ export default function LupaPassword() {
                 />
               )}
             </Field>
-            {mutation.isError ? <Alert tone="danger" title={errorMessage(mutation.error)} /> : null}
+            <TurnstileWidget
+              ref={turnstile.ref}
+              siteKey={siteKey}
+              error={turnstileError}
+              onToken={(token) => {
+                turnstile.setToken(token);
+                if (token) setTurnstileError(undefined);
+              }}
+            />
+            {mutation.isError ? (
+              <Alert tone="danger" title={authErrorMessage(mutation.error)} />
+            ) : null}
             <Button
               type="submit"
               block
+              disabled={lock.locked}
               loading={mutation.isPending}
               loadingText={t("loading.processing")}
             >
-              {t("auth.forgot.submit")}
+              {lock.locked
+                ? t("auth.rateLimited.button", { n: lock.minutesLeft })
+                : t("auth.forgot.submit")}
             </Button>
           </form>
         </>

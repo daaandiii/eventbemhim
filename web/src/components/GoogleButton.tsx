@@ -1,3 +1,7 @@
+import { ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { CopyButton } from "@/components/CopyButton";
+import { Alert } from "@/components/States";
+import { buttonVariants } from "@/components/ui/button";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
 
@@ -82,7 +86,80 @@ export function GoogleButton({
   );
 }
 
-/** Deteksi in-app browser (Instagram, FBAN/FBAV, Line, TikTok, WhatsApp) dari user agent. */
+/**
+ * Deteksi in-app browser dari user agent: Instagram, FBAN/FBAV, Line, TikTok, WhatsApp, dan
+ * Android WebView generik (penanda "; wv)", dipakai banyak aplikasi lain). Google menolak OAuth
+ * di WebView sehingga tombol Google dinonaktifkan dan pengguna diarahkan ke peramban.
+ */
 export function isInAppBrowser(ua: string): boolean {
-  return /Instagram|FBAN|FBAV|FB_IAB|\bLine\/|TikTok|musical_ly|Bytedance|WhatsApp/i.test(ua);
+  return /Instagram|FBAN|FBAV|FB_IAB|\bLine\/|TikTok|musical_ly|Bytedance|WhatsApp|; wv\)/i.test(
+    ua,
+  );
+}
+
+export type InAppPlatform = "android" | "ios" | "other";
+
+/** Platform untuk langkah keluar dari in-app browser. iPadOS baru melapor sebagai Macintosh. */
+export function inAppPlatform(ua: string): InAppPlatform {
+  if (/Android/i.test(ua)) return "android";
+  if (/iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && /Mobile/i.test(ua))) return "ios";
+  return "other";
+}
+
+/**
+ * URL intent:// Android yang membuka alamat yang sama di Chrome. Bila Chrome tidak terpasang,
+ * browser_fallback_url membuka alamat aslinya.
+ */
+export function chromeIntentUrl(href: string): string {
+  const url = new URL(href);
+  const scheme = url.protocol.replace(":", "");
+  return `intent://${url.host}${url.pathname}${url.search}${url.hash}#Intent;scheme=${scheme};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(href)};end`;
+}
+
+/**
+ * Peringatan in-app browser (BL-71): Android mendapat tombol "Buka di Chrome" (intent://) plus
+ * salin tautan; iOS dan lainnya salin tautan untuk ditempel di Safari/Chrome.
+ */
+export function InAppBrowserNotice({
+  context = "login",
+  ua = typeof navigator === "undefined" ? "" : navigator.userAgent,
+  href = typeof window === "undefined" ? "" : window.location.href,
+  className,
+}: {
+  context?: "login" | "link";
+  ua?: string;
+  href?: string;
+  className?: string;
+}) {
+  const platform = inAppPlatform(ua);
+  const step =
+    platform === "android"
+      ? t("auth.inApp.stepAndroid")
+      : platform === "ios"
+        ? t("auth.inApp.stepIos")
+        : t("auth.inApp.stepOther");
+  let intent: string | null = null;
+  if (platform === "android" && href) {
+    try {
+      intent = chromeIntentUrl(href);
+    } catch {
+      intent = null;
+    }
+  }
+  return (
+    <Alert tone="warning" title={t("auth.inApp.title")} className={className}>
+      <p>
+        {context === "link" ? t("auth.inApp.reasonLink") : t("auth.inApp.reasonLogin")} {step}
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {intent ? (
+          <a href={intent} className={buttonVariants({ variant: "teal", size: "md" })}>
+            <ArrowSquareOutIcon aria-hidden="true" weight="bold" />
+            {t("auth.inApp.openChrome")}
+          </a>
+        ) : null}
+        <CopyButton value={href} label={t("auth.inApp.copy")} copiedLabel={t("btn.linkCopied")} />
+      </div>
+    </Alert>
+  );
 }

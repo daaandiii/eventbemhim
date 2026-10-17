@@ -18,6 +18,6 @@ export const config = {
   privacyNotice: { version: "1.0", date: "2026-10-17" },
   passwordMin: 10,
   otpResendSeconds: 60,
-  /** CERT_OFFICIAL=false: banner sandbox tampil di semua halaman. */
+  /** CERT_OFFICIAL: penanda sertifikat resmi. Banner sandbox tidak lagi bergantung pada ini, melainkan pada payment_mode dari server (GET /payments/mode). */
   certOfficial: env.VITE_CERT_OFFICIAL === "true",
 } as const;

@@ -9,14 +9,12 @@ import {
   ProhibitIcon,
   TicketIcon,
   UsersThreeIcon,
-  WarningCircleIcon,
   WarningIcon,
   XCircleIcon,
 } from "@phosphor-icons/react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { ApiError, api, errorMessage, unwrap } from "@/api/client";
+import { ApiError } from "@/api/client";
 import { useEvent } from "@/api/queries";
 import type { EventDetail as EventDetailType } from "@/api/types";
 import { useAuth } from "@/auth/store";
@@ -27,15 +25,23 @@ import { Perforation } from "@/components/Perforation";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
 import { DemoChip, StatusBadge } from "@/components/StatusBadge";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog } from "@/components/ui/dialog";
-import { Checkbox, Field, Input } from "@/components/ui/input";
-import { config } from "@/config";
 import { t } from "@/copy/id";
 import { type EventCta, eventCta } from "@/features/journey/journey";
 import { formatDateLong, formatDateTime, formatRupiah, formatTimeRange } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
 import { RingPattern } from "@/pages/Beranda";
+import {
+  CancelledNotice,
+  ContactSection,
+  PosterBlock,
+  Prose,
+  ShareButton,
+} from "@/pages/event/sections";
+
+/** Dialog daftar dimuat hanya saat dibuka (atau diprefetch saat CTA disentuh). */
+const loadRegisterDialog = () => import("@/pages/event/RegisterDialog");
+const RegisterDialog = lazy(loadRegisterDialog);
 
 const shell = "mx-auto w-full max-w-[72rem] px-4 sm:px-6 lg:px-8";
 
@@ -56,21 +62,6 @@ function Band({ children }: { children: ReactNode }) {
         {children}
       </div>
     </section>
-  );
-}
-
-/** Deskripsi "Markdown terbatas" dirender sebagai paragraf teks biasa (tanpa HTML). */
-function Prose({ text }: { text: string }) {
-  return (
-    <div className="flex max-w-[68ch] flex-col gap-4 text-lg leading-relaxed">
-      {text
-        .split(/\n{2,}/)
-        .map((para) => para.trim())
-        .filter(Boolean)
-        .map((para) => (
-          <p key={para.slice(0, 32)}>{para}</p>
-        ))}
-    </div>
   );
 }
 
@@ -169,7 +160,17 @@ function EventDetailView({ event }: { event: EventDetailType }) {
   const { status } = useAuth();
   const navigate = useNavigate();
   const [registerOpen, setRegisterOpen] = useState(false);
-  const cta = eventCta(event, { authenticated: status === "authenticated", formatDateTime });
+  // Event batal dikenali dari status atau cancelled_at (toleran bila salah satu terlambat terisi).
+  const cancelled = event.status === "cancelled" || Boolean(event.cancelled_at);
+  const cta: EventCta = cancelled
+    ? {
+        key: "cta.eventCancelled",
+        label: t("cta.eventCancelled"),
+        enabled: false,
+        action: { type: "none" },
+      }
+    : eventCta(event, { authenticated: status === "authenticated", formatDateTime });
+  const prefetchDialog = cta.action.type === "register" ? loadRegisterDialog : undefined;
 
   const onCta = () => {
     const a = cta.action;
@@ -196,7 +197,6 @@ function EventDetailView({ event }: { event: EventDetailType }) {
 
   const price = event.is_free ? t("event.free") : formatRupiah(event.price_idr);
   const phase = eventPhase(event);
-  const cancelled = event.status === "cancelled";
   const ended = !cancelled && (event.status === "closed" || phase === "ended");
   const live = !cancelled && !ended && phase === "live";
   const tileTone: DateTileTone = cancelled || ended ? "neutral" : live ? "spark" : "card";
@@ -232,6 +232,7 @@ function EventDetailView({ event }: { event: EventDetailType }) {
                   {event.summary}
                 </p>
               ) : null}
+              <ShareButton event={event} className="mt-5" />
             </div>
           </div>
         </div>
@@ -239,6 +240,8 @@ function EventDetailView({ event }: { event: EventDetailType }) {
 
       <div className={cn(shell, "pt-8 md:pt-10 lg:grid lg:grid-cols-12 lg:gap-8")}>
         <div className="flex flex-col gap-8 lg:col-span-8">
+          {cancelled ? <CancelledNotice event={event} /> : null}
+          <PosterBlock event={event} />
           <div className="rounded-3xl bg-card p-5 text-card-foreground shadow-card md:p-7">
             {/* Satu div per grup dt/dd langsung di bawah dl (aturan axe dlitem); ikon ada di dalam dt. */}
             <dl className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
@@ -286,6 +289,7 @@ function EventDetailView({ event }: { event: EventDetailType }) {
               <Prose text={event.description} />
             </section>
           ) : null}
+          <ContactSection contact={event.contact} />
         </div>
 
         <aside className="hidden lg:col-span-4 lg:block">
@@ -313,7 +317,7 @@ function EventDetailView({ event }: { event: EventDetailType }) {
             </div>
             <Perforation />
             <div className="px-6 pt-3 pb-6">
-              <CtaBlock cta={cta} onClick={onCta} />
+              <CtaBlock cta={cta} onClick={onCta} onIntent={prefetchDialog} />
             </div>
           </div>
         </aside>
@@ -330,13 +334,15 @@ function EventDetailView({ event }: { event: EventDetailType }) {
             </p>
           </div>
           <div className="min-w-0 flex-1">
-            <CtaBlock cta={cta} onClick={onCta} compact />
+            <CtaBlock cta={cta} onClick={onCta} onIntent={prefetchDialog} compact />
           </div>
         </div>
       </div>
 
       {registerOpen ? (
-        <RegisterDialog event={event} open={registerOpen} onOpenChange={setRegisterOpen} />
+        <Suspense fallback={null}>
+          <RegisterDialog event={event} open={registerOpen} onOpenChange={setRegisterOpen} />
+        </Suspense>
       ) : null}
     </article>
   );
@@ -345,10 +351,13 @@ function EventDetailView({ event }: { event: EventDetailType }) {
 function CtaBlock({
   cta,
   onClick,
+  onIntent,
   compact = false,
 }: {
   cta: EventCta;
   onClick: () => void;
+  /** Prefetch chunk dialog saat pointer/fokus mendekati CTA. */
+  onIntent?: () => unknown;
   compact?: boolean;
 }) {
   return (
@@ -358,6 +367,8 @@ function CtaBlock({
         size={compact ? "md" : "lg"}
         block
         onClick={cta.enabled ? onClick : undefined}
+        onPointerEnter={onIntent ? () => void onIntent() : undefined}
+        onFocus={onIntent ? () => void onIntent() : undefined}
         aria-disabled={cta.enabled ? undefined : true}
         className={cn(
           "h-auto text-center leading-tight whitespace-normal",
@@ -368,139 +379,5 @@ function CtaBlock({
       </Button>
       {cta.help ? <p className="text-sm text-muted-foreground">{cta.help}</p> : null}
     </div>
-  );
-}
-
-type RegisterErrors = Partial<Record<"consent" | "age" | "npm" | "form", string>>;
-
-/** Form persetujuan PDP sebelum mendaftar (PLAN §8.4, MICROCOPY §14). Checkbox tidak tercentang. */
-function RegisterDialog({
-  event,
-  open,
-  onOpenChange,
-}: {
-  event: EventDetailType;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const [consent, setConsent] = useState(false);
-  const [age, setAge] = useState(false);
-  const [promo, setPromo] = useState(false);
-  const { user } = useAuth();
-  const [npm, setNpm] = useState(user?.npm ?? "");
-  const [errors, setErrors] = useState<RegisterErrors>({});
-
-  const mutation = useMutation({
-    mutationFn: () =>
-      unwrap(
-        api.POST("/api/v1/events/{eventId}/registrations", {
-          params: { path: { eventId: event.id } },
-          body: {
-            adult_confirmed: age,
-            privacy_notice_version: config.privacyNotice.version,
-            promotion_consent: promo,
-            npm: event.requires_npm ? npm : undefined,
-          },
-        }),
-      ),
-    onSuccess: async (reg) => {
-      await queryClient.invalidateQueries({ queryKey: ["me"] });
-      await queryClient.invalidateQueries({ queryKey: ["event", event.slug] });
-      onOpenChange(false);
-      navigate(`/app/pendaftaran/${reg.id}`);
-    },
-    onError: (err) => setErrors({ form: errorMessage(err) }),
-  });
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    const next: RegisterErrors = {};
-    if (!consent) next.consent = t("consent.error.required");
-    if (!age) next.age = t("consent.error.age");
-    if (event.requires_npm) {
-      if (!npm.trim()) next.npm = t("val.required", { label: t("consent.npmLabel") });
-      else if (!/^\d+$/.test(npm.trim())) next.npm = t("val.npm");
-    }
-    setErrors(next);
-    if (Object.keys(next).length === 0) mutation.mutate();
-  };
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange} title={t("consent.title")} size="form">
-      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <p className="text-base text-muted-foreground">
-          {t("consent.body", {
-            PDP_CONTROLLER_NAME: config.pdpControllerName,
-            npm: event.requires_npm ? ", NPM" : "",
-            hp: "",
-          })}
-        </p>
-        {event.requires_npm ? (
-          <Field label={t("consent.npmLabel")} help={t("profile.npmHelp")} error={errors.npm}>
-            {(props) => (
-              <Input
-                {...props}
-                inputMode="numeric"
-                autoComplete="off"
-                value={npm}
-                onChange={(e) => setNpm(e.target.value)}
-              />
-            )}
-          </Field>
-        ) : null}
-        <div className="flex flex-col rounded-2xl bg-background px-4 py-2">
-          <Checkbox
-            checked={consent}
-            onChange={(e) => setConsent(e.target.checked)}
-            error={errors.consent}
-            label={t("consent.required", {
-              versi: config.privacyNotice.version,
-              tanggal: formatDateLong(`${config.privacyNotice.date}T00:00:00+07:00`),
-            })}
-          />
-          <Checkbox
-            checked={age}
-            onChange={(e) => setAge(e.target.checked)}
-            error={errors.age}
-            label={t("consent.age")}
-          />
-          <Checkbox
-            checked={promo}
-            onChange={(e) => setPromo(e.target.checked)}
-            label={t("consent.promo", { penyelenggara: event.org.name })}
-          />
-        </div>
-        <p className="text-sm text-muted-foreground">
-          {t("consent.note")}{" "}
-          <Link
-            to="/privasi"
-            target="_blank"
-            className="font-bold text-primary underline decoration-2 underline-offset-4 hover:text-primary-hover"
-          >
-            {t("consent.link")}
-          </Link>
-        </p>
-        {errors.form ? (
-          <p role="alert" className="flex items-start gap-2 text-sm text-destructive">
-            <WarningCircleIcon
-              aria-hidden="true"
-              weight="bold"
-              className="mt-0.5 size-4 shrink-0"
-            />
-            {errors.form}
-          </p>
-        ) : null}
-        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-          <Button variant="secondary" onClick={() => onOpenChange(false)}>
-            {t("btn.cancel")}
-          </Button>
-          <Button type="submit" loading={mutation.isPending} loadingText={t("loading.processing")}>
-            {event.is_free ? t("consent.submitFree") : t("consent.submitPaid")}
-          </Button>
-        </div>
-      </form>
-    </Dialog>
   );
 }

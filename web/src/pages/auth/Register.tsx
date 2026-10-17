@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
-import { api, errorMessage, unwrap } from "@/api/client";
+import { api } from "@/api/client";
 import { Alert } from "@/components/States";
 import { Button } from "@/components/ui/button";
 import { Checkbox, ErrorSummary, Field, Input, PasswordInput } from "@/components/ui/input";
@@ -9,8 +9,18 @@ import { config } from "@/config";
 import { t } from "@/copy/id";
 import { formatDateLong } from "@/lib/idfmt";
 import { AuthCard, authLinkClass, isEmail } from "@/pages/auth/AuthCard";
+import {
+  authErrorMessage,
+  TurnstileWidget,
+  unwrapWithRetry,
+  useAuthConfig,
+  useRetryLock,
+  useTurnstileToken,
+} from "@/pages/auth/turnstile";
 
-type Errors = Partial<Record<"name" | "email" | "password" | "consent" | "age", string>>;
+type Errors = Partial<
+  Record<"name" | "email" | "password" | "consent" | "age" | "turnstile", string>
+>;
 
 /** /register: buat akun dengan persetujuan PDP terpisah, tidak tercentang (PLAN §8.4). */
 export default function Register() {
@@ -23,10 +33,14 @@ export default function Register() {
   const [age, setAge] = useState(false);
   const [promo, setPromo] = useState(false);
   const [errors, setErrors] = useState<Errors>({});
+  const { config: authConfig } = useAuthConfig();
+  const siteKey = authConfig.turnstile_site_key;
+  const turnstile = useTurnstileToken();
+  const lock = useRetryLock();
 
   const mutation = useMutation({
     mutationFn: () =>
-      unwrap(
+      unwrapWithRetry(
         api.POST("/api/v1/auth/register", {
           body: {
             full_name: name.trim(),
@@ -35,6 +49,7 @@ export default function Register() {
             adult_confirmed: age,
             privacy_notice_version: config.privacyNotice.version,
             promotion_consent: promo,
+            ...(siteKey && turnstile.token ? { turnstile_token: turnstile.token } : {}),
           },
         }),
       ),
@@ -42,6 +57,11 @@ export default function Register() {
       navigate(`/verifikasi-email?email=${encodeURIComponent(email.trim())}`, {
         state: { sentAt: Date.now() },
       });
+    },
+    onError: (error) => lock.lockFrom(error),
+    // Token Turnstile sekali pakai: reset setelah setiap respons.
+    onSettled: () => {
+      if (siteKey) turnstile.reset();
     },
   });
 
@@ -55,6 +75,7 @@ export default function Register() {
       next.password = t("val.passwordMin", { min: config.passwordMin });
     if (!consent) next.consent = t("consent.error.required");
     if (!age) next.age = t("consent.error.age");
+    if (siteKey && !turnstile.token) next.turnstile = t("auth.turnstile.required");
     setErrors(next);
     if (Object.keys(next).length > 0) {
       requestAnimationFrame(() => summaryRef.current?.focus());
@@ -70,6 +91,7 @@ export default function Register() {
       ["reg-password", errors.password],
       ["reg-consent", errors.consent],
       ["reg-age", errors.age],
+      ["reg-turnstile", errors.turnstile],
     ] as const
   )
     .filter(([, message]) => Boolean(message))
@@ -165,14 +187,28 @@ export default function Register() {
             </Link>
           </p>
         </fieldset>
-        {mutation.isError ? <Alert tone="danger" title={errorMessage(mutation.error)} /> : null}
+        <div id="reg-turnstile" tabIndex={-1} className="empty:hidden">
+          <TurnstileWidget
+            ref={turnstile.ref}
+            siteKey={siteKey}
+            error={errors.turnstile}
+            onToken={(token) => {
+              turnstile.setToken(token);
+              if (token) setErrors((prev) => ({ ...prev, turnstile: undefined }));
+            }}
+          />
+        </div>
+        {mutation.isError ? <Alert tone="danger" title={authErrorMessage(mutation.error)} /> : null}
         <Button
           type="submit"
           block
+          disabled={lock.locked}
           loading={mutation.isPending}
           loadingText={t("loading.processing")}
         >
-          {t("auth.register.submit")}
+          {lock.locked
+            ? t("auth.rateLimited.button", { n: lock.minutesLeft })
+            : t("auth.register.submit")}
         </Button>
       </form>
     </AuthCard>

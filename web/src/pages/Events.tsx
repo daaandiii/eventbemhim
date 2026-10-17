@@ -175,7 +175,7 @@ export default function Events() {
             <ul className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
               {items.map((event) => (
                 <li key={event.id} className="grid">
-                  <EventCard event={event} />
+                  <EventCard event={event} headingLevel="h2" />
                 </li>
               ))}
             </ul>

@@ -1,5 +1,12 @@
-import { ArrowLeftIcon, ClockCounterClockwiseIcon, ShieldCheckIcon } from "@phosphor-icons/react";
-import { useNavigate, useParams } from "react-router";
+import {
+  ArrowLeftIcon,
+  ClockCounterClockwiseIcon,
+  HandCoinsIcon,
+  ReceiptIcon,
+  ShieldCheckIcon,
+} from "@phosphor-icons/react";
+import { useState } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { PageHeading } from "@/components/PageHeading";
 import { Perforation } from "@/components/Perforation";
 import { EmptyState, ErrorState, LoadingBlock } from "@/components/States";
@@ -15,20 +22,41 @@ import {
   regStatusLabel,
   ticketStatusLabel,
 } from "@/features/panel/format";
+import { RegistrationEmailStatus } from "@/features/panel/participants/EmailStatus";
+import { paymentMethodLabel } from "@/features/panel/participants/format";
+import { ManualPaymentDialog } from "@/features/panel/participants/ManualPaymentDialog";
 import type { P360Registration, TimelineItem } from "@/features/panel/types";
-import { Card, Section } from "@/features/panel/ui";
+import { Card, Section, textLinkClass } from "@/features/panel/ui";
 import { formatDateTime, formatRupiah } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
 import { cn } from "@/lib/utils";
-import { useOrgId } from "@/pages/panel/guard";
+import { panelPath, useOrgId } from "@/pages/panel/guard";
 
 const dtClass = "text-[13px] leading-5 font-semibold text-muted-foreground";
 const ddClass = "mt-0.5 font-semibold text-foreground";
 
-/** Kartu status satu pendaftaran, bermotif tiket: event + journey, perforasi, rincian sumber. */
-function StatusCard({ item }: { item: P360Registration }) {
+/**
+ * Kartu status satu pendaftaran, bermotif tiket: event + journey, perforasi, rincian sumber,
+ * status email, kuitansi untuk pembayaran lunas, dan pembayaran manual bila menunggu bayar.
+ */
+function StatusCard({
+  item,
+  orgId,
+  participantName,
+}: {
+  item: P360Registration;
+  orgId: string;
+  participantName: string;
+}) {
   const reg = item.registration;
   const pay = item.payments[0];
+  // Kuitansi tersedia untuk pembayaran yang pernah lunas (paid_at), termasuk yang kemudian
+  // berganti status (mis. REFUNDED dari pengecualian); RECEIPT_NOT_AVAILABLE ditangani halaman kuitansi.
+  const paidPayment = item.payments.find(
+    (p) => Boolean((p as { paid_at?: string | null }).paid_at) || p.status.toUpperCase() === "PAID",
+  );
+  const canManual = reg.status === "pending_payment" && reg.amount_idr > 0;
+  const [manualOpen, setManualOpen] = useState(false);
   return (
     <article className="flex flex-col overflow-hidden rounded-3xl bg-card shadow-card">
       <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 pb-3 md:px-6">
@@ -49,7 +77,7 @@ function StatusCard({ item }: { item: P360Registration }) {
           <dt className={dtClass}>{pt("p360.payment")}</dt>
           <dd className={ddClass}>
             {pay
-              ? `${paymentStatusLabel(pay.status)} ${pay.method}, ${formatRupiah(pay.total_idr)}${
+              ? `${paymentStatusLabel(pay.status)} ${paymentMethodLabel(pay.method)}, ${formatRupiah(pay.total_idr)}${
                   pay.simulated ? ` (${t("status.payment.simulated")})` : ""
                 }`
               : reg.amount_idr === 0
@@ -93,6 +121,38 @@ function StatusCard({ item }: { item: P360Registration }) {
           </dd>
         </div>
       </dl>
+      {paidPayment || canManual ? (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-5 pb-4 md:px-6">
+          {paidPayment ? (
+            <Link
+              to={panelPath(orgId, `pembayaran/${paidPayment.id}/kuitansi`)}
+              className={textLinkClass}
+            >
+              <ReceiptIcon aria-hidden="true" weight="bold" className="size-5" />
+              {pt("pp.receipt.open")}
+            </Link>
+          ) : null}
+          {canManual ? (
+            <Button variant="outline" size="sm" onClick={() => setManualOpen(true)}>
+              <HandCoinsIcon aria-hidden="true" />
+              {pt("pp.manual.open")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="border-t border-border px-5 pt-4 pb-5 md:px-6 md:pb-6">
+        <RegistrationEmailStatus orgId={orgId} registrationId={reg.id} />
+      </div>
+      {canManual ? (
+        <ManualPaymentDialog
+          open={manualOpen}
+          onOpenChange={setManualOpen}
+          orgId={orgId}
+          eventId={reg.event.id}
+          registrationId={reg.id}
+          participantName={participantName}
+        />
+      ) : null}
     </article>
   );
 }
@@ -195,7 +255,12 @@ export default function Participant360() {
           <Section title={pt("p360.status")}>
             <div className="grid gap-4 lg:grid-cols-2">
               {data.data.registrations.map((r) => (
-                <StatusCard key={r.registration.id} item={r} />
+                <StatusCard
+                  key={r.registration.id}
+                  item={r}
+                  orgId={orgId}
+                  participantName={data.data.user.full_name}
+                />
               ))}
             </div>
           </Section>

@@ -10,6 +10,8 @@ import { pt } from "@/copy/panel";
 import { useCreateEvent, useOrgEvents } from "@/features/panel/api";
 import { EventStatusBadge } from "@/features/panel/components";
 import { EventForm } from "@/features/panel/EventForm";
+import { useOrgContact } from "@/features/panel/event/api";
+import { eventWarnings } from "@/features/panel/event/warnings";
 import type { EventStatus, OrgEvent } from "@/features/panel/types";
 import { fieldLabelClass, PageHeader, selectClass, tableLinkClass } from "@/features/panel/ui";
 import { formatDateTime, formatNumber, formatRupiah } from "@/lib/idfmt";
@@ -28,6 +30,7 @@ export default function Events() {
   const [creating, setCreating] = useState(false);
   const events = useOrgEvents(orgId, status);
   const create = useCreateEvent(orgId);
+  const orgContact = useOrgContact(creating ? orgId : "");
 
   const columns: Column<OrgEvent>[] = [
     {
@@ -109,11 +112,16 @@ export default function Events() {
             submitLabel={pt("event.form.saveDraft")}
             pending={create.isPending}
             onCancel={() => setCreating(false)}
+            orgContact={orgContact.data}
+            orgContactLoading={orgContact.isPending && orgContact.fetchStatus !== "idle"}
             onSubmit={async (input) => {
               const created = await create.mutateAsync(input);
               toast(pt("event.created"));
               setCreating(false);
-              navigate(panelPath(orgId, `events/${created.id}`));
+              // Peringatan non-blokir (mis. harga di bawah Rp10.000) tampil di ringkasan event.
+              navigate(panelPath(orgId, `events/${created.id}`), {
+                state: { warnings: eventWarnings(created) },
+              });
             }}
           />
         ) : null}

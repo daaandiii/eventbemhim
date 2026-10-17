@@ -19,11 +19,11 @@ export const CHANNEL_GROUP_ORDER: readonly ChannelGroupKey[] = [
 ];
 
 /**
- * Field opsional backend baru yang belum ada di schema.d.ts hasil generate: group_key per kanal
- * (qris | va | ewallet | retail | other). Tipe lokal ini menerima respons lama (tanpa group_key)
- * maupun baru; payment_mode di daftar kanal tidak dibaca di sini.
+ * group_key per kanal (qris | va | ewallet | retail | other) kini ada di schema.d.ts sebagai enum.
+ * Tipe lokal sengaja melonggarkannya ke string agar respons lama (tanpa group_key) maupun nilai
+ * tak dikenal tetap diterima; payment_mode di daftar kanal tidak dibaca di sini.
  */
-export type CheckoutChannel = PaymentChannel & { group_key?: string | null };
+export type CheckoutChannel = Omit<PaymentChannel, "group_key"> & { group_key?: string | null };
 
 type GroupFields = Pick<CheckoutChannel, "code" | "group" | "group_key">;
 
@@ -95,9 +95,9 @@ function num(value: unknown): number | undefined {
 }
 
 /** Estimasi biaya peserta: pakai fee_customer_idr dari server bila ada (sama untuk semua grup). */
-export function channelFee(channel: PaymentChannel, amount: number): number {
+export function channelFee(channel: CheckoutChannel, amount: number): number {
   if (typeof channel.fee_customer_idr === "number") return channel.fee_customer_idr;
-  const legacy = channel as PaymentChannel & LegacyChannel;
+  const legacy = channel as CheckoutChannel & LegacyChannel;
   const flat = num(channel.fee_flat_idr) ?? num(legacy.fee_flat) ?? 0;
   const percent = num(channel.fee_percent) ?? 0;
   return Math.ceil(flat + (amount * percent) / 100);

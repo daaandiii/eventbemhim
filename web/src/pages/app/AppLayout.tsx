@@ -13,6 +13,18 @@ import { useAuth } from "@/auth/store";
 import { PageLoading } from "@/components/PageLoading";
 import { t } from "@/copy/id";
 import { cn } from "@/lib/utils";
+import { CONSENT_PATH, consentGateHref, needsConsent } from "@/pages/auth/returnTo";
+
+/** Dipindah ke returnTo.ts agar dipakai juga oleh gerbang /panel; diekspor ulang di sini. */
+export { needsConsent };
+
+/**
+ * Rute /app yang tetap terbuka saat persetujuan diminta: halaman persetujuan itu sendiri dan
+ * Profil (keluar dan hapus akun tidak boleh terhalang). /privasi dan /syarat di luar /app.
+ */
+function consentExempt(pathname: string): boolean {
+  return pathname === CONSENT_PATH || pathname.startsWith("/app/profil");
+}
 
 type NavItem = {
   to: string;
@@ -48,10 +60,11 @@ const BODY_NAV_SPACE = "max-md:pb-[calc(4rem+env(safe-area-inset-bottom))]";
  * (aktif = pil putih, teks teal tua, ikon terisi). HP: bilah bawah putih 5 item; aktif = ikon
  * ink di pil lime + label tebal ink, jadi keadaan tidak dibawa warna saja (NavLink juga memberi
  * aria-current="page"). Pita judul dan lebar konten (maks 48rem) diatur AppPage di tiap
- * halaman. Tamu dialihkan ke /login?next=.
+ * halaman. Tamu dialihkan ke /login?next=. Akun yang belum menyetujui pemberitahuan privasi versi
+ * berlaku (atau belum konfirmasi usia) dialihkan ke /app/persetujuan?return_to=.
  */
 export default function AppLayout() {
-  const { status } = useAuth();
+  const { status, user } = useAuth();
   const location = useLocation();
   // SSE hanya mempercepat; polling di halaman tetap jalur utama (PLAN §4g).
   useLiveInvalidation();
@@ -63,6 +76,10 @@ export default function AppLayout() {
   if (status === "anonymous") {
     const next = `${location.pathname}${location.search}`;
     return <Navigate to={`/login?next=${encodeURIComponent(next)}`} replace />;
+  }
+  if (needsConsent(user) && !consentExempt(location.pathname)) {
+    const here = `${location.pathname}${location.search}${location.hash}`;
+    return <Navigate to={consentGateHref(here)} replace />;
   }
   const lit = (item: NavItem, isActive: boolean) =>
     isActive || Boolean(item.section && location.pathname.startsWith(item.section));

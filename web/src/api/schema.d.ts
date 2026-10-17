@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * Daftar akun (selalu 202)
-         * @description Selalu 202 dengan pesan generik. Email yang sudah terdaftar menerima email "akun sudah ada" dan akunnya tidak diubah.
+         * @description Selalu 202 dengan pesan generik. Email yang sudah terdaftar menerima email "akun sudah ada" dan akunnya tidak diubah. Dibatasi per jaringan pengunjung (prefix IP /24 atau /48, termasuk rentang IP Cloudflare; bawaan 60/jam, AUTH_RATE_REGISTER_PER_HOUR) dengan 429 `RATE_LIMITED` + Retry-After. Yang dihitung hanya permintaan yang lolos validasi isian, Turnstile, dan versi pemberitahuan privasi (422/400 tidak memakai kuota); jaringan yang kuotanya habis ditolak sebelum token Turnstile diverifikasi. Bila Turnstile aktif (lihat GET /api/v1/auth/config), `turnstile_token` wajib; token kosong, salah, atau kedaluwarsa = 400 `TURNSTILE_FAILED` (Cloudflare tidak terjangkau = diloloskan). 503 `AUTH_UNAVAILABLE` + Retry-After bila slot hash sandi (argon2id) server sedang penuh.
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -37,7 +37,7 @@ export interface paths {
         put?: never;
         /**
          * Masuk dengan email dan sandi
-         * @description Pesan gagal generik + hash argon2 dummy. Throttle 10 gagal/15 menit per akun. Akun belum terverifikasi tidak bisa masuk.
+         * @description Pesan gagal generik + hash argon2 dummy. Throttle 10 gagal/15 menit per (akun, jaringan pengunjung) sehingga kegagalan dari jaringan lain tidak mengunci pemilik akun, ditambah rem global 50 gagal/15 menit per akun; keduanya 429 `LOGIN_THROTTLED` + Retry-After (sisa jendela). Akun belum terverifikasi tidak bisa masuk. Saat DEMO_MODE=false akun demo (is_demo) ditolak dengan 401 generik yang sama, dan sandi yang sama dengan DEMO_PASSWORD (sandi bersama akun buatan seed, termasuk admin) diperlakukan seperti sandi salah untuk akun mana pun; login Google dan sandi pribadi hasil atur ulang sandi tetap bisa dipakai. 503 `AUTH_UNAVAILABLE` + Retry-After (bukan 401, tidak dihitung throttle) bila slot verifikasi sandi (argon2id) server sedang penuh. Bila ADMIN_REQUIRE_GOOGLE=true, sesi hasil login sandi tidak pernah admin (`user.admin_requires_google` = true untuk email ADMIN_EMAILS).
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -59,7 +59,7 @@ export interface paths {
         put?: never;
         /**
          * Rotasi refresh token
-         * @description Memakai cookie `__Host-ebh_rt`. Rotasi + deteksi reuse (jendela 20 dtk); reuse mencabut seluruh family.
+         * @description Memakai cookie `__Host-ebh_rt`. Rotasi + deteksi reuse (jendela 20 dtk); reuse mencabut seluruh family. Saat DEMO_MODE=false refresh akun demo (is_demo) ditolak 401. Sesi akun ADMIN_EMAILS berakhir ADMIN_REFRESH_TTL (bawaan 12 jam) sejak login dan tidak diperpanjang rotasi; akun lain 14 hari bergeser. Access token membawa klaim `am` (metode masuk family: password|google).
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -145,7 +145,7 @@ export interface paths {
         put?: never;
         /**
          * Kirim ulang OTP verifikasi
-         * @description Selalu 202. Dibatasi 3/jam/alamat.
+         * @description Selalu 202. Dibatasi 3/jam/alamat dan per jaringan pengunjung (bawaan 30/jam, AUTH_RATE_RESEND_PER_HOUR; 429 `RATE_LIMITED`); hanya permintaan dengan email valid yang dihitung. Tidak memakai Turnstile; `turnstile_token` diabaikan.
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -167,7 +167,7 @@ export interface paths {
         put?: never;
         /**
          * Minta OTP reset sandi
-         * @description Selalu 202 dengan pesan generik.
+         * @description Selalu 202 dengan pesan generik. Dibatasi per jaringan pengunjung (bawaan 30/jam, AUTH_RATE_FORGOT_PER_HOUR; 429 `RATE_LIMITED`); hanya permintaan yang lolos validasi email dan Turnstile yang dihitung. Bila Turnstile aktif, `turnstile_token` wajib (400 `TURNSTILE_FAILED`).
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -189,7 +189,7 @@ export interface paths {
         put?: never;
         /**
          * Reset sandi dengan OTP
-         * @description Mencabut semua sesi dan menaikkan token_version. Tidak membuat sesi.
+         * @description Mencabut semua sesi dan menaikkan token_version. Tidak membuat sesi. 503 `AUTH_UNAVAILABLE` + Retry-After bila slot hash sandi (argon2id) server sedang penuh.
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
@@ -260,6 +260,28 @@ export interface paths {
          *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
          */
         post: operations["googleUnlink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Konfigurasi publik halaman masuk dan daftar
+         * @description Site key Cloudflare Turnstile (null bila server tidak memverifikasi Turnstile; widget tampil hanya bila terisi), ketersediaan login Google, dan DEMO_MODE yang dibaca api (skrip demo memeriksa api sudah dibuat ulang setelah .env diubah). Tanpa data pribadi.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi.
+         */
+        get: operations["getAuthConfig"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -440,6 +462,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Setujui pemberitahuan privasi (dan konfirmasi usia)
+         * @description Mencatat persetujuan pemberitahuan privasi versi yang berlaku ke consents, beserta konfirmasi usia (purpose adult_confirmation, mengisi adult_confirmed_at) bila akun belum punya. Dipakai saat `Me.privacy_consent_required` atau `Me.adult_confirmation_required` bernilai true, mis. setelah login Google pertama. Idempoten: persetujuan yang sudah aktif tidak ditulis ulang. Pendaftaran event tetap meminta persetujuan sendiri. 422 `CONSENT_REQUIRED` (versi kosong), `NOTICE_OUTDATED` (bukan versi berlaku), `NOTICE_VERSION_UNKNOWN`, `ADULT_CONFIRMATION_REQUIRED`.
+         *
+         *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
+         */
+        post: operations["grantConsent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/consents/{purpose}/withdraw": {
         parameters: {
             query?: never;
@@ -460,6 +504,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/email/unsubscribe/{token}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status langganan email informasi event (tautan berhenti berlangganan)
+         * @description Untuk halaman konfirmasi berhenti berlangganan: status consent promotion terbaru pemilik token dan alamat yang dimasking. Tidak mengubah apa pun (aman dari pemindai tautan). Token pribadi dari email promosi (HMAC, tanpa PII, tanpa masa berlaku); token rusak atau akun sudah dihapus 404. 503 `UNSUBSCRIBE_UNAVAILABLE` bila AUTH_CODE_KEY belum diisi.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi (token di path).
+         */
+        get: operations["getEmailUnsubscribeStatus"];
+        put?: never;
+        /**
+         * Berhenti berlangganan email informasi event
+         * @description Menarik consent promotion pemilik token (baris consents granted=false, append-only) dan mengaudit `consent.withdrawn` (via email_unsubscribe), sama seperti penarikan dari halaman Profil. Target one-click RFC 8058 header List-Unsubscribe-Post: badan `List-Unsubscribe=One-Click` (form) atau kosong diterima dan diabaikan. Idempoten: `changed` false bila sudah tidak berlangganan.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi (token di path).
+         */
+        post: operations["emailUnsubscribe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/healthz": {
         parameters: {
             query?: never;
@@ -472,6 +544,26 @@ export interface paths {
          * @description **Otorisasi:** Publik, tanpa autentikasi.
          */
         get: operations["getPublicHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/readyz": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kesiapan publik API untuk monitor uptime
+         * @description **Otorisasi:** Publik, tanpa autentikasi. 200 bila database menjawab dan monitor invarian worker berputar dalam 2 menit terakhir, selain itu 503. Hasil di-cache server 10 detik; jawaban hanya status kasar per komponen (tanpa rincian galat).
+         */
+        get: operations["getPublicReadiness"];
         put?: never;
         post?: never;
         delete?: never;
@@ -522,6 +614,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/events/{slug}/og": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Halaman pratinjau tautan event (HTML ber-OG)
+         * @description HTML kecil untuk crawler pratinjau tautan (WhatsApp, facebookexternalhit, Telegram, X, Discord, LinkedIn, Slack) yang tidak menjalankan JavaScript. Gateway meneruskan GET /events/{slug} ber-User-Agent crawler ke sini; pengunjung biasa tetap mendapat SPA. Berisi og:title, og:description (tanggal dan jam WIB, tempat, harga atau Gratis, penyelenggara, ringkasan), og:url dan link canonical ke /events/{slug}, serta og:image absolut dari PUBLIC_BASE_URL (rendisi pratinjau poster, atau logo cadangan /brand/unipi.png bila belum ada poster). Event dibatalkan: judul diawali "Dibatalkan: " tanpa harga. {slug} boleh slug atau UUID event; og:url selalu memakai slug. Cache-Control: private, max-age=300; Vary: User-Agent. Event tidak ada atau belum terbit: 404 berupa HTML.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi.
+         */
+        get: operations["getEventOgPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posters/{posterId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Berkas poster event
+         * @description Rendisi penuh poster (JPEG atau PNG hasil enkode ulang tanpa metadata, sisi terpanjang maks 2048 px). Isi untuk satu posterId tidak pernah berubah (poster baru = id baru), jadi Cache-Control: public, max-age=31536000, immutable, dengan ETag dan X-Content-Type-Options: nosniff. Hanya poster event yang terlihat publik; poster event draft = 404 (panel memakai GET /api/v1/orgs/{orgId}/events/{eventId}/poster). URL diambil dari Event.poster.url.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi.
+         */
+        get: operations["getPoster"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/posters/{posterId}/og": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rendisi pratinjau tautan poster (og:image)
+         * @description JPEG di atas latar putih, sisi terpanjang maks 1200 px, target maks 300 KB (batas WhatsApp). Cache dan aturan visibilitas sama dengan GET /api/v1/posters/{posterId}. URL diambil dari Event.poster.og_url.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi.
+         */
+        get: operations["getPosterOgImage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/verify/{code}": {
         parameters: {
             query?: never;
@@ -553,11 +711,33 @@ export interface paths {
         };
         /**
          * Kanal pembayaran aktif
-         * @description Dari merchant/payment-channel (cache 5 menit), difilter active, rentang min/max, dan PAYMENT_CHANNELS_ALLOWLIST.
+         * @description Dari merchant/payment-channel (cache 5 menit), difilter active, rentang min/max, dan PAYMENT_CHANNELS_ALLOWLIST. Respons memuat payment_mode (sandbox | production dari TRIPAY_BASE_URL) dan group_key per kanal (qris | va | ewallet | retail | other; mode "*" mengurutkan gerai ritel paling akhir).
          *
          *     **Otorisasi:** Publik, tanpa autentikasi.
          */
         get: operations["listPaymentChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Mode pembayaran (sandbox atau produksi)
+         * @description Ringan, tanpa memanggil Tripay: dipakai banner global dan halaman yang tidak memuat daftar kanal. Nilai sama dengan payment_mode di GET /payments/channels.
+         *
+         *     **Otorisasi:** Publik, tanpa autentikasi.
+         */
+        get: operations["getPaymentMode"];
         put?: never;
         post?: never;
         delete?: never;
@@ -599,7 +779,7 @@ export interface paths {
         put?: never;
         /**
          * Buat transaksi pembayaran Tripay
-         * @description Wajib Idempotency-Key; double-click mengembalikan attempt aktif. Lock tidak dipegang selama HTTP ke Tripay (timeout 15 dtk).
+         * @description Wajib Idempotency-Key; double-click mengembalikan attempt aktif. Lock tidak dipegang selama HTTP ke Tripay (timeout 15 dtk). Kunci yang sama untuk metode lain atau untuk attempt yang gagal dibuat dijawab 409 IDEMPOTENCY_KEY_REUSED (buat kunci baru setiap kali galat). customer_phone hanya dipakai kanal requires_phone (PHONE_REQUIRED/INVALID_PHONE 422), selain itu diabaikan; tidak disimpan. Batas: PAYMENT_MAX_ATTEMPTS attempt per registrasi (bawaan 3, 409 PAYMENT_ATTEMPTS_EXCEEDED), tahan kursi paling lama PAYMENT_MAX_HOLD_MINUTES sejak daftar (bawaan 180, 409 PAYMENT_WINDOW_TOO_SHORT/PAYMENT_WINDOW_ENDED), dan 10 permintaan per menit per pengguna (429 RATE_LIMITED). Tripay menolak kredensial: 503 PAYMENT_UNAVAILABLE; Tripay membatasi laju: 503 PAYMENT_BUSY + Retry-After. terms_version opsional (BL-45): versi Syarat & Ketentuan yang disetujui lewat centang "Saya memahami tiket tidak dapat di-refund"; dicatat di consents (purpose terms) sekali per pendaftaran dan versi, format salah 422 INVALID_TERMS_VERSION. Attempt sebelumnya sedang ditinjau panitia karena Tripay melaporkan uang yang belum bisa diterapkan (BL-58): kode bayar baru ditolak 409 PAYMENT_UNDER_REVIEW agar peserta tidak membayar dua kali. Respons memuat total_pending (biaya layanan belum diketahui saat CREATING) dan under_review.
          *
          *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
          */
@@ -648,6 +828,28 @@ export interface paths {
          *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
          */
         post: operations["checkPaymentStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/{paymentId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bukti pembayaran (data halaman cetak)
+         * @description Data bukti pembayaran untuk halaman cetak/PDF: penyelenggara, event, nama, harga, biaya layanan, total, metode, merchant_ref, referensi Tripay, waktu bayar, dan status (lunas, pengecualian menunggu keputusan, dana dikembalikan, atau pengecualian tidak dikembalikan). Hanya pembayaran yang pernah lunas (PAID/REFUND); selain itu 409 RECEIPT_NOT_AVAILABLE. Pembayaran mode sandbox atau data simulasi selalu valid_as_proof=false dengan notice. Tidak memanggil Tripay; Cache-Control no-store.
+         *
+         *     **Otorisasi:** Pengguna yang sudah masuk (access token JWT). Objek milik pengguna lain menghasilkan 404.
+         */
+        get: operations["getPaymentReceipt"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -738,6 +940,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kontak cadangan org
+         * @description Narahubung, WhatsApp, email, dan tautan grup org; dipakai event yang tidak mengisi narahubung sendiri.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getOrgContact"];
+        /**
+         * Ganti kontak cadangan org
+         * @description Mengganti keempat kolom (absen/null/kosong = dikosongkan). Nomor WhatsApp dinormalkan ke E.164, tautan grup wajib https://. Diaudit (org.contact_updated) tanpa nilai kontak.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        put: operations["updateOrgContact"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/events": {
         parameters: {
             query?: never;
@@ -753,7 +983,9 @@ export interface paths {
         put?: never;
         /**
          * Buat event (draft)
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description Harga 0 (gratis) atau minimal Rp1.000 (422 INVALID_PRICE). Respons membawa warnings non-blocking, mis. harga di bawah Rp10.000 tanpa kanal Virtual Account. Kontak event opsional (cadangan: kontak org).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         post: operations["createOrgEvent"];
         delete?: never;
@@ -781,11 +1013,45 @@ export interface paths {
         head?: never;
         /**
          * Ubah, terbitkan, atau batalkan event
-         * @description Optimistic concurrency lewat field version. Pembatalan hanya bila 0 confirmed. Perubahan jadwal menaikkan versi tiket.
+         * @description Optimistic concurrency lewat field version. Pembatalan lewat PATCH (status cancelled dari draft atau published) adalah alur lama tanpa alasan: hanya bila belum ada peserta terkonfirmasi (409 EVENT_HAS_CONFIRMED); efeknya sama dengan POST .../cancel (registrasi menunggu bayar batal, attempt aktif superseded, outbox event.cancelled). Pembatalan dengan peserta terkonfirmasi memakai POST .../cancel beralasan. Slug terkunci setelah terbit (409 SLUG_LOCKED; slug yang sama tetap boleh dikirim). Pada event terbit, perubahan jadwal (tingkat menit) atau lokasi menulis outbox event.rescheduled / event.venue_changed {event_id, version}. Jendela pass yang bergeser (starts_at, ends_at, close_grace) menaikkan versi tiket agar pass mitra disinkron ulang. Harga baru harus 0 atau minimal Rp1.000. Respons membawa warnings non-blocking.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         patch: operations["updateOrgEvent"];
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/poster": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pratinjau poster event (panel)
+         * @description Berkas rendisi penuh poster untuk pratinjau panel pada status event apa pun, termasuk draft yang belum publik. Cache-Control: private, no-store. Ambil dengan fetch ber-Bearer lalu tampilkan lewat URL blob:. 404 bila event belum punya poster.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getEventPosterPanel"];
+        /**
+         * Unggah atau ganti poster event
+         * @description Body berupa berkas mentah (Content-Type image/jpeg, image/png, atau application/octet-stream) atau multipart/form-data dengan bagian `file` (alias `poster`). Hanya JPEG atau PNG maksimal 2 MB; jenis ditentukan dari magic bytes, bukan nama berkas. WebP dan HEIC/AVIF ditolak dengan pesan khusus (dekodernya tidak tersedia). Setiap sisi minimal 300 px, sisi terpanjang paling banyak 4 kali sisi terpendek; resolusi yang butuh memori dekode terlalu besar ditolak sebelum didekode. Gambar dienkode ulang: metadata (EXIF termasuk GPS, komentar, profil warna, chunk teks) dibuang, orientasi EXIF JPEG diterapkan ke piksel, sisi terpanjang dikecilkan ke 2048 px (JPEG tetap JPEG, PNG tetap PNG), dan dibuat rendisi pratinjau tautan JPEG maks 1200 px. Poster lama diganti dalam satu tx (id baru; URL lama menjadi 404). Hanya untuk event draft atau published (409 EVENT_LOCKED untuk closed/cancelled). Galat: 413 POSTER_TOO_LARGE; 415 UNSUPPORTED_POSTER_FORMAT atau UNSUPPORTED_MEDIA_TYPE; 422 POSTER_REQUIRED, POSTER_TOO_SMALL, POSTER_ASPECT_RATIO, POSTER_DIMENSIONS_TOO_LARGE, atau INVALID_POSTER; 429 RATE_LIMITED (20 unggahan per 10 menit per pengguna); 503 POSTER_BUSY (poster lain sedang diproses, coba lagi). Tidak mengubah versi event. Diaudit event.poster_updated (id poster, jenis, dimensi, ukuran, replaced; tanpa isi berkas).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        put: operations["uploadEventPoster"];
+        post?: never;
+        /**
+         * Hapus poster event
+         * @description Idempoten: 204 juga bila belum ada poster. Boleh untuk status apa pun (termasuk closed dan cancelled) agar poster yang keliru bisa diturunkan; URL poster publik langsung 404, tetapi salinan yang sudah di-cache peramban atau CDN bisa bertahan sampai kedaluwarsa. Diaudit event.poster_removed.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        delete: operations["deleteEventPoster"];
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/orgs/{orgId}/events/{eventId}/participants": {
@@ -800,6 +1066,94 @@ export interface paths {
          * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         get: operations["listEventParticipants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/participants/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ekspor daftar peserta dan kehadiran (CSV atau JSON cetak)
+         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *
+         *     Daftar peserta untuk LPJ dan daftar cadangan gerbang, urut nama. Data minimal: tanpa email; kolom NPM hanya ada bila event mewajibkan NPM (`requires_npm`), dan NPM lengkap hanya terisi untuk pendaftaran yang dibuat saat event mewajibkan NPM (pendaftar sebelum NPM diwajibkan tetap kosong). Setiap ekspor diaudit `participants.exported` (jumlah baris, jumlah baris ber-NPM, format, filter) secara fail-closed: bila audit gagal ditulis, tidak ada data yang dikirim (500). CSV diawali BOM UTF-8, baris CRLF, sel teks dinetralkan dari formula injection (awalan apostrof), waktu dalam WIB. Kolom CSV: No, Nama di sertifikat, NPM (bila wajib), Status, Kode tiket (hanya tiket berlaku), Metode bayar, Waktu daftar (WIB), Hadir, Waktu hadir (WIB), Metode masuk, Nomor sertifikat. `format=json` mengembalikan baris yang sama untuk tampilan cetak daftar hadir.
+         */
+        get: operations["exportEventParticipants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/walkins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pendaftaran di tempat (walk-in)
+         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *
+         *     Panitia mendaftarkan peserta yang datang langsung (BL-47). Akun dicari lewat email (atau NPM bila email kosong) di antara akun terverifikasi dan akun tamu sebelumnya; email yang belum terdaftar dibuatkan akun tamu (tanpa sandi, belum terverifikasi; full_name wajib) yang bisa diklaim peserta kemudian lewat "Lupa kata sandi" dengan email yang sama. Email terdaftar yang belum diverifikasi ditolak 409 ACCOUNT_UNVERIFIED; NPM yang cocok dengan lebih dari satu akun 409 NPM_AMBIGUOUS; NPM tanpa akun 422 ACCOUNT_NOT_FOUND. Jendela daftar online diabaikan, tetapi event harus terbit dan belum selesai (409 EVENT_NOT_OPEN/EVENT_ENDED), kuota tersisa (409 EVENT_FULL), dan syarat NPM/usia berlaku. Panitia menyatakan peserta sudah membaca pemberitahuan privasi versi terbaru (privacy_notice_version wajib; consent dicatat via walkin). Event berbayar wajib menyertakan payment (tunai/transfer, bukti dan catatan wajib; 422 PAYMENT_REQUIRED) yang dicatat lewat jalur yang sama dengan konfirmasi pembayaran manual; event gratis menolak payment (422 PAYMENT_NOT_ALLOWED). Peserta yang sudah terkonfirmasi 409 ALREADY_REGISTERED; pendaftaran online yang masih menunggu pembayaran dikonfirmasi lewat payment (200) atau 409 REGISTRATION_PENDING bila payment kosong. Profil hanya dilengkapi (NPM kosong diisi), tidak ditimpa. Batas 60 permintaan per menit per panitia (429). Diaudit (registration.created via walkin, auth.register untuk akun tamu, payment.paid untuk pembayaran manual).
+         */
+        post: operations["createWalkinRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/finance-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ringkasan LPJ event
+         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *
+         *     Sumber halaman cetak LPJ (BL-48): angka peserta (pendaftar per status, lunas per sumber pembayaran, gratis, hadir per metode masuk, sertifikat terbit/dicabut) dan keuangan dari buku kas event (pemasukan tiket dipisah Tripay produksi, manual panitia, dan sandbox/simulasi; biaya Tripay; sponsor; pengeluaran; refund yang dikembalikan; pengecualian menunggu/tidak dikembalikan; setoran ke bendahara). net_idr = tiket - biaya - refund + sponsor - pengeluaran (neto kegiatan); balance_idr = net_idr - payout_idr. Lampiran entri sponsor, pengeluaran, dan setoran (entri yang sudah dibalik ditandai reversed dan tidak dihitung). audit_seq dan generated_at menjadi jejak. Hanya agregat, tanpa data pribadi peserta; dibaca dari satu potret data.
+         */
+        get: operations["getEventFinanceSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/payments/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laporan pembayaran event (CSV atau JSON cetak)
+         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         *
+         *     Semua pembayaran lunas event (PAID/REFUND) untuk rekonsiliasi dengan settlement Tripay dan lampiran LPJ (BL-48). Data minimal: tanpa email maupun NPM. Setiap ekspor diaudit `payments.exported` (jumlah baris, format) secara fail-closed: bila audit gagal ditulis, tidak ada data yang dikirim (500). CSV diawali BOM UTF-8, baris CRLF, sel teks dinetralkan dari formula injection, waktu WIB. Kolom CSV: No, Nama, Sumber (Tripay, Tripay sandbox, Tunai/Transfer dicatat panitia, data simulasi), Metode, Merchant ref, Referensi Tripay, Harga, Biaya layanan peserta, Total dibayar, Biaya Tripay, Diterima penyelenggara, Waktu bayar (WIB), Status, Jenis pengecualian. `format=json` mengembalikan baris yang sama ditambah jumlah per kolom dan per sumber. Lebih dari 50.000 baris ditolak 422 EXPORT_TOO_LARGE.
+         */
+        get: operations["exportEventPayments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -898,6 +1252,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/events/{eventId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Dampak sebelum membatalkan event
+         * @description Isi dialog Batalkan event: pendaftaran terkonfirmasi dan menunggu bayar yang akan dibatalkan, tiket yang dinonaktifkan, kode bayar Tripay yang masih berlaku, pembayaran lunas (jumlah dan total) yang dicatat sebagai pengecualian pengembalian dana, peserta yang sudah hadir (attended_confirmation_required), dan pesan penjelasan. Dibaca tanpa kunci; angka bisa berubah sebelum POST.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getEventCancelInfo"];
+        put?: never;
+        /**
+         * Batalkan event beserta pendaftarnya
+         * @description Draft atau published menjadi cancelled dalam satu tx (urutan kunci registrations, payments, tickets, events): registrasi pending_payment/confirmed menjadi cancelled (reason event_cancelled), termasuk yang sudah hadir; attempt CREATING/UNPAID ditandai superseded (Tripay tidak punya API cancel, jadi PAID yang tetap masuk dicatat sebagai refund event_cancelled); setiap pembayaran PAID dicatat sebagai pengecualian refund pending untuk diputuskan dan ditangani manual oleh panitia (outbox refund.created); tiket void dengan versi naik dan outbox ticket.revoked; outbox event.cancelled {event_id}. Alasan wajib 5 sampai 500 karakter (422 INVALID_CANCEL_REASON), disimpan di Event.cancel_reason dan ditampilkan kepada peserta, tidak masuk audit. version opsional (409 VERSION_CONFLICT bila berbeda). Ada peserta yang sudah hadir: wajib confirm_attended=true (409 ATTENDED_CONFIRMATION_REQUIRED). 409 EVENT_ALREADY_CANCELLED, EVENT_ALREADY_CLOSED, atau CANCEL_BUSY (pendaftaran atau pembayaran baru masuk bersamaan; coba lagi). Diaudit event.cancelled (jumlah saja) dan registration.cancelled per pendaftaran.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["cancelEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/events/{eventId}/close": {
         parameters: {
             query?: never;
@@ -907,7 +1289,7 @@ export interface paths {
         };
         /**
          * Ringkasan sebelum menutup event
-         * @description Isi dialog tutup event: N hadir menerima sertifikat, M tidak hadir, K nama perlu dicek, tiket belum tersinkron, jadwal tutup otomatis.
+         * @description Isi dialog tutup event: N hadir menerima sertifikat, M tidak hadir, K nama perlu dicek, tiket belum tersinkron, jadwal tutup otomatis, serta can_close dan early_close untuk pagar waktu penutupan.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -915,7 +1297,7 @@ export interface paths {
         put?: never;
         /**
          * Tutup event dan terbitkan sertifikat
-         * @description Dialog informatif (tidak memblokir). UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir.
+         * @description UPDATE status + outbox event.closed dalam satu tx; sertifikat otomatis untuk peserta hadir. Pagar waktu: sebelum starts_at ditolak (409 EVENT_NOT_STARTED); sebelum ends_at wajib body {"confirm_early": true} (409 EARLY_CLOSE_CONFIRMATION_REQUIRED). Setelah ends_at body boleh kosong. Respons berisi ringkasan CloseInfo terbaru.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -942,6 +1324,28 @@ export interface paths {
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         post: operations["previewCertificate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/certificates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar sertifikat event (koreksi nama)
+         * @description Sertifikat terbit untuk event, urut waktu terbit. needs_check=true hanya menampilkan nama yang perlu dicek; perbaikan lewat POST /certificates/{certificateId}/reissue dengan recipient_name. Tanpa verify_code dan email.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["listEventCertificates"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -990,6 +1394,56 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/events/{eventId}/announcements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Riwayat pengumuman panitia satu event
+         * @description 50 pengumuman terbaru (subjek, isi, audiens, jumlah penerima hasil fan-out, pembuat) beserta statistik kiriman dari email_log (terkirim, dalam proses, gagal, tidak dikirim) dan pemakaian batas 24 jam (BL-59).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["listEventAnnouncements"];
+        put?: never;
+        /**
+         * Kirim pengumuman panitia
+         * @description Mengirim subjek dan teks polos ke audiens: `confirmed` (peserta terkonfirmasi), `attended` (peserta yang sudah hadir), atau `promotion` (promosi event ke akun terverifikasi yang memberi consent promotion untuk penyelenggara ini dan belum terdaftar; email memuat header List-Unsubscribe one-click dan tautan berhenti berlangganan). Penerima diambil saat pengumuman dibuat lalu dikirim worker lewat jalur massal (kuota global, ditunda bila penuh); penerima yang membatalkan, dihapus, atau menarik consent sebelum email diproses tidak dikirimi. Event harus terbit atau selesai (promosi: terbit, belum dimulai, pendaftaran masih dibuka), 409 `EVENT_NOT_ACTIVE`; tanpa penerima 409 `NO_RECIPIENTS`. Batas 3 pengumuman per event per 24 jam, promosi 1 per event per 24 jam (429 `ANNOUNCEMENT_LIMIT` + Retry-After). Diaudit `event.announcement_sent` (audiens, jumlah penerima, panjang subjek/isi; tanpa subjek dan isi).
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["createEventAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/events/{eventId}/announcements/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pratinjau pengumuman panitia
+         * @description Tanpa efek samping dan tanpa audit: jumlah penerima audiens saat ini, subjek dan teks email persis seperti yang akan diterima (nama contoh "Nama Peserta"), pemakaian batas, serta `allowed`/`code`/`reason` bila pengumuman belum boleh dikirim (status event, batas 24 jam, atau tanpa penerima). Badan sama dengan POST kirim; isian tidak valid 422 `INVALID_ANNOUNCEMENT`.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["previewEventAnnouncement"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/participants/{userId}/360": {
         parameters: {
             query?: never;
@@ -1012,6 +1466,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/registrations/{registrationId}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Status email satu pendaftaran (view 360)
+         * @description Ringkasan email tiket dan sertifikat, daftar email_log pendaftaran ini (tiket, kiriman ulang, pembayaran, refund, perubahan event, sertifikat) dengan status, alasan tidak terkirim, dan saran tindakan, serta ketersediaan tombol kirim ulang email tiket. Alamat hanya dimasking; data lama sebelum migrasi 00101 dicocokkan lewat dedupe_key.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getRegistrationEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/registrations/{registrationId}/emails/ticket/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kirim ulang email tiket
+         * @description Mengirim ulang email tiket (templat tiket dengan penanda kiriman ulang, dedupe baru per permintaan) lewat outbox notify.ticket_resend dan antrean email biasa (kuota berlaku). Hanya untuk tiket aktif yang sudah siap di gerbang; ditolak 409 bila email tiket masih dalam antrean atau alamat tidak bisa menerima email. Batas 3 kali per tiket per 24 jam dan jeda 2 menit (429 + Retry-After). Diaudit `email.ticket_resend_requested` tanpa PII. Tanpa body.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        post: operations["resendTicketEmail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/certificates/{certificateId}/reissue": {
         parameters: {
             query?: never;
@@ -1023,7 +1521,7 @@ export interface paths {
         put?: never;
         /**
          * Terbit ulang sertifikat (SHOULD)
-         * @description Nomor seri dan verify_code tetap; versi file naik; outbox certificate.reissued; audit tanpa nilai nama.
+         * @description Nomor seri dan verify_code tetap; versi file naik; outbox certificate.reissued; audit tanpa nilai nama. recipient_name opsional mengoreksi nama (registrasi dan sertifikat diperbarui dalam satu tx); 422 INVALID_CERTIFICATE_NAME bila tidak valid.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -1098,6 +1596,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/ledger/payout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Catat setoran ke bendahara
+         * @description Entri manual kind=payout, direction=out (BL-49): dana diserahkan ke bendahara org. funds_source merchant (bawaan; dari saldo merchant Tripay) atau manual (dari uang tunai/transfer yang diterima panitia). Payout bukan biaya kegiatan: ringkasan LPJ menghitung neto sebelum setoran. Koreksi lewat reversal. Diaudit ledger.payout_recorded.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        post: operations["createLedgerPayout"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/ledger/{entryId}/reverse": {
         parameters: {
             query?: never;
@@ -1109,7 +1629,7 @@ export interface paths {
         put?: never;
         /**
          * Koreksi entri (reversal)
-         * @description Ledger append-only: membuat entri pembalik dengan arah berlawanan. Catatan wajib. Entri yang sudah dibalik menghasilkan 409. Diaudit.
+         * @description Ledger append-only: membuat entri pembalik dengan arah berlawanan. Hanya entri manual sponsor, pengeluaran, atau setoran ke bendahara (payout; sumber dana ikut disalin); selain itu 422 NOT_REVERSIBLE. Catatan wajib. Entri yang sudah dibalik menghasilkan 409. Diaudit.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
@@ -1140,6 +1660,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orgs/{orgId}/ledger/reconciliation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rekonsiliasi saldo org
+         * @description Rekonsiliasi per org (BL-49): pembayaran lunas dipisah Tripay produksi (uang sungguhan di merchant), sandbox/simulasi, dan manual (tunai/transfer panitia); refund yang dikembalikan; setoran ke bendahara per sumber dana; total buku kas. held.merchant_idr = diterima merchant - refund pembayaran online yang dikembalikan - setoran dari merchant (dana org yang semestinya masih ditahan merchant); held.manual_idr = pembayaran manual - refund pembayaran manual - setoran dari dana manual. checks berisi pemeriksaan konsistensi pembayaran terhadap buku kas (pembayaran lunas tanpa pemasukan, selisih pemasukan/biaya/refund, pembayaran perlu ditinjau). Hanya agregat; dibaca dari satu potret data.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        get: operations["getLedgerReconciliation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orgs/{orgId}/refunds": {
         parameters: {
             query?: never;
@@ -1149,7 +1691,9 @@ export interface paths {
         };
         /**
          * Daftar pengembalian dana
-         * @description **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         * @description Pengecualian refund org (kebijakan: tiket tidak dapat di-refund atas permintaan peserta; yang tercatat hanya pembayaran ganda, pembayaran terlambat saat kuota penuh, event dibatalkan, keputusan panitia, atau refund dari Tripay). Setiap baris memuat data untuk ditindaklanjuti: total dibayar, biaya layanan dan biaya Tripay, merchant_ref, referensi Tripay, jenis pengecualian dan status yang sudah diterjemahkan, serta email peserta yang dimasking. Urut terbaru, 50 per halaman (limit 1-200), lanjutkan dengan pagination.next_cursor; pagination.total = jumlah yang cocok dengan filter.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         get: operations["listRefunds"];
         put?: never;
@@ -1171,11 +1715,121 @@ export interface paths {
         put?: never;
         /**
          * Tandai sudah dikembalikan
-         * @description Catatan wajib; membuat reversal ledger + audit.
+         * @description Bentuk lama dari POST .../decide dengan decision=refunded (tetap didukung). Catatan wajib, metode maksimal 50 karakter (bawaan manual_transfer); membuat reversal ledger, outbox refund.completed, dan audit. Keputusan "tidak dikembalikan" masih boleh diubah menjadi dikembalikan; refund yang sudah dikembalikan 409 ALREADY_COMPLETED.
          *
          *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
          */
         post: operations["completeRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/refunds/{refundId}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Putuskan pengecualian refund
+         * @description Keputusan panitia atas satu pengecualian (BL-45; Tripay tidak punya API refund, pengembalian dilakukan manual di luar sistem). decision=refunded: dana dikembalikan, metode (maks 50 karakter, bawaan manual_transfer) dan catatan wajib, membuat entri ledger pembalik (sama dengan mark-completed), status completed. decision=not_refunded: alasan wajib di note (dapat ditampilkan kepada peserta), tanpa entri ledger, status declined, payments.refund_state declined. Keduanya diaudit (refund.completed / refund.declined; catatan dan metode tidak masuk audit) dan mengemisi outbox refund.completed {refund_id}: consumer membaca status dari DB. Keputusan tidak dikembalikan boleh diubah menjadi dikembalikan; sudah dikembalikan = 409 ALREADY_COMPLETED; tidak dikembalikan dua kali = 409 ALREADY_DECIDED.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        post: operations["decideRefund"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/payments/{paymentId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bukti pembayaran peserta (panitia)
+         * @description Data bukti pembayaran yang sama dengan GET /payments/{paymentId}/receipt untuk pembayaran milik org (BL-46), mis. untuk peserta pendaftaran di tempat yang belum mengklaim akun. Setiap pembukaan diaudit `payment_receipt.viewed` secara fail-closed. Hanya pembayaran yang pernah lunas; selain itu 409 RECEIPT_NOT_AVAILABLE.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit.
+         */
+        get: operations["getOrgPaymentReceipt"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/payments/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Antrean pembayaran perlu ditinjau
+         * @description Pembayaran org yang ditandai perlu ditinjau (BL-58): nominal dari Tripay tidak cocok (attempt ditahan dari polling dan kursi tetap ditahan sampai diputuskan), refund dari Tripay yang tidak terduga, status akhir di Tripay belum pasti (dicek ulang otomatis dengan backoff sampai 72 jam setelah kedaluwarsa), atau selisih rekonsiliasi harian. state=open (bawaan) urut waktu ditandai terbaru; state=resolved berisi riwayat keputusan urut waktu diputuskan. Email peserta dimasking. allowed_actions berisi aksi yang ditawarkan; terima dan catat refund tetap mensyaratkan Tripay melaporkan lunas saat aksi dijalankan.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        get: operations["listPaymentReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/payments/{paymentId}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Putuskan pembayaran yang perlu ditinjau
+         * @description Aksi panel atas satu pembayaran yang perlu ditinjau (BL-58). recheck: cek ulang ke Tripay (throttle 30 dtk per pembayaran, 429 CHECK_THROTTLED) lalu diterapkan lewat mesin status; tanda ditutup otomatis bila Tripay memastikan lunas dengan nominal cocok (provider_paid) atau tidak dibayar (provider_expired). accept: terima sebagai lunas walau nominal tidak cocok, hanya bila Tripay melaporkan PAID saat itu (selain itu 409 PROVIDER_NOT_PAID); dicatat seperti PAID biasa (ledger, audit payment.paid) lalu nasib pendaftaran mengikuti aturan PAID: dikonfirmasi, diterima terlambat bila kursi ada, atau pengecualian refund. refund: uang yang masuk merchant dicatat lunas tanpa mengonfirmasi pendaftaran, lalu dicatat sebagai pengecualian refund (alasan manual, catatan keputusan menjadi reason_note) untuk diputuskan di panel refund; syaratnya sama dengan accept. dismiss: tandai selesai ditinjau tanpa efek uang; ditolak 409 PROVIDER_PAID bila Tripay melaporkan lunas untuk pembayaran yang belum lunas di sistem. Catatan wajib untuk accept, refund, dan dismiss (maks 500 karakter, tidak masuk audit). Pembayaran yang sudah lunas/dikembalikan hanya bisa recheck atau dismiss (409 REVIEW_ALREADY_PAID); yang tidak sedang ditinjau 409 REVIEW_NOT_OPEN; pembayaran non-Tripay 409 REVIEW_NO_PROVIDER; Tripay tidak bisa dihubungi 503 PROVIDER_UNAVAILABLE (gagal tertutup). Diaudit payment_review.rechecked, accepted, refunded, atau dismissed.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        post: operations["decidePaymentReview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orgs/{orgId}/registrations/{registrationId}/manual-payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Konfirmasi pembayaran manual (tunai/transfer)
+         * @description Panitia mencatat uang tunai atau transfer yang diterima langsung untuk pendaftaran yang masih menunggu pembayaran (BL-47). Membuat pembayaran provider manual berstatus PAID (tanpa biaya), bukti (nomor kuitansi atau referensi transfer, 3-100 karakter) dan catatan (maks 500) wajib, lalu melewati konfirmasi yang sama dengan pembayaran Tripay: pendaftaran confirmed, tiket diterbitkan, outbox payment.received, ticket_income di buku kas (dipisahkan sebagai pemasukan manual di laporan), audit payment.paid (provider manual; bukti dan catatan tidak masuk audit). Kode bayar Tripay yang masih aktif dibatalkan (superseded_attempts, warning); bila tetap dibayar tercatat sebagai pengecualian pembayaran ganda. Pendaftaran yang tidak menunggu pembayaran (termasuk klik ganda) 409 REGISTRATION_NOT_PENDING; event batal/tutup 409 EVENT_NOT_OPEN.
+         *
+         *     **Otorisasi:** Anggota org `{orgId}` (dicek ke DB per request). Objek milik org lain menghasilkan 404. Admin lintas org diaudit. Pembatasan per peran menyusul (BL-60).
+         */
+        post: operations["confirmManualPayment"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1285,6 +1939,106 @@ export interface paths {
          * @description **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
          */
         delete: operations["adminRemoveOrgMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsr-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daftar permintaan hak subjek (DSR)
+         * @description Permintaan hak subjek UU PDP yang masuk di luar fitur mandiri (mis. email ke pengendali), terbaru dulu, beserta ringkasan jumlah terbuka dan lewat tenggat (3 x 24 jam). Setiap akses diaudit (admin.dsr.listed).
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        get: operations["adminListDsrRequests"];
+        put?: never;
+        /**
+         * Catat permintaan hak subjek
+         * @description Subjek ditentukan lewat email atau user_id (tepat salah satu). Tenggat = received_at + 72 jam. received_at opsional (bawaan sekarang; tidak boleh di masa depan atau lebih dari 90 hari lalu). Catatan tidak pernah disalin ke audit. 404 `SUBJECT_NOT_FOUND` bila akun tidak ada.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        post: operations["adminCreateDsrRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsr-requests/{dsrId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Detail permintaan hak subjek
+         * @description Diaudit (admin.dsr.viewed).
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        get: operations["adminGetDsrRequest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Ubah status atau catatan permintaan
+         * @description Transisi: received -> in_progress | completed | rejected; in_progress -> completed | rejected. Penolakan wajib beralasan di catatan (422 `NOTE_REQUIRED`); transisi lain 422 `INVALID_TRANSITION`; permintaan final 409 `DSR_CLOSED`. Perubahan status mengisi handled_by dengan admin pelaku dan diaudit (admin.dsr.updated, tanpa isi catatan).
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        patch: operations["adminUpdateDsrRequest"];
+        trace?: never;
+    };
+    "/api/v1/admin/dsr-requests/{dsrId}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ekspor data pribadi subjek atas namanya
+         * @description Isi sama dengan GET /api/v1/me/export milik subjek (logika yang sama). Hanya untuk permintaan yang masih terbuka (409 `DSR_CLOSED`; akun subjek tidak ada 409 `SUBJECT_UNAVAILABLE`). Audit user.data_exported dengan pelaku admin dan dsr_id ditulis sebelum data dikirim, sehingga muncul di Aktivitas subjek.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        get: operations["adminExportDsrSubject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/dsr-requests/{dsrId}/erase": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hapus akun dan data pribadi subjek atas namanya
+         * @description Hanya untuk permintaan berjenis erasure yang masih terbuka (409 `DSR_KIND_MISMATCH` / `DSR_CLOSED`). Penghapusan memakai logika yang sama dengan POST /api/v1/me/erase tanpa re-auth subjek (data transaksi dianonimkan, sesi dicabut, email pemberitahuan dikirim), lalu permintaan ditandai completed dalam transaksi yang sama. 409 `ALREADY_ERASED` atau `PAYMENT_IN_PROGRESS` bila tidak bisa dihapus. Audit user.erased (pelaku admin, dsr_id) dan admin.dsr.updated.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        post: operations["adminEraseDsrSubject"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1430,6 +2184,56 @@ export interface paths {
         get: operations["adminIntegrationFlows"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payments/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Antrean pembayaran perlu ditinjau (semua org)
+         * @description Sama dengan GET /api/v1/orgs/{orgId}/payments/review untuk semua org, opsional difilter org_id (BL-58). Aksi tetap lewat POST /api/v1/orgs/{orgId}/payments/{paymentId}/review memakai org_id item.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        get: operations["adminListPaymentReviews"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/payments/reconciliations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Laporan rekonsiliasi harian Tripay
+         * @description Laporan rekonsiliasi terbaru dulu (BL-58). Job worker berjalan sekali sehari mulai PAYMENT_RECONCILE_HOUR WIB (bawaan 05.00; off = mati) dan mencocokkan transaksi PAID merchant/transactions selama PAYMENT_RECONCILE_DAYS hari terakhir (bawaan 3) dengan pembayaran di sistem: lunas yang terlewat (callback hilang) dipastikan lewat transaction/detail lalu diterapkan lewat mesin status, refund dari Tripay diterapkan, selisih nominal atau status ditandai perlu ditinjau, dan merchant_ref yang tidak dikenal dilaporkan (sebagai info di mode sandbox). Status: ok, differences, partial (daftar Tripay atau cek detail tidak lengkap), failed. Tanpa data pribadi. Laporan dengan selisih diumumkan lewat outbox payment.reconcile_differences; disimpan 180 hari.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        get: operations["listPaymentReconciliations"];
+        put?: never;
+        /**
+         * Jalankan rekonsiliasi sekarang
+         * @description Memulai satu putaran rekonsiliasi di latar, mis. sebelum hari event (BL-58). 202 setelah kunci putaran didapat; hasilnya muncul di GET dalam beberapa menit. 409 RECONCILE_RUNNING bila putaran lain sedang berjalan; 503 PAYMENT_UNAVAILABLE bila Tripay belum dikonfigurasi. Putaran manual tidak menggeser jadwal harian. Diaudit payment_reconciliation.completed dengan aktor admin.
+         *
+         *     **Otorisasi:** Admin efektif (role admin dan email ada di ADMIN_EMAILS).
+         */
+        post: operations["runPaymentReconciliation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1640,10 +2444,10 @@ export interface components {
         /** @description Persetujuan UU PDP (append-only; status terkini). */
         Consent: {
             /**
-             * @description privacy_notice = pemrosesan pendaftaran (wajib); promotion = email promosi (opsional).
+             * @description privacy_notice = pemrosesan pendaftaran (wajib); promotion = email promosi (opsional); adult_confirmation = pernyataan usia (hanya muncul di ekspor data, tidak bisa ditarik).
              * @enum {string}
              */
-            purpose: "privacy_notice" | "promotion";
+            purpose: "privacy_notice" | "promotion" | "adult_confirmation";
             /** @enum {string} */
             status: "granted" | "withdrawn";
             notice_version: string;
@@ -1657,6 +2461,32 @@ export interface components {
             is_admin: boolean;
             memberships: components["schemas"]["Membership"][];
             consents: components["schemas"]["Consent"][];
+            /** @description true bila belum ada persetujuan aktif untuk pemberitahuan privasi yang berlaku (mis. akun dari login Google pertama atau versi baru). Tampilkan pemberitahuan lalu POST /api/v1/me/consents. */
+            privacy_consent_required?: boolean;
+            /** @description true bila akun belum menyatakan berusia minimal 18 tahun atau sudah menikah. */
+            adult_confirmation_required?: boolean;
+            /** @description Versi pemberitahuan privasi yang berlaku sekarang (null bila belum ada). */
+            active_privacy_notice_version?: string | null;
+            /** @description true bila email ada di ADMIN_EMAILS tetapi peran admin tidak aktif karena ADMIN_REQUIRE_GOOGLE dan sesi ini bukan hasil login Google. */
+            admin_requires_google?: boolean;
+        };
+        /** @description Konfigurasi publik halaman masuk/daftar (tanpa rahasia). */
+        AuthConfig: {
+            /** @description Site key Cloudflare Turnstile; null = server tidak memverifikasi Turnstile (jangan tampilkan widget). */
+            turnstile_site_key: string | null;
+            /** @description Login Google dikonfigurasi. */
+            google_enabled: boolean;
+            /** @description Instans demo (DEMO_MODE=true): akun demo bersandi bersama bisa masuk. false = instans dengan peserta nyata. */
+            demo_mode?: boolean;
+        };
+        /** @description Persetujuan pemberitahuan privasi versi berlaku (dan konfirmasi usia bila diminta). */
+        ConsentGrant: {
+            /** @description Harus sama dengan Me.active_privacy_notice_version. */
+            privacy_notice_version: string;
+            /** @description Wajib true bila Me.adult_confirmation_required. */
+            adult_confirmed?: boolean;
+            /** @description Opsional: setuju menerima email promosi. */
+            promotion_consent?: boolean;
         };
         /** @description Field yang boleh diubah. */
         MeUpdate: {
@@ -1737,6 +2567,8 @@ export interface components {
             is_free: boolean;
             /** @description Event dibuat akun demo (users.is_demo pembuat); UI memberi label Data demo. */
             is_demo?: boolean;
+            /** @description Poster event; null bila belum ada. */
+            poster?: components["schemas"]["EventPoster"] | null;
         };
         /** @description Hanya terisi bila request membawa access token; untuk CTA halaman event. */
         ViewerState: {
@@ -1778,6 +2610,8 @@ export interface components {
             is_free: boolean;
             /** @description Event dibuat akun demo (users.is_demo pembuat); UI memberi label Data demo. */
             is_demo?: boolean;
+            /** @description Poster event; null bila belum ada. Untuk event draft url publik masih 404, jadi panel memakai GET /api/v1/orgs/{orgId}/events/{eventId}/poster. */
+            poster?: components["schemas"]["EventPoster"] | null;
             close_grace_minutes?: number;
             /** @default Sertifikat Peserta */
             cert_title: string;
@@ -1793,6 +2627,124 @@ export interface components {
             /** Format: date-time */
             closed_at?: string | null;
             viewer?: components["schemas"]["ViewerState"] | null;
+            /**
+             * Format: date-time
+             * @description Waktu event dibatalkan; null bila tidak batal.
+             */
+            cancelled_at?: string | null;
+            /** @description Alasan pembatalan dari panitia, ditampilkan kepada peserta (halaman event dan email). null bila belum batal atau dibatalkan lewat alur lama tanpa alasan. */
+            cancel_reason?: string | null;
+            /** @description Narahubung milik event (kosong = memakai kontak org). */
+            contact_name?: string | null;
+            /** @description Nomor WhatsApp narahubung event, E.164 (+628...). */
+            contact_whatsapp?: string | null;
+            /** Format: email */
+            contact_email?: string | null;
+            /**
+             * Format: uri
+             * @description Tautan grup peserta (https://).
+             */
+            group_link?: string | null;
+            /** @description Kontak yang ditampilkan ke peserta: narahubung event bila ada (utuh, tidak dicampur), selain itu kontak org; tautan grup event lalu org. null bila keduanya kosong. */
+            contact?: components["schemas"]["EventContact"] | null;
+            /** @description Hanya pada respons buat/ubah event: peringatan non-blocking (harga di bawah minimum kanal VA, sinkron ulang tiket, perangkat gerbang perlu dipasang ulang). */
+            warnings?: components["schemas"]["EventWarning"][];
+        };
+        /** @description Poster event hasil enkode ulang tanpa metadata. URL relatif; isi untuk satu id tidak pernah berubah (unggah ulang = id baru), jadi aman di-cache lama. */
+        EventPoster: {
+            /** Format: uuid */
+            id: string;
+            /** @description /api/v1/posters/{id}: rendisi penuh, sisi terpanjang maks 2048 px. */
+            url: string;
+            /** @description /api/v1/posters/{id}/og: JPEG pratinjau tautan, sisi terpanjang maks 1200 px, sekitar 300 KB. */
+            og_url: string;
+            /** @enum {string} */
+            content_type: "image/jpeg" | "image/png";
+            width: number;
+            height: number;
+            size_bytes: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        EventContact: {
+            name: string | null;
+            /** @description E.164, mis. +6281234567890. */
+            whatsapp: string | null;
+            /**
+             * Format: uri
+             * @description https://wa.me/<nomor tanpa +>.
+             */
+            whatsapp_url: string | null;
+            /** Format: email */
+            email: string | null;
+            /** Format: uri */
+            group_link: string | null;
+        };
+        EventWarning: {
+            /** @enum {string} */
+            code: "PRICE_BELOW_MINIMUM" | "PRICE_NO_VIRTUAL_ACCOUNT" | "TICKET_WINDOWS_RESYNC" | "GATE_DEVICES_EXPIRE_EARLY" | "GATE_DEVICES_UNCHECKED";
+            /** @description Teks untuk panitia (bahasa Indonesia). */
+            message: string;
+        };
+        EventCancelRequest: {
+            /** @description Alasan pembatalan untuk peserta (tampil di halaman event dan email). Spasi di tepi dibuang; tanpa karakter kontrol selain baris baru. */
+            reason: string;
+            /** @description Opsional: versi event yang dibaca klien; berbeda → 409 VERSION_CONFLICT. */
+            version?: number;
+            /** @description Wajib true bila ada peserta yang sudah tercatat hadir (EventCancelInfo.attended_confirmation_required). */
+            confirm_attended?: boolean;
+        };
+        /** @description Isi dialog pembatalan event (informatif, tanpa kunci). */
+        EventCancelInfo: {
+            /** Format: uuid */
+            event_id: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "closed" | "cancelled";
+            version: number;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: date-time */
+            cancelled_at: string | null;
+            cancel_reason: string | null;
+            /** @description Event draft atau published. */
+            can_cancel: boolean;
+            started: boolean;
+            /** @description Jadwal selesai sudah lewat; bila event tetap terlaksana, panitia sebaiknya memakai Tutup event. */
+            ended: boolean;
+            /** @description Pendaftaran terkonfirmasi yang akan dibatalkan. */
+            confirmed: number;
+            /** @description Pendaftaran menunggu pembayaran yang akan dibatalkan. */
+            pending_payment: number;
+            /** @description Pendaftaran aktif yang sudah tercatat hadir. */
+            attended: number;
+            /** @description POST wajib confirm_attended=true. */
+            attended_confirmation_required: boolean;
+            /** @description Tiket yang akan dinonaktifkan (pass mitra dicabut). */
+            tickets_active: number;
+            /** @description Kode bayar Tripay yang masih berlaku dan tidak bisa dibatalkan di Tripay. */
+            attempts_active: number;
+            /** @description Pembayaran lunas yang dicatat sebagai pengecualian pengembalian dana. */
+            paid_payments: number;
+            /** Format: int64 */
+            paid_total_idr: number;
+            /** @description Penjelasan dampak untuk panitia (bahasa Indonesia). */
+            messages: string[];
+        };
+        EventCancelResult: {
+            event: components["schemas"]["Event"];
+            registrations_cancelled: number;
+            confirmed_cancelled: number;
+            pending_cancelled: number;
+            /** @description Pendaftaran yang dibatalkan padahal peserta sudah hadir. */
+            attended: number;
+            tickets_voided: number;
+            attempts_superseded: number;
+            /** @description Pengecualian pengembalian dana baru (status pending, ditangani manual panitia). */
+            refunds_created: number;
+            /** Format: int64 */
+            refund_total_idr: number;
         };
         EventCreate: {
             slug: string;
@@ -1821,6 +2773,17 @@ export interface components {
             cert_signatories?: components["schemas"]["Signatory"][];
             requires_npm?: boolean;
             allow_minors?: boolean;
+            /** @description Opsional, 2 sampai 80 karakter. */
+            contact_name?: string | null;
+            /** @description Opsional, nomor seluler Indonesia (08..., 628..., atau +628...); disimpan sebagai E.164. */
+            contact_whatsapp?: string | null;
+            /** Format: email */
+            contact_email?: string | null;
+            /**
+             * Format: uri
+             * @description Opsional, wajib https://.
+             */
+            group_link?: string | null;
         };
         EventUpdate: {
             slug?: string;
@@ -1850,12 +2813,44 @@ export interface components {
             requires_npm?: boolean;
             allow_minors?: boolean;
             /**
-             * @description Transisi: draft→published, published→cancelled (hanya bila 0 confirmed). Tutup memakai endpoint close.
+             * @description Transisi: draft→published, draft/published→cancelled (alur lama tanpa alasan, hanya bila 0 confirmed; pembatalan beralasan memakai POST .../cancel). Tutup memakai endpoint close.
              * @enum {string}
              */
             status?: "draft" | "published" | "cancelled";
             /** @description Versi yang dibaca klien; beda → 409 VERSION_CONFLICT. */
             version: number;
+            /** @description Absen = tidak diubah; null atau string kosong = dikosongkan (memakai kontak org). */
+            contact_name?: string | null;
+            /** @description Nomor seluler Indonesia; absen = tidak diubah, null/kosong = dikosongkan. */
+            contact_whatsapp?: string | null;
+            /** Format: email */
+            contact_email?: string | null;
+            /**
+             * Format: uri
+             * @description Wajib https://; absen = tidak diubah, null/kosong = dikosongkan.
+             */
+            group_link?: string | null;
+        };
+        /** @description Kontak cadangan org untuk event yang tidak mengisi narahubung sendiri. */
+        OrgContact: {
+            contact_name: string | null;
+            /** @description E.164 (+628...). */
+            contact_whatsapp: string | null;
+            /** Format: email */
+            contact_email: string | null;
+            /** Format: uri */
+            group_link: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description PUT mengganti keempat kolom; field absen, null, atau string kosong berarti dikosongkan. */
+        OrgContactUpdate: {
+            contact_name?: string | null;
+            contact_whatsapp?: string | null;
+            /** Format: email */
+            contact_email?: string | null;
+            /** Format: uri */
+            group_link?: string | null;
         };
         NextAction: {
             /** @enum {string} */
@@ -1875,7 +2870,7 @@ export interface components {
             code: "awaiting_payment" | "ticket_pending" | "ticket_issued" | "checked_in" | "certificate_issued" | "absent" | "expired" | "cancelled" | "refunded";
             /** @description delayed: ticket_pending >120 dtk; ready_to_scan: tiket sudah tersinkron ke gerbang. */
             flags: ("delayed" | "ready_to_scan")[];
-            /** @description Alasan untuk cancelled/expired/refunded, mis. user_cancelled, event_cancelled, payment_expired. */
+            /** @description Alasan untuk cancelled/expired/refunded, mis. user_cancelled, event_cancelled, payment_expired. Registrasi expired/cancelled (bukan karena event batal) yang punya kasus pengembalian dana memakai refund_pending (tercatat, menunggu penanganan panitia; next_action none), refund_completed (dana sudah dikembalikan), atau refund_declined (panitia memutuskan dana tidak dikembalikan; next_action none). Rinciannya di Registration.refunds. */
             reason?: string | null;
             next_action: components["schemas"]["NextAction"];
         };
@@ -1946,7 +2941,7 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             updated_at?: string;
-            /** @description Status refund attempt ini bila ada (mis. pending, completed). */
+            /** @description Status pengecualian refund attempt ini bila ada: pending (menunggu keputusan panitia), completed (dana dikembalikan), atau declined (tidak dikembalikan). */
             refund_state?: string | null;
             /** @description Peringatan non-fatal untuk UI (mis. status Tripay belum bisa dicek). */
             warning?: string;
@@ -1978,12 +2973,21 @@ export interface components {
              * @description Alias lama (superseded_at != null).
              */
             superseded?: boolean;
+            /** @description true bila biaya layanan belum diketahui (attempt masih CREATING), sehingga total_idr baru harga tiket; tampilkan "Menghitung total…" alih-alih nominal (BL-65). */
+            total_pending?: boolean;
+            /** @description true bila pembayaran yang belum lunas sedang ditinjau panitia (mis. nominal dari Tripay tidak cocok, atau status akhirnya sedang dipastikan ke Tripay; BL-58). Peserta tidak perlu membayar lagi. */
+            under_review?: boolean;
         };
         PaymentChannel: {
             code: string;
             name: string;
             /** @description Virtual Account, E-Wallet, Convenience Store, QRIS. */
             group: string;
+            /**
+             * @description Kelompok yang dinormalisasi server dari group dan kode kanal (kode QRIS* selalu qris). Pakai ini untuk mengelompokkan di UI, bukan teks group.
+             * @enum {string}
+             */
+            group_key?: "qris" | "va" | "ewallet" | "retail" | "other";
             /** @enum {string} */
             type: "direct" | "redirect";
             /**
@@ -1995,24 +2999,230 @@ export interface components {
             fee_percent: number;
             /**
              * Format: int64
-             * @description Estimasi biaya yang ditanggung peserta untuk amount query.
+             * @description Estimasi biaya yang ditanggung peserta untuk amount query: flat + persen, dijepit ke fee_minimum_idr/fee_maximum_idr (minimum hanya bila seluruh biaya kanal dibebankan ke peserta). Tampilkan catatan biaya layanan hanya bila > 0.
              */
             fee_customer_idr?: number;
+            /**
+             * Format: int64
+             * @description Biaya minimum kanal (minimum_fee Tripay); null = tanpa batas.
+             */
+            fee_minimum_idr?: number | null;
+            /**
+             * Format: int64
+             * @description Biaya maksimum kanal (maximum_fee Tripay); null = tanpa batas.
+             */
+            fee_maximum_idr?: number | null;
             /** Format: int64 */
             minimum_amount_idr?: number | null;
             /** Format: int64 */
             maximum_amount_idr?: number | null;
             /** Format: uri */
             icon_url?: string | null;
-            /** @description 45 untuk QRIS/e-wallet, 120 lainnya. */
+            /** @description 45 untuk QRIS/e-wallet, 120 untuk kanal lain yang dikenal (dijepit ke rentang resmi kanal), 60 untuk kanal yang tidak dikenal. */
             expiry_minutes?: number;
-            /** @description Selalu dikirim server. true = kanal mewajibkan nomor HP pelanggan (mis. OVO); core belum mengirim nomor HP, jadi UI menonaktifkan kanal ini. */
+            /** @description Selalu dikirim server. true = kanal mewajibkan nomor HP pelanggan (mis. OVO): kirim customer_phone saat membuat pembayaran. Pada PAYMENT_CHANNELS_ALLOWLIST="*" kanal seperti ini tidak ditampilkan. */
             requires_phone?: boolean;
         };
         PaymentChannelList: {
             items: components["schemas"]["PaymentChannel"][];
             /** Format: date-time */
             cached_at?: string;
+            /**
+             * @description Mode pembayaran dari TRIPAY_BASE_URL. Banner "tidak ada uang sungguhan yang ditarik" hanya boleh tampil bila sandbox.
+             * @enum {string}
+             */
+            payment_mode?: "sandbox" | "production";
+        };
+        PaymentMode: {
+            /**
+             * @description Mode pembayaran dari TRIPAY_BASE_URL (satu sumber untuk banner, footer email, dan health).
+             * @enum {string}
+             */
+            payment_mode: "sandbox" | "production";
+        };
+        /** @description Satu pembayaran di antrean tinjauan (BL-58). Email peserta selalu dimasking; review_note adalah catatan keputusan panitia. */
+        PaymentReviewItem: {
+            /** Format: uuid */
+            payment_id: string;
+            /** Format: uuid */
+            org_id: string;
+            org_name: string;
+            /** Format: uuid */
+            event_id: string;
+            event_title: string;
+            /** Format: uuid */
+            registration_id: string;
+            /** @description pending_payment | confirmed | expired | cancelled | refunded. */
+            registration_status: string;
+            participant_name: string;
+            participant_email_masked: string;
+            merchant_ref: string;
+            /** @description Reference Tripay. */
+            provider_ref: string | null;
+            /** @description tripay | manual | seed. */
+            provider: string;
+            method: string;
+            /** @enum {string} */
+            status: "CREATING" | "UNPAID" | "PAID" | "EXPIRED" | "FAILED" | "CREATE_FAILED" | "REFUND";
+            /**
+             * Format: int64
+             * @description Harga tiket.
+             */
+            amount_idr: number;
+            /** Format: int64 */
+            fee_customer_idr?: number | null;
+            /** Format: int64 */
+            fee_merchant_idr?: number | null;
+            /**
+             * Format: int64
+             * @description Total menurut Tripay.
+             */
+            total_amount_idr?: number | null;
+            /**
+             * Format: int64
+             * @description Diterima merchant menurut Tripay.
+             */
+            amount_received_idr?: number | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            paid_at?: string | null;
+            superseded?: boolean;
+            refund_state?: string | null;
+            /** @description Dibuat dalam mode sandbox (baris lama tanpa penanda dibaca sandbox). */
+            sandbox?: boolean;
+            /** @description true = masih menunggu keputusan. */
+            review_open: boolean;
+            /** @description create_amount_mismatch | amount_mismatch | refund_without_paid | refund_after_attendance | provider_unreachable | unpaid_after_hard_limit | reconcile_amount_diff | reconcile_status_diff. */
+            review_reason: string;
+            review_reason_label: string;
+            /** Format: date-time */
+            flagged_at?: string | null;
+            /** @description Jumlah cek ulang otomatis ke Tripay sejak ditandai. */
+            recheck_count: number;
+            /**
+             * Format: date-time
+             * @description Cek ulang otomatis berikutnya (hanya EXPIRED yang status akhirnya sedang dipastikan); null = tidak dijadwalkan.
+             */
+            next_recheck_at?: string | null;
+            /** Format: date-time */
+            last_checked_at?: string | null;
+            /** @description accepted | refund | dismissed | provider_paid | provider_expired. */
+            resolution?: string | null;
+            resolution_label?: string;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            /** @description Catatan keputusan panitia (tidak masuk audit). */
+            review_note?: string | null;
+            allowed_actions: ("recheck" | "accept" | "refund" | "dismiss")[];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Antrean tinjauan berhalaman (cursor). */
+        PaymentReviewList: {
+            items: components["schemas"]["PaymentReviewItem"][];
+            pagination: components["schemas"]["Pagination"];
+        };
+        PaymentReviewAction: {
+            /** @enum {string} */
+            action: "recheck" | "accept" | "refund" | "dismiss";
+            /** @description Wajib untuk accept, refund, dan dismiss; diabaikan untuk recheck. */
+            note?: string;
+        };
+        PaymentReviewResult: {
+            /** Format: uuid */
+            payment_id: string;
+            /** @enum {string} */
+            action: "recheck" | "accept" | "refund" | "dismiss";
+            /** @description Status di Tripay saat aksi (PAID, UNPAID, EXPIRED, FAILED, REFUND, atau NOT_FOUND); null bila Tripay tidak dicek. */
+            provider_status: string | null;
+            review_open: boolean;
+            /**
+             * Format: uuid
+             * @description Pengecualian refund yang dibuat aksi refund.
+             */
+            refund_id?: string;
+            item: components["schemas"]["PaymentReviewItem"];
+        };
+        PaymentReconciliationSummary: {
+            /** @description Transaksi PAID Tripay di jendela milik aplikasi ini. */
+            provider_paid: number;
+            /** @description Pembayaran Tripay yang lunas di sistem pada jendela. */
+            local_paid: number;
+            matched: number;
+            /** @description Selisih yang perlu perhatian. */
+            differences: number;
+            /** @description Diterapkan otomatis lewat mesin status. */
+            applied: number;
+            /** @description Ditandai perlu ditinjau. */
+            flagged: number;
+            info: number;
+            /** @description Transaksi dengan merchant_ref bukan milik aplikasi ini. */
+            foreign: number;
+            pages_scanned: number;
+            /** @description Panggilan transaction/detail. */
+            verified: number;
+            /** @description Tidak dicek karena batas per putaran. */
+            unverified: number;
+            verify_errors: number;
+            undecodable: number;
+            /** @description Daftar Tripay tidak terbaca sampai ujung jendela. */
+            truncated: boolean;
+            items_truncated: boolean;
+        };
+        /** @description Satu selisih atau catatan rekonsiliasi (tanpa data pribadi). */
+        PaymentReconciliationItem: {
+            /** @enum {string} */
+            kind: "provider_paid_unknown" | "missed_paid" | "amount_diff" | "status_diff" | "missed_refund" | "verify_error" | "simulated_callback";
+            kind_label: string;
+            /** @enum {string} */
+            severity: "difference" | "info";
+            /** @enum {string} */
+            action: "applied" | "flagged" | "held" | "reported";
+            /** Format: uuid */
+            payment_id: string | null;
+            /** Format: uuid */
+            org_id: string | null;
+            /** Format: uuid */
+            event_id: string | null;
+            merchant_ref: string;
+            reference: string;
+            local_status?: string;
+            provider_status?: string;
+            /** Format: int64 */
+            local_total_idr?: number;
+            /** Format: int64 */
+            provider_total_idr?: number;
+            detail?: string;
+        };
+        PaymentReconciliation: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "schedule" | "manual";
+            /** @enum {string} */
+            payment_mode: "sandbox" | "production";
+            /** @enum {string} */
+            status: "ok" | "differences" | "partial" | "failed";
+            status_label: string;
+            /** Format: date-time */
+            window_from: string;
+            /** Format: date-time */
+            window_to: string;
+            summary: components["schemas"]["PaymentReconciliationSummary"];
+            items: components["schemas"]["PaymentReconciliationItem"][];
+            error: string | null;
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at: string;
+        };
+        PaymentReconciliationList: {
+            items: components["schemas"]["PaymentReconciliation"][];
+        };
+        PaymentReconciliationStarted: {
+            started: boolean;
+            days: number;
         };
         /** @description Tiket TANPA code/short_code. Kode hanya keluar dari GET /api/v1/tickets/{ticketId}/qr. */
         Ticket: {
@@ -2149,10 +3359,39 @@ export interface components {
             payment?: components["schemas"]["Payment"] | null;
             ticket?: components["schemas"]["Ticket"] | null;
             certificate?: components["schemas"]["Certificate"] | null;
+            /** @description Kasus pengembalian dana registrasi ini, urut waktu dicatat (selalu ada di respons; kosong bila tidak ada). Pada registrasi confirmed, entri duplicate_payment berarti pembayaran ganda. */
+            refunds?: components["schemas"]["RegistrationRefund"][];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
             updated_at?: string;
+        };
+        /** @description Kasus pengembalian dana untuk satu pembayaran registrasi (pengecualian kebijakan tanpa refund: pembayaran ganda, pembayaran masuk setelah kuota penuh, event dibatalkan penyelenggara, atau refund dari Tripay). Ditangani manual oleh panitia; catatan internal panitia tidak ikut. */
+        RegistrationRefund: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            payment_id: string;
+            /** @description Referensi pembayaran (EBH-...) untuk disebut saat menghubungi panitia. */
+            merchant_ref: string;
+            /** @description pending (menunggu penanganan panitia) atau completed (dana sudah dikembalikan); status keputusan lain dapat ditambahkan panel refund. */
+            status: string;
+            /** @description event_cancelled, late_payment_full, duplicate_payment, manual, atau provider_refund. */
+            reason: string;
+            /**
+             * Format: int64
+             * @description Nominal kasus (harga tiket pada pembayaran itu).
+             */
+            amount_idr: number;
+            /**
+             * Format: int64
+             * @description Total yang dibayar pada pembayaran itu, termasuk biaya layanan bila ada.
+             */
+            payment_total_idr: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            completed_at: string | null;
         };
         RegistrationCreate: {
             certificate_name?: string;
@@ -2170,8 +3409,10 @@ export interface components {
         PaymentCreate: {
             /** @description Kode kanal dari GET /payments/channels. */
             method: string;
-            /** @description Hanya bila kanal mewajibkan. */
+            /** @description Hanya untuk kanal requires_phone (mis. OVO): nomor HP Indonesia 08xx, 628xx, atau +628xx (spasi, titik, dan tanda hubung boleh), 9 sampai 13 digit dalam bentuk nasional. Diteruskan ke Tripay tanpa disimpan. Untuk kanal lain field ini diabaikan. */
             customer_phone?: string;
+            /** @description Opsional (BL-45): versi Syarat & Ketentuan yang ditampilkan dan disetujui lewat centang wajib "Saya memahami tiket tidak dapat di-refund". Dicatat di consents (purpose terms) sekali per pendaftaran dan versi. */
+            terms_version?: string;
         };
         ActivityItem: {
             /** Format: date-time */
@@ -2231,6 +3472,8 @@ export interface components {
             adult_confirmed: boolean;
             privacy_notice_version: string;
             promotion_consent?: boolean;
+            /** @description Token widget Cloudflare Turnstile; wajib bila AuthConfig.turnstile_site_key terisi. */
+            turnstile_token?: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -2250,6 +3493,8 @@ export interface components {
         EmailOnly: {
             /** Format: email */
             email: string;
+            /** @description Token Turnstile; wajib di forgot-password bila AuthConfig.turnstile_site_key terisi, diabaikan di resend-verification. */
+            turnstile_token?: string;
         };
         VerifyEmailRequest: {
             /** Format: email */
@@ -2325,6 +3570,50 @@ export interface components {
             /** Format: date-time */
             registered_at: string;
         };
+        /** @description Ekspor daftar peserta format JSON (sumber tampilan cetak daftar hadir); baris sama dengan CSV. */
+        ParticipantExport: {
+            event: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                /** Format: date-time */
+                starts_at: string;
+                /** Format: date-time */
+                ends_at: string;
+                requires_npm: boolean;
+            };
+            /** @description true bila event mewajibkan NPM sehingga kolom NPM disertakan. Field npm tetap null untuk pendaftaran yang dibuat sebelum NPM diwajibkan. */
+            npm_included: boolean;
+            /** Format: date-time */
+            generated_at: string;
+            items: components["schemas"]["ParticipantExportRow"][];
+        };
+        /** @description Satu baris daftar peserta/hadir, urut nama. */
+        ParticipantExportRow: {
+            no: number;
+            /** Format: uuid */
+            registration_id: string;
+            /** @description Nama di sertifikat, atau nama akun bila belum diisi. */
+            name: string;
+            /** @description NPM lengkap hanya bila event mewajibkan NPM dan pendaftaran ini dibuat saat NPM wajib; selain itu null. */
+            npm: string | null;
+            /** @enum {string} */
+            status: "pending_payment" | "confirmed" | "expired" | "cancelled" | "refunded";
+            /** @description Kode tiket 8 karakter untuk daftar cadangan gerbang; null bila tiket belum terbit, tidak berlaku, atau akun peserta sudah dihapus. */
+            short_code: string | null;
+            is_free: boolean;
+            /** @description Kode kanal pembayaran yang mengonfirmasi registrasi (mis. QRIS, BRIVA). */
+            payment_method: string | null;
+            /** Format: date-time */
+            registered_at: string;
+            attended: boolean;
+            /** Format: date-time */
+            checked_in_at: string | null;
+            /** @enum {string|null} */
+            entry_method: "qr" | "short_code" | "manual" | "panel" | null;
+            certificate_serial: string | null;
+            certificate_revoked: boolean;
+        };
         Gate: {
             /**
              * Format: uuid
@@ -2391,9 +3680,16 @@ export interface components {
             fetched_at: string;
             partner_reachable: boolean;
         };
+        /** @description Body opsional (klien lama mengirim body kosong). Sebelum starts_at penutupan selalu ditolak; sebelum ends_at wajib confirm_early=true. */
         CloseEventRequest: {
-            /** @description Panitia sudah membaca ringkasan dialog (informatif). */
-            acknowledged: boolean;
+            /**
+             * @description Konfirmasi eksplisit menutup event yang belum mencapai ends_at (perangkat gerbang langsung dicabut, sertifikat hanya untuk yang sudah hadir).
+             * @default false
+             */
+            confirm_early: boolean;
+            /** @description Diabaikan server (kompatibilitas). */
+            acknowledged?: boolean;
+            /** @description Diabaikan server (kompatibilitas). */
             note?: string;
         };
         CloseEventResult: {
@@ -2413,8 +3709,50 @@ export interface components {
         CertificateReissue: {
             /** @enum {string} */
             reason_code: "name_correction" | "data_correction" | "file_corrupt" | "other";
+            /** @description Opsional: koreksi nama (dinormalkan NFC, spasi dirapikan, 3 sampai 80 karakter). Memperbarui registrations.certificate_name dan certificates.recipient_name dalam satu transaksi; audit tanpa nilai nama. */
             recipient_name?: string;
-            note?: string;
+        };
+        CertificateReissueResult: {
+            /** Format: uuid */
+            certificate_id: string;
+            /** @description Versi file sertifikat terbaru. */
+            version: number;
+            certificate?: components["schemas"]["EventCertificate"];
+        };
+        /** @description Baris daftar sertifikat event di panel (tanpa verify_code dan email). */
+        EventCertificate: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            registration_id: string;
+            /** Format: uuid */
+            user_id: string;
+            serial: string;
+            /** @description null bila data peserta dihapus. */
+            recipient_name: string | null;
+            /** @description Nama akun peserta sebagai pembanding; null bila dihapus. */
+            account_name: string | null;
+            /** @enum {string} */
+            status: "valid" | "revoked" | "unavailable";
+            current_version: number;
+            /** @description Nama kosong, huruf kecil semua, kapital semua, satu kata, atau di luar 3 sampai 80 karakter. */
+            name_needs_check: boolean;
+            /** Format: date-time */
+            issued_at: string;
+            /** Format: date-time */
+            revoked_at: string | null;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description Unduh PDF terbaru (anggota org penerbit). */
+            pdf_url: string;
+        };
+        EventCertificateList: {
+            items: components["schemas"]["EventCertificate"][];
+            pagination: components["schemas"]["Pagination"];
+            /** @description Semua sertifikat event (tanpa filter). */
+            total_count: number;
+            /** @description Sertifikat event dengan nama perlu dicek (tanpa filter). */
+            needs_check_count: number;
         };
         TimelineItem: {
             /** Format: date-time */
@@ -2449,6 +3787,174 @@ export interface components {
             /** Format: date-time */
             generated_at: string;
         };
+        /** @description Status ringkas email tiket atau sertifikat satu pendaftaran (BL-41). */
+        EmailSummary: {
+            /**
+             * @description none = belum ada tiket/sertifikat; waiting = tiket belum siap di gerbang; not_sent = belum tercatat; erased = data peserta sudah dihapus (riwayat tidak ditampilkan); selebihnya status email terakhir.
+             * @enum {string}
+             */
+            state: "none" | "waiting" | "not_sent" | "sent" | "processing" | "deferred" | "suppressed" | "failed" | "erased";
+            label: string;
+            /** @description Saran tindakan untuk panitia (boleh tidak ada). */
+            hint?: string;
+            /** @enum {string} */
+            level: "info" | "warning";
+            /** Format: date-time */
+            last_at: string | null;
+            /** Format: date-time */
+            sent_at: string | null;
+        };
+        /** @description Satu baris email_log pendaftaran; alamat hanya dimasking. */
+        EmailLogItem: {
+            /** @description Nama templat, mis. ticket_ready, payment_pending, refund_completed, event_changed. */
+            template: string;
+            template_label: string;
+            /**
+             * @description sending = sedang diserahkan ke server SMTP (BL-74).
+             * @enum {string}
+             */
+            status: "queued" | "sending" | "sent" | "failed" | "suppressed" | "deferred";
+            /** @description suppress_reason, mis. not_allowlisted, delivery_log, global_quota, max_sends, reserved_domain, rejected (alamat ditolak server penerima), smtp_permanent (ditolak server SMTP, status failed), interrupted (terputus saat dikirim, status failed). */
+            reason: string | null;
+            status_label: string;
+            hint?: string;
+            /** @enum {string} */
+            level: "info" | "warning";
+            to_masked: string | null;
+            /** @description Kiriman ulang email tiket dari panel. */
+            resend: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            sent_at: string | null;
+        };
+        /** @description Ketersediaan tombol kirim ulang email tiket. code sama dengan code problem POST bila tidak tersedia. */
+        TicketResendInfo: {
+            allowed: boolean;
+            /** @enum {string} */
+            code?: "NO_TICKET" | "PARTICIPANT_ERASED" | "TICKET_NOT_ACTIVE" | "EVENT_NOT_ACTIVE" | "TICKET_NOT_READY" | "EMAIL_IN_PROGRESS" | "EMAIL_UNDELIVERABLE" | "RESEND_LIMIT" | "RESEND_TOO_SOON";
+            reason?: string;
+            limit_24h: number;
+            used_24h: number;
+            /** Format: date-time */
+            next_allowed_at: string | null;
+        };
+        /** @description Status email satu pendaftaran untuk view 360 dan meja bantuan (BL-41). */
+        RegistrationEmails: {
+            /** Format: uuid */
+            registration_id: string;
+            ticket: components["schemas"]["EmailSummary"];
+            certificate: components["schemas"]["EmailSummary"];
+            ticket_resend: components["schemas"]["TicketResendInfo"];
+            /** @description Terbaru dulu. */
+            items: components["schemas"]["EmailLogItem"][];
+            /** Format: date-time */
+            generated_at: string;
+        };
+        TicketEmailResend: {
+            /** @enum {string} */
+            status: "queued";
+            /** Format: uuid */
+            resend_id: string;
+            used_24h: number;
+            remaining_24h: number;
+        };
+        /** @description Badan pratinjau dan kirim pengumuman panitia (BL-59). */
+        AnnouncementRequest: {
+            /**
+             * @description confirmed = peserta terkonfirmasi; attended = peserta yang sudah hadir; promotion = promosi event ke pemberi consent promotion untuk penyelenggara ini.
+             * @enum {string}
+             */
+            audience: "confirmed" | "attended" | "promotion";
+            /** @description Satu baris; spasi dirapikan. Subjek email: "Pengumuman {event}: {subjek}" atau "Info event dari {org}: {subjek}". */
+            subject: string;
+            /** @description Teks polos; baris kosong memisahkan paragraf. Tanpa HTML (di-escape). */
+            body: string;
+        };
+        /** @description Pemakaian batas pengumuman event dalam 24 jam terakhir. */
+        AnnouncementLimits: {
+            limit_24h: number;
+            used_24h: number;
+            promotion_limit_24h: number;
+            promotion_used_24h: number;
+            /**
+             * Format: date-time
+             * @description Kapan pengumuman berikutnya boleh dikirim bila batas semua audiens sudah tercapai.
+             */
+            next_allowed_at: string | null;
+        };
+        AnnouncementPreview: {
+            /** @enum {string} */
+            audience: "confirmed" | "attended" | "promotion";
+            recipient_count: number;
+            /** @description Subjek email lengkap. */
+            subject: string;
+            /** @description Isi email versi teks biasa (dengan sapaan contoh dan kaki email). */
+            text: string;
+            allowed: boolean;
+            /**
+             * @description Sama dengan code problem POST kirim bila belum boleh dikirim.
+             * @enum {string}
+             */
+            code?: "EVENT_NOT_ACTIVE" | "ANNOUNCEMENT_LIMIT" | "NO_RECIPIENTS";
+            reason?: string;
+            /** Format: date-time */
+            next_allowed_at: string | null;
+            limits: components["schemas"]["AnnouncementLimits"];
+        };
+        AnnouncementCreated: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            audience: "confirmed" | "attended" | "promotion";
+            /** @enum {string} */
+            status: "queued";
+            /** @description Penerima saat dibuat; jumlah akhir hasil fan-out terlihat di riwayat. */
+            recipient_count: number;
+            /** Format: date-time */
+            created_at: string;
+            limits: components["schemas"]["AnnouncementLimits"];
+        };
+        /** @description Statistik kiriman dari email_log. */
+        AnnouncementDelivery: {
+            sent: number;
+            /** @description Dalam proses: queued, sending, atau ditunda kuota. */
+            pending: number;
+            /** @description Gagal sementara (dicoba lagi) atau ditolak server SMTP. */
+            failed: number;
+            /** @description Tidak dikirim (alamat ditolak, domain uji, allowlist, tidak relevan lagi, dan sejenisnya). */
+            not_sent: number;
+        };
+        Announcement: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            audience: "confirmed" | "attended" | "promotion";
+            subject: string;
+            body: string;
+            recipient_count: number;
+            /** Format: date-time */
+            created_at: string;
+            created_by_name: string | null;
+            /**
+             * Format: date-time
+             * @description null = penerima belum diproses worker.
+             */
+            fanned_out_at: string | null;
+            delivery: components["schemas"]["AnnouncementDelivery"];
+        };
+        AnnouncementList: {
+            /** @description Terbaru dulu. */
+            items: components["schemas"]["Announcement"][];
+            limits: components["schemas"]["AnnouncementLimits"];
+        };
+        UnsubscribeStatus: {
+            /** @description Status consent promotion terbaru. */
+            subscribed: boolean;
+            email_masked: string;
+            /** @description POST: consent benar-benar ditarik oleh permintaan ini. GET selalu false. */
+            changed: boolean;
+        };
         LedgerEntry: {
             /** Format: uuid */
             id: string;
@@ -2464,8 +3970,11 @@ export interface components {
             amount: number;
             /** @enum {string} */
             direction: "in" | "out";
-            /** @enum {string} */
-            kind: "ticket_income" | "fee" | "sponsor" | "expense" | "refund";
+            /**
+             * @description payout = setor ke bendahara (arah keluar, bukan biaya kegiatan).
+             * @enum {string}
+             */
+            kind: "ticket_income" | "fee" | "sponsor" | "expense" | "refund" | "payout";
             /** @enum {string} */
             source_type: "payment" | "refund" | "manual" | "reversal";
             source_id: string;
@@ -2481,6 +3990,11 @@ export interface components {
             occurred_at: string;
             /** Format: date-time */
             created_at: string;
+            /**
+             * @description Hanya untuk payout dan pembaliknya: merchant (saldo Tripay) atau manual (uang tunai/transfer yang diterima panitia).
+             * @enum {string}
+             */
+            funds_source?: "merchant" | "manual";
         };
         LedgerManualRequest: {
             /** Format: int64 */
@@ -2498,11 +4012,122 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "sponsor" | "expense";
+            kind: "sponsor" | "expense" | "payout";
             /** @enum {string} */
             direction: "in" | "out";
             /** Format: int64 */
             amount: number;
+            /**
+             * @description Hanya untuk payout.
+             * @enum {string}
+             */
+            funds_source?: "merchant" | "manual";
+        };
+        LedgerPayoutRequest: {
+            /** Format: int64 */
+            amount: number;
+            /** @description Keterangan setoran, mis. nama bendahara penerima dan referensi transfer. */
+            description: string;
+            /** @description Opsional; kosong = tingkat org. */
+            event_id?: string;
+            /**
+             * Format: date-time
+             * @description Tidak boleh di masa depan; default sekarang.
+             */
+            occurred_at?: string | null;
+            /**
+             * @description Sumber dana: merchant (saldo Tripay, bawaan) atau manual (uang tunai/transfer yang diterima panitia).
+             * @default merchant
+             * @enum {string}
+             */
+            funds_source: "merchant" | "manual";
+        };
+        LedgerReconciliation: {
+            /** @description Pembayaran Tripay mode produksi yang lunas (uang sungguhan masuk merchant). */
+            online: {
+                count: number;
+                /**
+                 * Format: int64
+                 * @description Total dibayar peserta (harga + biaya layanan).
+                 */
+                gross_idr: number;
+                /** Format: int64 */
+                price_idr: number;
+                /** Format: int64 */
+                fee_customer_idr: number;
+                /** Format: int64 */
+                fee_merchant_idr: number;
+                /**
+                 * Format: int64
+                 * @description Masuk saldo merchant untuk org ini (harga - biaya Tripay).
+                 */
+                received_idr: number;
+            };
+            /** @description Pembayaran sandbox atau data simulasi (tercatat di buku kas, bukan uang sungguhan). */
+            sandbox: {
+                count: number;
+                /** Format: int64 */
+                price_idr: number;
+            };
+            /** @description Pembayaran manual yang diterima panitia. */
+            manual: {
+                count: number;
+                /** Format: int64 */
+                cash_idr: number;
+                /** Format: int64 */
+                transfer_idr: number;
+            };
+            refunds: {
+                /** Format: int64 */
+                completed_online_idr: number;
+                /** Format: int64 */
+                completed_manual_idr: number;
+                /** Format: int64 */
+                completed_sandbox_idr: number;
+                pending_count: number;
+                /** Format: int64 */
+                pending_idr: number;
+                declined_count: number;
+            };
+            /** @description Setoran ke bendahara, neto setelah pembalikan. */
+            payouts: {
+                count: number;
+                /** Format: int64 */
+                merchant_idr: number;
+                /** Format: int64 */
+                manual_idr: number;
+            };
+            ledger: {
+                /** Format: int64 */
+                total_in: number;
+                /** Format: int64 */
+                total_out: number;
+                /** Format: int64 */
+                net: number;
+            };
+            /** @description Dana yang semestinya belum disetor ke bendahara. */
+            held: {
+                /**
+                 * Format: int64
+                 * @description Diterima merchant - refund pembayaran online yang sudah dikembalikan - setoran dari merchant.
+                 */
+                merchant_idr: number;
+                /**
+                 * Format: int64
+                 * @description Pembayaran manual - refund pembayaran manual - setoran dari dana manual.
+                 */
+                manual_idr: number;
+            };
+            checks: {
+                /** @enum {string} */
+                code: "paid_without_ledger" | "ticket_income_matches_payments" | "fee_matches_payments" | "refund_ledger_matches_refunds" | "payments_need_review";
+                ok: boolean;
+                detail: string;
+            }[];
+            /** @enum {string} */
+            payment_mode: "sandbox" | "production";
+            /** Format: date-time */
+            generated_at: string;
         };
         LedgerReverseRequest: {
             note: string;
@@ -2536,15 +4161,84 @@ export interface components {
             /** Format: int64 */
             amount: number;
             /** @enum {string} */
-            reason: "event_cancelled" | "late_payment_full" | "duplicate_payment" | "provider_refund";
-            /** @enum {string} */
-            status: "pending" | "completed";
+            reason: "event_cancelled" | "late_payment_full" | "duplicate_payment" | "provider_refund" | "manual";
+            /** @description Catatan saat refund dibuat (mis. alasan pembatalan event atau keputusan panitia). Berbeda dengan note (catatan saat ditandai selesai). */
+            reason_note?: string | null;
+            /**
+             * @description pending = menunggu keputusan panitia, completed = dana dikembalikan, declined = tidak dikembalikan.
+             * @enum {string}
+             */
+            status: "pending" | "completed" | "declined";
             method: string | null;
+            /** @description Catatan keputusan. Untuk declined berisi alasan tidak dikembalikan (dapat ditampilkan kepada peserta). */
             note: string | null;
             /** Format: date-time */
             completed_at: string | null;
             /** Format: date-time */
             created_at: string;
+            /** @description Jenis pengecualian dalam Bahasa Indonesia (mis. Pembayaran ganda). */
+            reason_label?: string;
+            /** @description Status keputusan dalam Bahasa Indonesia. */
+            status_label?: string;
+            /** @description Email peserta yang dimasking (kosong bila akun sudah dihapus). */
+            participant_email_masked?: string;
+            /**
+             * @description Status pendaftaran saat ini (mis. confirmed untuk pembayaran ganda: peserta tetap memegang tiket).
+             * @enum {string}
+             */
+            registration_status?: "pending_payment" | "confirmed" | "expired" | "cancelled" | "refunded";
+            /** @description Referensi Tripay. */
+            provider_ref?: string | null;
+            /** @description tripay, manual (dicatat panitia), atau seed (data simulasi). */
+            payment_provider?: string;
+            /** @enum {string} */
+            payment_status?: "PAID" | "REFUND";
+            /** Format: date-time */
+            paid_at?: string | null;
+            /**
+             * Format: int64
+             * @description Total yang dibayar peserta (harga + biaya layanan).
+             */
+            payment_total_idr?: number;
+            /**
+             * Format: int64
+             * @description Biaya layanan yang dibayar peserta.
+             */
+            fee_customer_idr?: number | null;
+            /**
+             * Format: int64
+             * @description Biaya Tripay yang ditanggung penyelenggara.
+             */
+            fee_merchant_idr?: number | null;
+            /**
+             * Format: date-time
+             * @description Waktu keputusan (dikembalikan atau tidak).
+             */
+            decided_at?: string | null;
+        };
+        RefundDecision: {
+            /**
+             * @description refunded = dana dikembalikan (di luar sistem), not_refunded = tidak dikembalikan.
+             * @enum {string}
+             */
+            decision: "refunded" | "not_refunded";
+            /** @description Hanya untuk refunded, mis. transfer BCA; bawaan manual_transfer. Diabaikan untuk not_refunded. */
+            method?: string;
+            /** @description Catatan transfer (refunded) atau alasan tidak dikembalikan (not_refunded, dapat ditampilkan kepada peserta). */
+            note: string;
+        };
+        RefundDecisionResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "completed" | "declined";
+            /** @enum {string} */
+            decision: "refunded" | "not_refunded";
+            /**
+             * Format: uuid
+             * @description Entri ledger pembalik (hanya refunded).
+             */
+            ledger_entry_id: string | null;
         };
         RefundCompleted: {
             /** Format: uuid */
@@ -2555,9 +4249,300 @@ export interface components {
             ledger_entry_id: string;
         };
         RefundComplete: {
-            /** @description Opsional, mis. transfer bank. */
+            /** @description Opsional, mis. transfer bank (maksimal 50 karakter, sama dengan validasi server). */
             method?: string;
             note: string;
+        };
+        /** @description Bukti pembayaran (BL-46). Nominal integer rupiah, waktu UTC (tampilkan WIB). */
+        PaymentReceipt: {
+            /** @description Nomor bukti (= merchant_ref). */
+            receipt_number: string;
+            /** Format: uuid */
+            payment_id: string;
+            /** Format: uuid */
+            registration_id: string;
+            /** @enum {string} */
+            status: "paid" | "refund_pending" | "refunded" | "refund_declined";
+            status_label: string;
+            org: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                short_code: string;
+            };
+            event: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                venue: string;
+                /** Format: date-time */
+                starts_at: string;
+                /** Format: date-time */
+                ends_at: string;
+            };
+            participant_name: string;
+            /** Format: int64 */
+            price_idr: number;
+            /**
+             * Format: int64
+             * @description Biaya layanan yang dibayar peserta.
+             */
+            fee_customer_idr: number;
+            /** Format: int64 */
+            total_idr: number;
+            /** @description Kode kanal Tripay, atau MANUAL_CASH/MANUAL_TRANSFER untuk pembayaran manual. */
+            method: string;
+            method_label: string;
+            /** @enum {string} */
+            source: "online" | "sandbox" | "manual";
+            source_label: string;
+            merchant_ref: string;
+            /** @description Referensi Tripay. */
+            provider_ref: string | null;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @description Pengecualian refund yang tercatat untuk pembayaran ini. */
+            refund: {
+                /** @enum {string} */
+                status: "pending" | "completed" | "declined";
+                status_label: string;
+                reason: string;
+                reason_label: string;
+                /** Format: int64 */
+                amount_idr: number;
+                /** Format: date-time */
+                decided_at: string | null;
+            } | null;
+            /** @description false untuk pembayaran mode sandbox atau data simulasi (tidak ada uang yang ditarik). */
+            valid_as_proof: boolean;
+            /** @description Pemberitahuan untuk dicetak (mode sandbox, atau pembayaran dicatat panitia). */
+            notice?: string;
+            /** Format: date-time */
+            issued_at: string;
+        };
+        ManualPaymentCreate: {
+            /**
+             * @description cash = tunai, transfer = transfer yang diterima langsung panitia.
+             * @enum {string}
+             */
+            method: "cash" | "transfer";
+            /** @description Nomor kuitansi atau referensi bukti transfer. */
+            proof: string;
+            /** @description Catatan panitia (tidak masuk audit maupun log). */
+            note: string;
+        };
+        ManualPaymentResult: {
+            /** Format: uuid */
+            payment_id: string;
+            merchant_ref: string;
+            /** Format: uuid */
+            registration_id: string;
+            /** @enum {string} */
+            registration_status: "confirmed";
+            /** @enum {string} */
+            method: "MANUAL_CASH" | "MANUAL_TRANSFER";
+            /** Format: int64 */
+            amount_idr: number;
+            /** Format: date-time */
+            paid_at: string;
+            /** @description Jumlah kode bayar Tripay peserta yang masih aktif lalu dibatalkan. */
+            superseded_attempts: number;
+            warning?: string;
+        };
+        WalkinCreate: {
+            /** @description Email peserta; wajib bila npm kosong dan untuk membuat akun tamu. */
+            email?: string;
+            /** @description Dipakai mencari akun bila email kosong; mengisi NPM akun yang masih kosong. */
+            npm?: string;
+            /** @description Wajib bila email belum punya akun (akun tamu). */
+            full_name?: string;
+            certificate_name?: string;
+            /** @description Panitia sudah memastikan peserta berusia minimal 18 tahun atau sudah menikah (wajib bila event tidak mengizinkan di bawah umur dan akun belum pernah mengonfirmasi). */
+            adult_confirmed?: boolean;
+            /** @description Versi pemberitahuan privasi terbaru yang sudah ditunjukkan kepada peserta. */
+            privacy_notice_version: string;
+            /** @description Opsional: versi Syarat & Ketentuan yang disetujui peserta. */
+            terms_version?: string;
+            /** @description Wajib untuk event berbayar, ditolak untuk event gratis. */
+            payment?: components["schemas"]["ManualPaymentCreate"] | null;
+        };
+        WalkinResult: {
+            /**
+             * @description existing = akun terverifikasi, guest_created = akun tamu baru (diklaim lewat Lupa kata sandi), guest_existing = akun tamu dari pendaftaran di tempat sebelumnya.
+             * @enum {string}
+             */
+            account: "existing" | "guest_created" | "guest_existing";
+            /** Format: uuid */
+            user_id: string;
+            participant_name: string;
+            email_masked: string;
+            /** Format: uuid */
+            registration_id: string;
+            payment: components["schemas"]["ManualPaymentResult"] | null;
+            registration: components["schemas"]["Registration"] | null;
+            warning?: string;
+        };
+        FinanceSummary: {
+            event: components["schemas"]["ReportEvent"];
+            participants: {
+                /** @description Semua pendaftaran (semua status). */
+                registrations: number;
+                confirmed: number;
+                pending_payment: number;
+                cancelled: number;
+                expired: number;
+                refunded: number;
+                paid_online: number;
+                paid_sandbox: number;
+                paid_manual: number;
+                free: number;
+                attended: number;
+                attended_by_method: {
+                    [key: string]: number;
+                };
+                certificates_issued: number;
+                certificates_revoked: number;
+            };
+            finance: {
+                /** Format: int64 */
+                ticket_income_idr: number;
+                /** Format: int64 */
+                ticket_income_online_idr: number;
+                /** Format: int64 */
+                ticket_income_manual_idr: number;
+                /**
+                 * Format: int64
+                 * @description Bukan uang sungguhan.
+                 */
+                ticket_income_sandbox_idr: number;
+                /**
+                 * Format: int64
+                 * @description Biaya layanan dibayar peserta (bukan pemasukan penyelenggara).
+                 */
+                customer_fee_idr: number;
+                /** Format: int64 */
+                fee_idr: number;
+                /** Format: int64 */
+                sponsor_idr: number;
+                /** Format: int64 */
+                expense_idr: number;
+                /** Format: int64 */
+                refund_idr: number;
+                refund_pending_count: number;
+                /** Format: int64 */
+                refund_pending_idr: number;
+                refund_declined_count: number;
+                /** Format: int64 */
+                net_idr: number;
+                /** Format: int64 */
+                payout_idr: number;
+                /** Format: int64 */
+                balance_idr: number;
+            };
+            sponsors: components["schemas"]["FinanceSummaryEntry"][];
+            expenses: components["schemas"]["FinanceSummaryEntry"][];
+            payouts: components["schemas"]["FinanceSummaryEntry"][];
+            notes: string[];
+            /** @enum {string} */
+            payment_mode: "sandbox" | "production";
+            /**
+             * Format: int64
+             * @description Nomor urut audit terakhir saat ringkasan dibuat (jejak).
+             */
+            audit_seq: number;
+            /** Format: date-time */
+            generated_at: string;
+        };
+        FinanceSummaryEntry: {
+            /** Format: uuid */
+            id: string;
+            description: string;
+            /** Format: int64 */
+            amount_idr: number;
+            /** Format: date-time */
+            occurred_at: string;
+            /** @description Sudah dibalik (tidak dihitung). */
+            reversed: boolean;
+            /** @enum {string} */
+            funds_source?: "merchant" | "manual";
+        };
+        ReportEvent: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            venue: string;
+            status: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** Format: int64 */
+            price_idr: number;
+            capacity: number;
+            org_name: string;
+        };
+        PaymentReportRow: {
+            no: number;
+            /** Format: uuid */
+            payment_id: string;
+            /** Format: uuid */
+            registration_id: string;
+            name: string;
+            /** @enum {string} */
+            class: "online" | "sandbox" | "manual";
+            source_label: string;
+            method: string;
+            merchant_ref: string;
+            provider_ref: string | null;
+            /** Format: int64 */
+            price_idr: number;
+            /** Format: int64 */
+            fee_customer_idr: number;
+            /** Format: int64 */
+            total_idr: number;
+            /** Format: int64 */
+            fee_merchant_idr: number;
+            /**
+             * Format: int64
+             * @description Harga - biaya Tripay (yang diterima penyelenggara).
+             */
+            net_idr: number;
+            /** Format: date-time */
+            paid_at: string | null;
+            /** @enum {string} */
+            status: "paid" | "refund_pending" | "refunded" | "refund_declined";
+            status_label: string;
+            refund_reason: string | null;
+            refund_reason_label: string | null;
+        };
+        PaymentReport: {
+            event: components["schemas"]["ReportEvent"];
+            /** @enum {string} */
+            payment_mode: "sandbox" | "production";
+            /** Format: date-time */
+            generated_at: string;
+            items: components["schemas"]["PaymentReportRow"][];
+            totals: {
+                count: number;
+                /** Format: int64 */
+                price_idr: number;
+                /** Format: int64 */
+                fee_customer_idr: number;
+                /** Format: int64 */
+                total_idr: number;
+                /** Format: int64 */
+                fee_merchant_idr: number;
+                /** Format: int64 */
+                net_idr: number;
+                /** Format: int64 */
+                online_idr: number;
+                /** Format: int64 */
+                manual_idr: number;
+                /** Format: int64 */
+                sandbox_idr: number;
+                /** Format: int64 */
+                refunded_idr: number;
+            };
         };
         CloseInfo: {
             /** Format: uuid */
@@ -2576,6 +4561,12 @@ export interface components {
             tickets_unsynced: number;
             certificates_issued: number;
             messages: string[];
+            /** Format: date-time */
+            starts_at?: string;
+            /** @description Event published dan sudah dimulai; sebelum starts_at penutupan manual ditolak (409 EVENT_NOT_STARTED). */
+            can_close?: boolean;
+            /** @description Menutup sekarang berarti sebelum ends_at; POST close wajib confirm_early=true (409 EARLY_CLOSE_CONFIRMATION_REQUIRED bila tidak). */
+            early_close?: boolean;
         };
         /** @description Baris audit_log (rantai MAC tidak diekspos; verifikasi lewat /admin/audit/verify). */
         AuditEntry: {
@@ -2731,10 +4722,34 @@ export interface components {
             emails_24h: {
                 [key: string]: number;
             };
+            /** @description Rincian email 24 jam terakhir per status dan suppress_reason, dengan label, saran, dan level (BL-41). */
+            email_breakdown_24h?: components["schemas"]["EmailReasonCount"][];
+            /** @description Kartu peringatan: email gagal, tertunda (kuota/batas total), atau tertahan konfigurasi (BL-41). */
+            email_warnings?: components["schemas"]["EmailWarning"][];
             config: {
                 mail_delivery?: string;
                 tripay_callback_verify?: string;
             };
+        };
+        EmailReasonCount: {
+            /** @enum {string} */
+            status: "queued" | "sent" | "failed" | "suppressed" | "deferred";
+            /** @description suppress_reason; tidak ada bila kosong. */
+            reason?: string;
+            label: string;
+            hint?: string;
+            /** @enum {string} */
+            level: "info" | "warning";
+            count: number;
+        };
+        EmailWarning: {
+            /** @description <status> atau <status>:<suppress_reason>, mis. suppressed:not_allowlisted. */
+            key: string;
+            /** @enum {string} */
+            level: "info" | "warning";
+            title: string;
+            detail: string;
+            count: number;
         };
         /** @description Body callback resmi Tripay (decoder toleran tipe). */
         TripayCallback: {
@@ -2811,6 +4826,19 @@ export interface components {
             status: "ok";
             version?: string;
         };
+        /** @description Jawaban /api/readyz: status kasar per komponen, tanpa galat atau angka. */
+        Readiness: {
+            /** @enum {string} */
+            status: "ok" | "degraded";
+            /** Format: date-time */
+            checked_at: string;
+            checks: {
+                /** @enum {string} */
+                database: "ok" | "down";
+                /** @enum {string} */
+                monitor: "ok" | "stale";
+            };
+        };
         /** @description Daftar Registration berhalaman (cursor). */
         RegistrationList: {
             items: components["schemas"]["Registration"][];
@@ -2878,6 +4906,89 @@ export interface components {
         OrgMemberList: {
             items: components["schemas"]["OrgMember"][];
             pagination: components["schemas"]["Pagination"];
+        };
+        /** @description Permintaan hak subjek UU PDP yang ditangani admin. Tenggat 3 x 24 jam sejak diterima. */
+        DsrRequest: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description null bila akun subjek sudah terhapus permanen.
+             */
+            user_id: string | null;
+            /** @description Email subjek saat ini; null bila akun sudah dihapus/dianonimkan. */
+            subject_email: string | null;
+            subject_name: string | null;
+            subject_erased: boolean;
+            /**
+             * @description access = salinan data; rectification = pembetulan; erasure = penghapusan; restriction = pembatasan/penundaan; consent_withdrawal = penarikan persetujuan; objection = keberatan; other = lainnya.
+             * @enum {string}
+             */
+            kind: "access" | "rectification" | "erasure" | "restriction" | "consent_withdrawal" | "objection" | "other";
+            /** @enum {string} */
+            status: "received" | "in_progress" | "completed" | "rejected";
+            /** Format: date-time */
+            received_at: string;
+            /**
+             * Format: date-time
+             * @description received_at + 72 jam.
+             */
+            due_at: string;
+            /** @description Masih terbuka dan sudah lewat due_at. */
+            overdue: boolean;
+            note: string | null;
+            /** Format: uuid */
+            created_by: string | null;
+            /**
+             * Format: uuid
+             * @description Admin yang terakhir mengubah status.
+             */
+            handled_by: string | null;
+            handled_by_email: string | null;
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description Isi tepat salah satu: email atau user_id subjek. */
+        DsrRequestCreate: {
+            /** Format: email */
+            email?: string;
+            /** Format: uuid */
+            user_id?: string;
+            /** @enum {string} */
+            kind: "access" | "rectification" | "erasure" | "restriction" | "consent_withdrawal" | "objection" | "other";
+            /**
+             * Format: date-time
+             * @description Waktu permintaan diterima (bawaan sekarang; maksimal 90 hari lalu).
+             */
+            received_at?: string;
+            /** @description Catatan admin; jangan memuat data pribadi yang tidak perlu. */
+            note?: string;
+        };
+        /** @description Isi status dan/atau catatan; null/kosong pada note menghapus catatan. */
+        DsrRequestUpdate: {
+            /** @enum {string} */
+            status?: "received" | "in_progress" | "completed" | "rejected";
+            note?: string | null;
+        };
+        DsrEraseRequest: {
+            /**
+             * @description Ketik HAPUS.
+             * @enum {string}
+             */
+            confirm: "HAPUS";
+        };
+        /** @description Daftar DsrRequest berhalaman (cursor) plus ringkasan permintaan terbuka. */
+        DsrRequestList: {
+            items: components["schemas"]["DsrRequest"][];
+            pagination: components["schemas"]["Pagination"];
+            summary: {
+                open: number;
+                overdue: number;
+            };
         };
     };
     responses: {
@@ -3128,6 +5239,7 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -3158,6 +5270,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -3341,6 +5454,7 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -3414,6 +5528,28 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getAuthConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Konfigurasi auth publik. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthConfig"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -3689,6 +5825,34 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    grantConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentGrant"];
+            };
+        };
+        responses: {
+            /** @description Profil terbaru (flag persetujuan sudah diperbarui). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Me"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     withdrawConsent: {
         parameters: {
             query?: never;
@@ -3715,6 +5879,56 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getEmailUnsubscribeStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status langganan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeStatus"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    emailUnsubscribe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sudah tidak berlangganan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnsubscribeStatus"];
+                };
+            };
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     getPublicHealth: {
         parameters: {
             query?: never;
@@ -3734,6 +5948,37 @@ export interface operations {
                 };
             };
             429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getPublicReadiness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Siap. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+            /** @description Terdegradasi (database tidak menjawab atau monitor worker macet). */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Readiness"];
+                };
+            };
             default: components["responses"]["InternalError"];
         };
     };
@@ -3792,6 +6037,101 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getEventOgPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Halaman HTML ber-OG. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            /** @description Event tidak ditemukan atau belum terbit (HTML). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/html": string;
+                };
+            };
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getPoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gambar poster. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description Tidak berubah (If-None-Match). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getPosterOgImage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                posterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gambar pratinjau. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                };
+            };
+            /** @description Tidak berubah (If-None-Match). */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     verifyCertificate: {
         parameters: {
             query?: never;
@@ -3842,6 +6182,28 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             502: components["responses"]["BadGateway"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getPaymentMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Mode pembayaran. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentMode"];
+                };
+            };
             default: components["responses"]["InternalError"];
         };
     };
@@ -3923,12 +6285,23 @@ export interface operations {
                     "application/json": components["schemas"]["Payment"];
                 };
             };
+            /** @description Attempt masih CREATING (respons Tripay belum pasti; direkonsiliasi otomatis). */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Payment"];
+                };
+            };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
             502: components["responses"]["BadGateway"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -3981,6 +6354,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             502: components["responses"]["BadGateway"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getPaymentReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bukti pembayaran. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceipt"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4085,6 +6484,66 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getOrgContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kontak org. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgContact"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    updateOrgContact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrgContactUpdate"];
+            };
+        };
+        responses: {
+            /** @description Kontak org terbaru. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrgContact"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4221,12 +6680,126 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getEventPosterPanel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Gambar poster. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    uploadEventPoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "application/octet-stream": string;
+                "multipart/form-data": {
+                    /** @description Berkas poster JPEG atau PNG, maksimal 2 MB. */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Poster tersimpan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventPoster"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["PayloadTooLarge"];
+            /** @description Format berkas bukan JPEG/PNG (UNSUPPORTED_POSTER_FORMAT) atau Content-Type tidak didukung (UNSUPPORTED_MEDIA_TYPE). */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    deleteEventPoster: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Poster dihapus (atau memang tidak ada). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     listEventParticipants: {
         parameters: {
             query?: {
                 status?: "pending_payment" | "confirmed" | "expired" | "cancelled" | "refunded";
+                /** @description Filter kehadiran di server (sebelum paginasi): none = belum tercatat hadir, present = sudah hadir (ada kehadiran atau tiket used). Kosong = semua. */
+                attendance?: "none" | "present";
                 /** @description Filter journey.code. */
                 journey?: string;
+                /** @description Cari nama atau email (sebagian, tanpa beda huruf besar/kecil), atau kode tiket 8 karakter utuh (spasi/tanda hubung diabaikan; O dibaca 0, I/L dibaca 1). Berlaku untuk semua halaman, bukan hanya 50 terbaru. */
                 q?: string;
                 /** @description Cursor dari pagination.next_cursor. */
                 cursor?: string;
@@ -4257,6 +6830,155 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    exportEventParticipants: {
+        parameters: {
+            query?: {
+                /** @description Filter status registrasi; kosong = semua status. */
+                status?: "pending_payment" | "confirmed" | "expired" | "cancelled" | "refunded";
+                /** @description true = hanya yang sudah hadir, false = hanya yang belum hadir; kosong = semua. */
+                attended?: "true" | "false";
+                /** @description csv (bawaan, unduhan) atau json (sumber tampilan cetak daftar hadir). */
+                format?: "csv" | "json";
+            };
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV (UTF-8 ber-BOM, Content-Disposition attachment, no-store) atau JSON bila format=json. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["ParticipantExport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    createWalkinRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkinCreate"];
+            };
+        };
+        responses: {
+            /** @description Pendaftaran online peserta yang menunggu pembayaran dikonfirmasi lewat pembayaran manual. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkinResult"];
+                };
+            };
+            /** @description Peserta terdaftar dan terkonfirmasi (tiket sedang dibuat). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkinResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getEventFinanceSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ringkasan LPJ. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    exportEventPayments: {
+        parameters: {
+            query?: {
+                /** @description csv (bawaan, unduhan) atau json (sumber tampilan cetak). */
+                format?: "csv" | "json";
+            };
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV (UTF-8 ber-BOM, Content-Disposition attachment, no-store) atau JSON bila format=json. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["PaymentReport"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
             default: components["responses"]["InternalError"];
         };
     };
@@ -4423,6 +7145,71 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getEventCancelInfo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ringkasan dampak pembatalan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCancelInfo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    cancelEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EventCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description Event dibatalkan beserta ringkasan dampaknya. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCancelResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     getEventCloseInfo: {
         parameters: {
             query?: never;
@@ -4464,19 +7251,19 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody: {
+        requestBody?: {
             content: {
                 "application/json": components["schemas"]["CloseEventRequest"];
             };
         };
         responses: {
-            /** @description Event ditutup; sertifikat diproses. */
-            202: {
+            /** @description Event ditutup; sertifikat diproses (ringkasan penutupan terbaru). */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["CloseEventResult"];
+                    "application/json": components["schemas"]["CloseInfo"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4512,6 +7299,45 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listEventCertificates: {
+        parameters: {
+            query?: {
+                /** @description true = hanya nama perlu dicek. */
+                needs_check?: boolean;
+                /** @description Cari nama di sertifikat atau nama akun (maks. 100 karakter). */
+                q?: string;
+                /** @description Cursor dari pagination.next_cursor. */
+                cursor?: string;
+                /** @description Jumlah item per halaman. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                /** @description ID event. */
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Daftar sertifikat event. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventCertificateList"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4595,6 +7421,104 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    listEventAnnouncements: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Riwayat pengumuman. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    createEventAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Pengumuman masuk antrean kirim. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    previewEventAnnouncement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnouncementRequest"];
+            };
+        };
+        responses: {
+            /** @description Pratinjau pengumuman. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnouncementPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     getParticipant360: {
         parameters: {
             query?: {
@@ -4627,6 +7551,64 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getRegistrationEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status email pendaftaran. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistrationEmails"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    resendTicketEmail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kiriman ulang masuk antrean. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketEmailResend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     reissueCertificate: {
         parameters: {
             query?: never;
@@ -4644,13 +7626,13 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Sertifikat terbaru. */
+            /** @description Versi terbaru beserta baris sertifikat panel. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Certificate"];
+                    "application/json": components["schemas"]["CertificateReissueResult"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -4762,6 +7744,39 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    createLedgerPayout: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LedgerPayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Setoran dicatat. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerManualResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     reverseLedgerEntry: {
         parameters: {
             query?: never;
@@ -4835,10 +7850,38 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    getLedgerReconciliation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Rekonsiliasi. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LedgerReconciliation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     listRefunds: {
         parameters: {
             query?: {
-                status?: "pending" | "completed";
+                /** @description Filter status keputusan; kosong = semua. declined = tidak dikembalikan. */
+                status?: "pending" | "completed" | "declined";
                 /** @description Cursor dari pagination.next_cursor. */
                 cursor?: string;
                 /** @description Jumlah item per halaman. */
@@ -4893,6 +7936,179 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RefundCompleted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    decideRefund: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                refundId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefundDecision"];
+            };
+        };
+        responses: {
+            /** @description Keputusan dicatat. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RefundDecisionResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    getOrgPaymentReceipt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bukti pembayaran. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReceipt"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listPaymentReviews: {
+        parameters: {
+            query?: {
+                /** @description open (bawaan) atau resolved. */
+                state?: "open" | "resolved";
+                /** @description Batasi ke satu event. */
+                event_id?: string;
+                /** @description 1 sampai 200, bawaan 50. */
+                limit?: number;
+                /** @description pagination.next_cursor dari halaman sebelumnya. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Antrean tinjauan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    decidePaymentReview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PaymentReviewAction"];
+            };
+        };
+        responses: {
+            /** @description Aksi dijalankan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    confirmManualPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID org. */
+                orgId: string;
+                registrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ManualPaymentCreate"];
+            };
+        };
+        responses: {
+            /** @description Pembayaran manual dicatat dan pendaftaran terkonfirmasi. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ManualPaymentResult"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -5119,6 +8335,189 @@ export interface operations {
             default: components["responses"]["InternalError"];
         };
     };
+    adminListDsrRequests: {
+        parameters: {
+            query?: {
+                /** @description open = received + in_progress. */
+                status?: "open" | "received" | "in_progress" | "completed" | "rejected";
+                /** @description Cursor dari pagination.next_cursor. */
+                cursor?: string;
+                /** @description Jumlah item per halaman. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permintaan hak subjek. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrRequestList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminCreateDsrRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Permintaan tercatat. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminGetDsrRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID permintaan. */
+                dsrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permintaan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrRequest"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminUpdateDsrRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID permintaan. */
+                dsrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrRequestUpdate"];
+            };
+        };
+        responses: {
+            /** @description Permintaan terbaru. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminExportDsrSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID permintaan. */
+                dsrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Berkas JSON (Content-Disposition attachment, no-store). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonalDataExport"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminEraseDsrSubject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description ID permintaan. */
+                dsrId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DsrEraseRequest"];
+            };
+        };
+        responses: {
+            /** @description Permintaan selesai; akun subjek terhapus. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DsrRequest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            default: components["responses"]["InternalError"];
+        };
+    };
     adminSystemHealth: {
         parameters: {
             query?: never;
@@ -5173,7 +8572,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                queue: "ticketing" | "absensi-sync" | "certificates" | "notifications";
+                queue: "ticketing" | "absensi-sync" | "certificates" | "notifications" | "notifications-auth";
             };
             cookie?: never;
         };
@@ -5201,7 +8600,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                queue: "ticketing" | "absensi-sync" | "certificates" | "notifications";
+                queue: "ticketing" | "absensi-sync" | "certificates" | "notifications" | "notifications-auth";
             };
             cookie?: never;
         };
@@ -5310,6 +8709,95 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    adminListPaymentReviews: {
+        parameters: {
+            query?: {
+                /** @description Batasi ke satu org. */
+                org_id?: string;
+                /** @description open (bawaan) atau resolved. */
+                state?: "open" | "resolved";
+                event_id?: string;
+                /** @description 1 sampai 200, bawaan 50. */
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Antrean tinjauan semua org. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReviewList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    listPaymentReconciliations: {
+        parameters: {
+            query?: {
+                /** @description 1 sampai 30, bawaan 7. */
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Laporan rekonsiliasi. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReconciliationList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            default: components["responses"]["InternalError"];
+        };
+    };
+    runPaymentReconciliation: {
+        parameters: {
+            query?: {
+                /** @description Panjang jendela 1 sampai 14 hari; bawaan PAYMENT_RECONCILE_DAYS. */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Putaran dimulai. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentReconciliationStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            503: components["responses"]["ServiceUnavailable"];
             default: components["responses"]["InternalError"];
         };
     };

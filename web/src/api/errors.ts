@@ -84,6 +84,39 @@ export const problemCodeCopy: Record<string, CopyKey> = {
   INTERNAL: "err.500",
   internal: "err.500",
   INVALID_JSON: "err.500",
+
+  // Blok fase 2b (satu jalur per blok; ubah hanya di dalam blok milik Anda).
+  // >>> 2b:checkout
+  IDEMPOTENCY_KEY_REUSED: "checkout.err.keyReused",
+  PAYMENT_ATTEMPTS_EXCEEDED: "checkout.err.attemptsExceeded",
+  PAYMENT_WINDOW_TOO_SHORT: "checkout.err.windowShort",
+  PAYMENT_WINDOW_ENDED: "checkout.err.windowEnded",
+  PAYMENT_UNDER_REVIEW: "checkout.err.underReview",
+  PAYMENT_BUSY: "checkout.err.busy",
+  PHONE_REQUIRED: "checkout.phone.required",
+  INVALID_PHONE: "checkout.phone.invalid",
+  INVALID_TERMS_VERSION: "checkout.err.terms",
+  // <<< 2b:checkout
+  // >>> 2b:akun
+  TURNSTILE_FAILED: "auth.turnstile.failed",
+  // <<< 2b:akun
+  // >>> 2b:publik
+  // <<< 2b:publik
+  // >>> 2b:panel-event
+  // <<< 2b:panel-event
+  // >>> 2b:panel-peserta
+  // <<< 2b:panel-peserta
+  // >>> 2b:panel-keuangan
+  // <<< 2b:panel-keuangan
+  // >>> 2b:admin
+  // Kode khusus admin (internal/admin/dsr.go, payment/reconcile.go). Kode yang dipakai bersama
+  // jalur lain (PAYMENT_IN_PROGRESS, ALREADY_ERASED, NOTE_REQUIRED) dipetakan lokal di halaman DSR.
+  DSR_CLOSED: "admin.err.dsrClosed",
+  DSR_KIND_MISMATCH: "admin.err.dsrKind",
+  SUBJECT_UNAVAILABLE: "admin.err.subjectUnavailable",
+  SUBJECT_NOT_FOUND: "admin.err.subjectNotFound",
+  RECONCILE_RUNNING: "admin.err.reconcileRunning",
+  // <<< 2b:admin
 };
 
 /**

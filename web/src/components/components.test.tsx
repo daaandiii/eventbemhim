@@ -10,7 +10,7 @@ import { JourneyStepper } from "@/components/JourneyStepper";
 import { KpiCard } from "@/components/KpiCard";
 import { Wordmark } from "@/components/Logo";
 import { Perforation } from "@/components/Perforation";
-import { SandboxBanner } from "@/components/SandboxBanner";
+import { SandboxNotice } from "@/components/SandboxBanner";
 import { JourneyBadge, StatusBadge } from "@/components/StatusBadge";
 import { TicketCard } from "@/components/TicketCard";
 import { Button } from "@/components/ui/button";
@@ -218,8 +218,8 @@ describe("komponen inti", () => {
     expect(container.textContent).toContain("EventBEMHIM");
   });
 
-  it("SandboxBanner berperan note dengan label", () => {
-    render(<SandboxBanner />);
+  it("SandboxNotice berperan note dengan label", () => {
+    render(<SandboxNotice />);
     expect(screen.getByRole("note", { name: "Pemberitahuan prototipe" })).toHaveTextContent(
       "Prototipe tugas kuliah, pembayaran mode sandbox.",
     );

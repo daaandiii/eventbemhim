@@ -212,6 +212,8 @@ describe("area peserta arah B", () => {
     expect(within(picker).queryByText(t("pay.retail.cashierFee"))).toBeNull();
     fireEvent.click(within(picker).getByRole("radio", { name: /Alfamart/ }));
 
+    // Persetujuan S&K tanpa refund wajib dicentang sebelum kode bayar dibuat (fase 2b).
+    fireEvent.click(within(picker).getByRole("checkbox", { name: /Syarat dan Ketentuan/ }));
     fireEvent.click(within(picker).getByRole("button", { name: "Lanjutkan" }));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Buat kode pembayaran" }));

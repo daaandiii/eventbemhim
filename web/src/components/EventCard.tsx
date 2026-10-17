@@ -101,10 +101,45 @@ export function DateTile({
   );
 }
 
+/** Path poster relatif same-origin saja; URL luar atau protocol-relative diabaikan. */
+function posterThumbSrc(poster: EventSummary["poster"]): string | null {
+  const url = poster?.og_url || poster?.url;
+  if (!url?.startsWith("/") || url.startsWith("//")) return null;
+  return url;
+}
+
+/**
+ * Thumbnail poster rasio tetap 16:9 (object-cover) agar grid kartu rata; dekoratif (alt kosong)
+ * karena judul event sudah menjadi heading kartu. Memakai og_url (maks 1200 px) dan lazy.
+ */
+function PosterThumb({ poster, featured }: { poster: EventSummary["poster"]; featured: boolean }) {
+  const src = posterThumbSrc(poster);
+  if (!poster || !src) return null;
+  return (
+    <div
+      className={cn(
+        "-mx-5 -mt-5 mb-4 aspect-[16/9] overflow-hidden bg-muted",
+        featured && "md:-mx-7 md:-mt-7 md:mb-5",
+      )}
+    >
+      <img
+        src={src}
+        alt=""
+        width={poster.width}
+        height={poster.height}
+        loading="lazy"
+        decoding="async"
+        className="block size-full object-cover"
+      />
+    </div>
+  );
+}
+
 type EventCardProps = {
   event: EventSummary;
   journey?: Journey | null;
   featured?: boolean;
+  /** Level heading judul; h2 bila kartu langsung di bawah h1 halaman (mis. /events). */
   headingLevel?: "h2" | "h3";
   /** Waktu acuan fase (bawaan sekarang); diisi di tes agar deterministik. */
   now?: Date;
@@ -209,6 +244,7 @@ export function EventCard({
       )}
     >
       <div className={cn("flex flex-1 flex-col p-5", featured && "md:p-7")}>
+        <PosterThumb poster={event.poster} featured={featured} />
         <div className="flex items-start justify-between gap-3">
           <DateTile startsAt={event.starts_at} tone={tone} large={featured} />
           {isDemoEvent(event) ? <DemoChip /> : null}

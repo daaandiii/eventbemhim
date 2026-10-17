@@ -1,6 +1,6 @@
 import { CheckIcon, TicketIcon } from "@phosphor-icons/react";
 import { Link, useSearchParams } from "react-router";
-import { useRegistrations, useTicketQr } from "@/api/queries";
+import { useEvent, useRegistrations, useTicketQr } from "@/api/queries";
 import type { Registration } from "@/api/types";
 import { useAuth } from "@/auth/store";
 import { EmptyState, ErrorState, LoadingBlock, Skeleton } from "@/components/States";
@@ -94,6 +94,10 @@ function TicketForRegistration({ reg }: { reg: Registration }) {
   const issued = reg.journey.code === "ticket_issued";
   const attended = reg.journey.code === "checked_in" || reg.journey.code === "certificate_issued";
   const qr = useTicketQr(reg.ticket?.id, issued);
+  // Lokasi tidak ada di EventRef; diambil dari detail event publik (di-cache react-query) hanya
+  // untuk tiket yang masih bisa dipakai, agar kartu dan gambar simpanan memuat lokasi.
+  const slug = reg.event.slug;
+  const detail = useEvent(slug, { enabled: issued && Boolean(slug), quiet: true });
   const view = journeyView(reg.journey, { registration: reg, eventStartsAt: reg.event.starts_at });
   const StatusIcon = journeyIcons[view.icon];
   const statusSlot = attended ? (
@@ -129,12 +133,14 @@ function TicketForRegistration({ reg }: { reg: Registration }) {
       <TicketCard
         eventTitle={reg.event.title}
         startsAt={reg.event.starts_at}
+        venue={detail.data?.venue}
         holderName={reg.certificate_name ?? user?.full_name ?? ""}
         journey={reg.journey}
         code={qr.data?.code}
         shortCode={qr.data?.short_code}
         orgName={reg.event.org_name}
         statusSlot={statusSlot}
+        saveSlug={reg.event.slug}
       />
       <JourneyCard
         reg={reg}

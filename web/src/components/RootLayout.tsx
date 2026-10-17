@@ -267,27 +267,66 @@ function SiteFooter() {
   );
 }
 
-/** Saat ganti rute, fokus pindah ke h1 halaman baru (PLAN §7). Muatan pertama tidak dipindah. */
+/**
+ * Gulir ke dan fokus elemen target hash (mis. /privasi#prototipe). Elemen yang tidak bisa
+ * difokus diberi tabindex=-1. false bila hash kosong atau target belum ada di DOM.
+ */
+export function focusHashTarget(hash: string): boolean {
+  if (!hash || hash === "#") return false;
+  let id: string;
+  try {
+    id = decodeURIComponent(hash.slice(1));
+  } catch {
+    return false;
+  }
+  const el = id ? document.getElementById(id) : null;
+  if (!el) return false;
+  if (!el.matches("a[href], button, input, select, textarea, [tabindex]")) {
+    el.setAttribute("tabindex", "-1");
+  }
+  el.focus({ preventScroll: true });
+  el.scrollIntoView?.({ block: "start" });
+  return true;
+}
+
+/**
+ * Saat ganti rute, fokus pindah ke h1 halaman baru (PLAN §7). Muatan pertama tidak dipindah.
+ * Bila alamat punya hash (termasuk muatan pertama dan ganti hash di halaman yang sama), target
+ * hash yang digulir dan difokus, bukan h1. Konten bisa tiba belakangan (chunk lazy, data), jadi
+ * dicoba beberapa kali; target hash yang tidak pernah muncul jatuh ke h1.
+ */
 export function useFocusHeadingOnNavigate(): void {
-  const { pathname } = useLocation();
-  const previous = useRef(pathname);
+  const { pathname, hash } = useLocation();
+  const previous = useRef<{ pathname: string; hash: string } | null>(null);
   useEffect(() => {
-    if (previous.current === pathname) return;
-    previous.current = pathname;
-    // h1 mungkin baru muncul setelah chunk lazy/data termuat; coba beberapa frame.
+    const prev = previous.current;
+    previous.current = { pathname, hash };
+    if (prev === null) {
+      if (!hash) return;
+    } else if (prev.pathname === pathname && prev.hash === hash) {
+      return;
+    }
+    const firstLoad = prev === null;
     let tries = 0;
     let handle = 0;
-    const focus = () => {
+    const focusH1 = (): boolean => {
       const h1 = document.querySelector<HTMLHeadingElement>("main h1");
-      if (h1) {
-        h1.focus({ preventScroll: false });
+      if (!h1) return false;
+      h1.focus({ preventScroll: false });
+      return true;
+    };
+    const attempt = () => {
+      if (hash ? focusHashTarget(hash) : focusH1()) return;
+      if (tries++ < 40) {
+        handle = window.setTimeout(attempt, 50);
         return;
       }
-      if (tries++ < 20) handle = window.setTimeout(focus, 50);
+      // Target hash tidak ditemukan: perilaku biasa (h1), kecuali muatan pertama.
+      if (hash && !firstLoad) focusH1();
     };
-    focus();
+    attempt();
     return () => window.clearTimeout(handle);
-  }, [pathname]);
+  }, [pathname, hash]);
 }
 
 export function RootLayout() {
@@ -300,7 +339,7 @@ export function RootLayout() {
       >
         {t("nav.skip")}
       </a>
-      {config.certOfficial ? null : <SandboxBanner />}
+      <SandboxBanner />
       <SiteHeader />
       <main id="konten" className="flex-1">
         <Outlet />

@@ -4,7 +4,9 @@ import {
   BuildingsIcon,
   CalendarIcon,
   ChartBarIcon,
+  GearSixIcon,
   type Icon,
+  ListChecksIcon,
   ListMagnifyingGlassIcon,
   WalletIcon,
 } from "@phosphor-icons/react";
@@ -24,8 +26,10 @@ const items: NavItem[] = [
   { sub: "", label: pt("nav.overview"), icon: ChartBarIcon, end: true },
   { sub: "events", label: pt("nav.events"), icon: CalendarIcon },
   { sub: "dana", label: pt("nav.funds"), icon: WalletIcon },
-  { sub: "refund", label: pt("nav.refunds"), icon: ArrowUUpLeftIcon },
+  { sub: "refund", label: t("nav.panel.refundCases"), icon: ArrowUUpLeftIcon },
+  { sub: "tinjauan-pembayaran", label: pt("nav.paymentReview"), icon: ListChecksIcon },
   { sub: "audit", label: pt("nav.audit"), icon: ListMagnifyingGlassIcon },
+  { sub: "pengaturan", label: pt("nav.settings"), icon: GearSixIcon },
 ];
 
 /** Nama org dari keanggotaan; admin tanpa keanggotaan memakai daftar org admin. */

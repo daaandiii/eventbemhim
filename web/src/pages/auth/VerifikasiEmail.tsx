@@ -11,6 +11,7 @@ import { config } from "@/config";
 import { t } from "@/copy/id";
 import { formatClock } from "@/lib/idfmt";
 import { AuthCard, isEmail } from "@/pages/auth/AuthCard";
+import { authErrorMessage, unwrapWithRetry, useRetryLock } from "@/pages/auth/turnstile";
 
 /** Kode verifikasi berlaku 10 menit (MICROCOPY §20.1). */
 const OTP_TTL_MS = 10 * 60_000;
@@ -54,6 +55,9 @@ export default function VerifikasiEmail() {
   const [expiresAt, setExpiresAt] = useState(sentAt + OTP_TTL_MS);
   const [codeError, setCodeError] = useState<string>();
   const [resendLeft, setResendLeft] = useCountdown(config.otpResendSeconds);
+  // 429 RATE_LIMITED (batas per jaringan per jam): kunci tombol sampai Retry-After habis.
+  // Server mengabaikan turnstile_token di rute ini, jadi widget tidak dimuat di sini.
+  const lock = useRetryLock();
 
   const verify = useMutation({
     mutationFn: () =>
@@ -64,7 +68,10 @@ export default function VerifikasiEmail() {
   });
   const resend = useMutation({
     mutationFn: () =>
-      unwrap(api.POST("/api/v1/auth/resend-verification", { body: { email: email.trim() } })),
+      unwrapWithRetry(
+        api.POST("/api/v1/auth/resend-verification", { body: { email: email.trim() } }),
+      ),
+    onError: (err) => lock.lockFrom(err),
     onSuccess: () => {
       setExpiresAt(Date.now() + OTP_TTL_MS);
       setResendLeft(config.otpResendSeconds);
@@ -121,17 +128,19 @@ export default function VerifikasiEmail() {
           {t("auth.verify.submit")}
         </Button>
       </form>
-      {resend.isError ? <Alert tone="danger" title={errorMessage(resend.error)} /> : null}
+      {resend.isError ? <Alert tone="danger" title={authErrorMessage(resend.error)} /> : null}
       <Button
         variant="outline"
         block
-        disabled={resendLeft > 0 || !isEmail(email)}
+        disabled={resendLeft > 0 || lock.locked || !isEmail(email)}
         loading={resend.isPending}
         onClick={() => resend.mutate()}
       >
-        {resendLeft > 0
-          ? t("auth.verify.resendIn", { detik: resendLeft })
-          : t("auth.verify.resend")}
+        {lock.locked
+          ? t("auth.rateLimited.button", { n: lock.minutesLeft })
+          : resendLeft > 0
+            ? t("auth.verify.resendIn", { detik: resendLeft })
+            : t("auth.verify.resend")}
       </Button>
     </AuthCard>
   );

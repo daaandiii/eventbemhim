@@ -7,7 +7,9 @@ import {
   DotsThreeCircleIcon,
   FlagIcon,
   type Icon,
+  MagnifyingGlassIcon,
   QrCodeIcon,
+  ReceiptIcon,
   StorefrontIcon,
   WalletIcon,
 } from "@phosphor-icons/react";
@@ -23,10 +25,12 @@ import { JourneyStatusCard } from "@/components/JourneyStepper";
 import { Perforation } from "@/components/Perforation";
 import { SandboxBanner } from "@/components/SandboxBanner";
 import { Alert, EmptyState, ErrorState, LoadingBlock } from "@/components/States";
+import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
-import { Field, Input } from "@/components/ui/input";
+import { Checkbox, Field, Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { TERMS_VERSION } from "@/config";
 import { type CopyKey, t } from "@/copy/id";
 import {
   type ChannelGroupKey,
@@ -40,6 +44,16 @@ import {
   paymentDisplay,
   rememberPaymentExtras,
 } from "@/features/checkout/paymentExtras";
+import { NewTabLink, RefundCards } from "@/features/checkout/RefundCards";
+import {
+  type CheckoutErrorView,
+  checkoutErrorView,
+  isUnderReview,
+  phoneError,
+  receiptAvailable,
+  receiptHref,
+  registrationUnderReview,
+} from "@/features/checkout/rules";
 import { journeyView } from "@/features/journey/journey";
 import { formatClock, formatDateTime, formatRupiah, groupVa, minutesUntil } from "@/lib/idfmt";
 import { usePageTitle } from "@/lib/usePageTitle";
@@ -125,28 +139,41 @@ export default function Pendaftaran() {
   const view = journeyView(reg.journey, { registration: reg, eventStartsAt: reg.event.starts_at });
   const payment = activePayment(reg);
   const awaiting = reg.journey.code === "awaiting_payment";
+  // Pembayaran sedang ditinjau panitia (BL-58): tanpa ajakan bayar, ganti metode, atau batal.
+  // Juga flag tingkat pendaftaran bila attempt lain (bukan reg.payment) yang ditahan.
+  const underReview = registrationUnderReview(reg);
 
   return (
     <AppPage title={reg.event.title} eyebrow={<BackLink />} meta={<EventMeta reg={reg} />}>
       <JourneyCard reg={reg} headingLevel="h2" />
-      <JourneyStatusCard
-        view={view}
-        updatedAt={dataUpdatedAt}
-        action={
-          view.cta && !awaiting ? (
-            <Button asChild block="mobile">
-              <Link to={ctaHref(reg, view.cta.kind)}>{view.cta.label}</Link>
-            </Button>
-          ) : undefined
-        }
-      />
-      {awaiting ? (
+      {/* Saat ditinjau, kartu tinjauan menggantikan kartu status journey (yang masih mengajak
+          memilih metode atau membayar) agar peserta tidak membayar dua kali. */}
+      {underReview ? (
+        <ReviewCard payment={isUnderReview(reg.payment) ? (reg.payment ?? null) : null} />
+      ) : (
+        <JourneyStatusCard
+          view={view}
+          updatedAt={dataUpdatedAt}
+          action={
+            view.cta && !awaiting ? (
+              <Button asChild block="mobile">
+                <Link to={ctaHref(reg, view.cta.kind)}>{view.cta.label}</Link>
+              </Button>
+            ) : undefined
+          }
+        />
+      )}
+      {awaiting && !underReview ? (
         <>
-          <SandboxBanner variant="checkout" />
+          <CheckoutSandboxBanner amount={reg.amount_idr} />
           <Checkout reg={reg} payment={payment} />
         </>
       ) : null}
-      <CancelRegistration reg={reg} hasActivePayment={Boolean(payment)} />
+      {receiptAvailable(reg.payment) ? (
+        <ReceiptCard paymentId={reg.payment.id} refunded={reg.payment.status === "REFUND"} />
+      ) : null}
+      <RefundCards reg={reg} />
+      {underReview ? null : <CancelRegistration reg={reg} hasActivePayment={Boolean(payment)} />}
     </AppPage>
   );
 }
@@ -165,12 +192,121 @@ function useJourneyToasts(reg: Registration | undefined) {
   }, [reg?.journey.code]);
 }
 
+/**
+ * Banner sandbox checkout (BL-11): payment_mode dari daftar kanal bila sudah ada di cache,
+ * selain itu dari GET /payments/mode. Tidak tampil saat memuat atau galat.
+ */
+function CheckoutSandboxBanner({ amount }: { amount: number }) {
+  const { data } = useChannels(amount, false);
+  return <SandboxBanner variant="checkout" mode={data?.payment_mode} />;
+}
+
 function Checkout({ reg, payment }: { reg: Registration; payment: Payment | null }) {
   const [changing, setChanging] = useState(false);
+  // Batas kode bayar tercapai (PAYMENT_ATTEMPTS_EXCEEDED/WINDOW_ENDED): "Ganti metode" disembunyikan.
+  const [limitReached, setLimitReached] = useState(false);
   if (payment && !changing) {
-    return <PaymentCard reg={reg} payment={payment} onChange={() => setChanging(true)} />;
+    return (
+      <PaymentCard
+        reg={reg}
+        payment={payment}
+        canChange={!limitReached}
+        onChange={() => setChanging(true)}
+      />
+    );
   }
-  return <ChannelPicker reg={reg} onCreated={() => setChanging(false)} />;
+  return (
+    <ChannelPicker
+      reg={reg}
+      onCreated={() => setChanging(false)}
+      onLimitReached={() => setLimitReached(true)}
+      limitReached={limitReached}
+      onBack={payment ? () => setChanging(false) : undefined}
+    />
+  );
+}
+
+/** Keadaan "Pembayaran sedang diperiksa panitia" (flag under_review); tanpa ajakan bayar lagi. */
+function ReviewCard({ payment }: { payment: Payment | null }) {
+  return (
+    <section
+      aria-labelledby="diperiksa"
+      className={cn(cardClass, "flex flex-col gap-4 p-5 md:p-6")}
+    >
+      <div className="flex flex-col gap-2">
+        <h2 id="diperiksa" className={cardTitleClass}>
+          {t("checkout.review.title")}
+        </h2>
+        <StatusBadge tone="warning" icon={MagnifyingGlassIcon} label={t("checkout.review.badge")} />
+      </div>
+      <p className="text-base leading-6">{t("checkout.review.body")}</p>
+      <p className="text-base leading-6 text-muted-foreground">{t("checkout.review.next")}</p>
+      {/* Referensi hanya bila reg.payment memang yang ditahan; flag tingkat pendaftaran tidak
+          menyebut attempt mana, jadi referensi attempt UNPAID lain tidak ditampilkan. */}
+      {payment ? (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-bold text-muted-foreground">{t("pay.detail.reference")}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-muted px-4 py-2.5">
+            <span className="min-w-0 font-mono text-sm break-all">{payment.merchant_ref}</span>
+            <CopyButton size="sm" value={payment.merchant_ref} />
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/** Tautan kuitansi untuk pembayaran yang pernah lunas (PAID/REFUND). */
+function ReceiptCard({ paymentId, refunded }: { paymentId: string; refunded: boolean }) {
+  return (
+    <section
+      aria-labelledby="bukti-bayar"
+      className={cn(
+        cardClass,
+        "flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between md:p-6",
+      )}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 id="bukti-bayar" className="font-display text-lg leading-7 font-bold md:text-xl">
+          {t("checkout.receipt.heading")}
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          {t(refunded ? "checkout.receipt.bodyRefund" : "checkout.receipt.body")}
+        </p>
+      </div>
+      <Button asChild variant="secondary" block="mobile">
+        <Link to={receiptHref(paymentId)}>
+          <ReceiptIcon aria-hidden="true" weight="bold" />
+          {t("checkout.receipt.link")}
+        </Link>
+      </Button>
+    </section>
+  );
+}
+
+/** Alert galat checkout dengan langkah lanjut; diumumkan pembaca layar (role alert). */
+function CheckoutError({ view, onBack }: { view: CheckoutErrorView; onBack?: () => void }) {
+  return (
+    <div role="alert" className="flex flex-col gap-3">
+      <Alert tone={view.underReview ? "warning" : "danger"} title={view.message}>
+        {view.next ? <p>{view.next}</p> : null}
+      </Alert>
+      {view.reload || (view.limitReached && onBack) ? (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          {view.reload ? (
+            <Button variant="secondary" block="mobile" onClick={() => window.location.reload()}>
+              {t("checkout.reload")}
+            </Button>
+          ) : null}
+          {view.limitReached && onBack ? (
+            <Button variant="secondary" block="mobile" onClick={onBack}>
+              {t("checkout.backToActive")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
 }
 
 /** Ikon grup kanal (dekoratif; nama grup tetap tertulis di legend). */
@@ -196,22 +332,49 @@ const cardClass =
 const cardTitleClass =
   "font-display text-xl leading-7 font-extrabold tracking-[-0.015em] md:text-2xl md:leading-8";
 
-function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () => void }) {
+function ChannelPicker({
+  reg,
+  onCreated,
+  onLimitReached,
+  limitReached,
+  onBack,
+}: {
+  reg: Registration;
+  onCreated: () => void;
+  onLimitReached: () => void;
+  /** Batas kode bayar tercapai: tanpa kode aktif, "Lanjutkan" disembunyikan (langkah lanjut = batal). */
+  limitReached: boolean;
+  /** Ada kode bayar aktif yang bisa dibuka lagi (dipakai saat batas kode bayar tercapai). */
+  onBack?: () => void;
+}) {
   const queryClient = useQueryClient();
   const { data, isPending, isError, error, refetch } = useChannels(reg.amount_idr);
   const [selected, setSelected] = useState<PaymentChannel | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [phone, setPhone] = useState("");
+  const [phoneErr, setPhoneErr] = useState<string | undefined>();
+  const [agreed, setAgreed] = useState(false);
+  const [termsErr, setTermsErr] = useState<string | undefined>();
+  const [failure, setFailure] = useState<CheckoutErrorView | null>(null);
+  const phoneRef = useRef<HTMLInputElement>(null);
+  const termsRef = useRef<HTMLInputElement>(null);
   const key = useRef<string>(idempotencyKey());
+  // Isian HP hanya dari flag kontrak requires_phone (BL-02), bukan tebakan grup e-wallet.
+  const needsPhone = selected?.requires_phone === true;
 
   const mutation = useMutation({
     mutationFn: (channel: PaymentChannel) =>
       unwrap(
         api.POST("/api/v1/registrations/{registrationId}/payments", {
           params: { path: { registrationId: reg.id }, header: { "Idempotency-Key": key.current } },
-          body: { method: channel.code, customer_phone: phone.trim() || undefined },
+          body: {
+            method: channel.code,
+            terms_version: TERMS_VERSION,
+            customer_phone: channel.requires_phone === true ? phone.trim() : undefined,
+          },
         }),
       ),
+    onMutate: () => setFailure(null),
     onSuccess: async (payment) => {
       setConfirmOpen(false);
       key.current = idempotencyKey();
@@ -226,6 +389,21 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
         payment.pay_url ?? (selected?.type === "redirect" ? payment.checkout_url : null);
       if (redirect) window.location.assign(redirect);
     },
+    onError: (err) => {
+      // BL-63: kunci idempotensi baru setelah SETIAP galat agar percobaan ulang tidak 409.
+      key.current = idempotencyKey();
+      setConfirmOpen(false);
+      const view = checkoutErrorView(err);
+      if (view.field === "phone") {
+        setPhoneErr(view.message);
+        requestAnimationFrame(() => phoneRef.current?.focus());
+        return;
+      }
+      setFailure(view);
+      if (view.limitReached) onLimitReached();
+      if (view.underReview)
+        void queryClient.invalidateQueries({ queryKey: qk.registration(reg.id) });
+    },
   });
 
   if (isPending) return <LoadingBlock rows={2} />;
@@ -233,13 +411,30 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
   const groups = groupChannels(data?.items ?? [], reg.amount_idr);
   if (groups.length === 0) return <Alert tone="warning" title={t("pay.channelsEmpty")} />;
 
-  // Biaya semua grup (termasuk gerai ritel) dihitung dan ditampilkan dengan cara yang sama.
+  // Biaya dari fee_customer_idr server (sudah dijepit fee minimum/maksimum kanal).
   const fee = selected ? channelFee(selected, reg.amount_idr) : 0;
   const total = reg.amount_idr + fee;
   const selectedGroup = selected ? channelGroup(selected) : null;
   const expiryJam = selected
     ? formatClock(Date.now() + (selected.expiry_minutes ?? 120) * 60_000)
     : "";
+
+  const proceed = () => {
+    if (!selected) return;
+    let firstInvalid: HTMLInputElement | null = null;
+    const phoneKey = needsPhone ? phoneError(phone) : null;
+    setPhoneErr(phoneKey ? t(phoneKey) : undefined);
+    if (phoneKey) firstInvalid = phoneRef.current;
+    if (!agreed) {
+      setTermsErr(t("checkout.terms.required"));
+      firstInvalid = firstInvalid ?? termsRef.current;
+    }
+    if (firstInvalid) {
+      firstInvalid.focus();
+      return;
+    }
+    setConfirmOpen(true);
+  };
 
   return (
     <section
@@ -276,7 +471,11 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
                     name="metode"
                     value={channel.code}
                     checked={checked}
-                    onChange={() => setSelected(channel)}
+                    onChange={() => {
+                      setSelected(channel);
+                      setPhoneErr(undefined);
+                      setFailure(null);
+                    }}
                     className="size-5 shrink-0 accent-primary focus-visible:outline-hidden"
                   />
                   {channel.icon_url ? (
@@ -320,40 +519,68 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
           </div>
         </dl>
       ) : null}
-      <p className="text-sm text-muted-foreground">{t("pay.feeNote")}</p>
+      {/* Catatan biaya layanan hanya bila kanal terpilih memang berbiaya (kontrak fee_customer_idr). */}
+      {!selected || fee > 0 ? (
+        <p className="text-sm text-muted-foreground">{t("pay.feeNote")}</p>
+      ) : null}
       {selectedGroup === "retail" ? (
         <p className="text-sm text-muted-foreground">{t("pay.retail.cashierFee")}</p>
       ) : null}
-      {selectedGroup === "ewallet" ? (
-        <Field label={t("pay.phone")} optional help={t("consent.phoneHelp")}>
+      {needsPhone ? (
+        <Field label={t("checkout.phone.label")} help={t("checkout.phone.help")} error={phoneErr}>
           {(props) => (
             <Input
               {...props}
+              ref={phoneRef}
               type="tel"
               autoComplete="tel"
               inputMode="tel"
               value={phone}
-              onChange={(e) => setPhone(e.target.value)}
+              onChange={(e) => {
+                setPhone(e.target.value);
+                if (phoneErr) setPhoneErr(undefined);
+              }}
             />
           )}
         </Field>
       ) : null}
-      {mutation.isError ? (
-        <Alert
-          tone="danger"
-          title={
-            mutation.error instanceof ApiError && mutation.error.status >= 500
-              ? t("err.payment.down")
-              : mutation.error instanceof ApiError &&
-                  mutation.error.code === "PAYMENT_CREATE_FAILED"
-                ? t("err.payment.createFailed")
-                : errorMessage(mutation.error)
+      <div className="flex flex-col gap-1 rounded-2xl bg-background px-4 py-2">
+        <Checkbox
+          ref={termsRef}
+          checked={agreed}
+          onChange={(e) => {
+            setAgreed(e.target.checked);
+            if (e.target.checked) setTermsErr(undefined);
+          }}
+          error={termsErr}
+          label={
+            <>
+              {t("checkout.terms.before")}
+              <a
+                href="/syarat"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-primary underline decoration-2 underline-offset-4 hover:text-primary-hover"
+              >
+                {t("checkout.terms.link")} <span className="sr-only">{t("checkout.newTab")}</span>
+              </a>
+              {t("checkout.terms.after")}
+            </>
           }
         />
-      ) : null}
-      <Button size="lg" block="mobile" disabled={!selected} onClick={() => setConfirmOpen(true)}>
-        {t("pay.continue")}
-      </Button>
+        <p className="pb-1 text-sm text-muted-foreground">
+          {t("checkout.terms.policy")}{" "}
+          <NewTabLink to="/kebijakan-refund">{t("checkout.terms.policyLink")}</NewTabLink>
+        </p>
+      </div>
+      {failure ? <CheckoutError view={failure} onBack={onBack} /> : null}
+      {/* Setelah batas tercapai tanpa kode aktif, setiap percobaan akan 409 lagi: tombol
+          disembunyikan, alert tetap tampil, dan tombol batal di bawah jadi langkah lanjut. */}
+      {limitReached && !onBack ? null : (
+        <Button size="lg" block="mobile" disabled={!selected} onClick={proceed}>
+          {t("pay.continue")}
+        </Button>
+      )}
       {selected ? (
         <ConfirmDialog
           open={confirmOpen}
@@ -369,7 +596,7 @@ function ChannelPicker({ reg, onCreated }: { reg: Registration; onCreated: () =>
           loading={mutation.isPending}
           onConfirm={() => mutation.mutate(selected)}
         >
-          <SandboxBanner variant="checkout" />
+          <SandboxBanner variant="checkout" mode={data?.payment_mode} />
         </ConfirmDialog>
       ) : null}
     </section>
@@ -414,10 +641,13 @@ function QrCorners() {
 function PaymentCard({
   reg,
   payment,
+  canChange,
   onChange,
 }: {
   reg: Registration;
   payment: Payment;
+  /** false setelah batas kode bayar tercapai (BL-64): tombol "Ganti metode" disembunyikan. */
+  canChange: boolean;
   onChange: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -456,6 +686,9 @@ function PaymentCard({
   const instructions = instructionView(display.instructions, payment.pay_code);
   const jam = payment.expires_at ? formatClock(payment.expires_at) : "";
   const tripayUrl = payment.checkout_url ?? payment.pay_url;
+  // BL-65: saat attempt masih CREATING biaya layanan belum diketahui, total_idr baru harga tiket.
+  const totalPending = payment.total_pending === true;
+  const fee = typeof payment.fee_customer_idr === "number" ? payment.fee_customer_idr : 0;
   const qrisAlt = t("pay.detail.qrisAlt", {
     total: formatRupiah(payment.total_idr, { zeroAsFree: false }),
   });
@@ -469,11 +702,38 @@ function PaymentCard({
         {/* Total bayar = momen kunci: panel ink, angka lime Bricolage (lime hanya di atas ink). */}
         <div className="surface-inverse flex flex-col gap-1 rounded-2xl bg-ink px-5 py-4 text-ink-foreground">
           <p className="text-sm font-bold text-ink-muted">{t("pay.total")}</p>
-          <p className="font-display text-[32px] leading-9 font-extrabold tracking-[-0.02em] text-spark tabular-nums md:text-4xl md:leading-10">
-            {formatRupiah(payment.total_idr, { zeroAsFree: false })}
-          </p>
+          {totalPending ? (
+            <p
+              className="font-display text-2xl leading-9 font-extrabold text-spark"
+              aria-live="polite"
+            >
+              {t("checkout.totalPending")}
+            </p>
+          ) : (
+            <p className="font-display text-[32px] leading-9 font-extrabold tracking-[-0.02em] text-spark tabular-nums md:text-4xl md:leading-10">
+              {formatRupiah(payment.total_idr, { zeroAsFree: false })}
+            </p>
+          )}
           <p className="text-base font-semibold">{display.methodName}</p>
         </div>
+        {totalPending ? (
+          <p className="text-sm text-muted-foreground">{t("checkout.totalPendingHelp")}</p>
+        ) : fee > 0 ? (
+          <dl className="flex flex-col gap-1 text-sm">
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-meta">{t("pay.ticketPrice")}</dt>
+              <dd className="font-semibold tabular-nums">
+                {formatRupiah(payment.amount_idr, { zeroAsFree: false })}
+              </dd>
+            </div>
+            <div className="flex items-baseline justify-between gap-4">
+              <dt className="text-meta">{t("pay.fee")}</dt>
+              <dd className="font-semibold tabular-nums">
+                {formatRupiah(fee, { zeroAsFree: false })}
+              </dd>
+            </div>
+          </dl>
+        ) : null}
         {payment.expires_at ? (
           <p className="flex items-start gap-2.5 rounded-2xl bg-warning-subtle px-4 py-3 text-base text-warning">
             <ClockCountdownIcon
@@ -584,9 +844,11 @@ function PaymentCard({
           >
             {left > 0 ? t("pay.detail.checkIn", { detik: left }) : t("pay.detail.checkStatus")}
           </Button>
-          <Button variant="ghost" size="lg" block="mobile" onClick={() => setChangeOpen(true)}>
-            {t("pay.change.btn")}
-          </Button>
+          {canChange ? (
+            <Button variant="ghost" size="lg" block="mobile" onClick={() => setChangeOpen(true)}>
+              {t("pay.change.btn")}
+            </Button>
+          ) : null}
         </div>
       </div>
       <ConfirmDialog
