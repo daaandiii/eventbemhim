@@ -8,27 +8,26 @@ Ketentuan dosen yang relevan ([KETENTUAN_DOSEN.md](../KETENTUAN_DOSEN.md)):
 - pengumpulan laporan **online via email** pada **Minggu ke-9**; keterlambatan mengurangi nilai;
 - presentasi Kelompok 3 pada Minggu ke-11 sampai 12: 15 menit presentasi + 5 menit tanya jawab, demo termasuk di dalamnya, semua anggota hadir dan tampil dengan pembagian topik merata.
 
-Untuk Kelompok 3, nama berkas dibentuk otomatis dari nama kelompok di identitas tanpa spasi dan tanda baca: `Tugas_Kelompok3_<NamaKelompok>.pdf` dan `.pptx` (contoh dengan nama sementara: `Tugas_Kelompok3_Gate3Integrators.pdf`).
+Kelompok 3 tidak memakai nama kelompok (keputusan user 17-10, dosen membolehkan penyesuaian): cover bertuliskan "Kelompok 3" dan nama berkas menjadi **`Tugas_Kelompok3.pdf`** dan **`Tugas_Kelompok3.pptx`**.
 
-## 1. Status per 17-10-2026 dan urutan kerja
+## 1. Status per 17-10-2026 malam
 
 | Bagian | Status | Yang masih perlu dilakukan |
 |---|---|---|
-| Aplikasi, repositori, tes | tag `demo-ready` menandai versi demo yang lulus `make dod` | ulangi pemeriksaan bagian 4 pada commit yang akan di-tag |
-| Laporan dan slide | sudah dibangun, tetapi dengan identitas contoh (NPM, tanggal, dan tautan video masih placeholder); `identitas.local.json` belum ada | isi identitas (bagian 2), bangun ulang dan periksa dengan `--final` (bagian 4) |
-| Video demo | belum direkam | bagian 3 |
-| Konsultasi dosen | belum tercatat | [manual-steps.md](manual-steps.md) butir T2 |
+| Aplikasi | live di https://bemhim.dandi.biz.id (mode produksi Tripay, RBAC, semua fitur fase 1-2) | tidak ada |
+| Tes | 938 dari 939 lulus, 1 dilewati (metrics.json, commit `e96ad77`) | ulangi `make ci` pada commit yang di-tag |
+| Laporan dan slide | `Tugas_Kelompok3.pdf` 19 halaman, `.pptx` 15 slide, identitas lengkap | isi `video_url`, bangun ulang, `check:report -- --final` |
+| Video demo | sedang dirakit (motion graphic + rekaman nyata) | unggah ke YouTube (unlisted), salin tautannya |
+| Konsultasi dosen | selesai: semua penyesuaian disetujui (DECISIONS.md) | tidak ada |
 | Tag `v1.0-pengumpulan`, Release, akses repo | belum | bagian 5 |
-| Email ke dosen | belum | bagian 6, sebelum tenggat Minggu ke-9 |
+| Email ke dosen | belum | bagian 6, setelah UTS (Minggu ke-9) |
 
-Urutan yang disarankan (video lebih dulu karena tautannya masuk ke laporan dan slide):
+Urutan sisa:
 
-1. Konsultasi ke dosen (T2) bila masih ada yang perlu dipastikan.
-2. Rekam dan unggah video demo, simpan tautannya (bagian 3).
-3. Isi `identitas.local.json`, termasuk tautan video (bagian 2).
-4. Bangun laporan dan slide, jalankan semua pemeriksaan (bagian 4).
-5. Buat tag dan Release, beri akses repositori ke dosen (bagian 5).
-6. Kirim email ke dosen (bagian 6), lalu siapkan presentasi (bagian 7).
+1. Unggah video demo ke YouTube (unlisted) dan salin tautannya (bagian 3).
+2. Masukkan tautan ke `video_url` di `identitas.local.json`, bangun ulang dan periksa (bagian 4).
+3. Buat tag dan Release, beri akses repositori ke dosen (bagian 5).
+4. Kirim email ke dosen (bagian 6), lalu siapkan presentasi (bagian 7).
 
 ## 2. Identitas laporan
 
@@ -40,9 +39,9 @@ Isi di `identitas.local.json` (berkas ini ada di `.gitignore` dan **tidak pernah
 
 | Kunci | Isi |
 |---|---|
-| `kelompok.nama` | nama kelompok final (sementara "Gate3 Integrators"); nama berkas PDF/PPTX mengikuti nilai ini |
+| `kelompok.nama` | `""` (kosong): cover "Kelompok 3", berkas `Tugas_Kelompok3` |
 | `anggota[].nama`, `anggota[].npm` | nama dan NPM ketujuh anggota; ganti semua `[NPM]` |
-| `tanggal` | tanggal pengumpulan dalam format Indonesia, misalnya `17 Oktober 2026` |
+| `tanggal` | `Oktober 2026` (tanggal pasti belum ada; ganti bila sudah diketahui lalu bangun ulang) |
 | `video_url` | tautan video demo dari bagian 3 |
 
 Kunci lain (institusi, mata kuliah, dosen, `repo_url`, logo) sudah terisi dan cukup diperiksa. Tanpa berkas lokal, alat dokumen memakai identitas contoh dan pemeriksaan `--final` menolaknya.
@@ -79,7 +78,7 @@ ls -lh artifacts/demo-eventbemhim-720p.mp4
 
 Bila masih di atas 25 MB, naikkan `-crf` ke 30 atau 32. Berkas `*.mp4` dan folder `artifacts/` di-`.gitignore`.
 
-Unggah video ke tempat yang bisa dibuka dosen, lalu salin tautannya ke `video_url`:
+Video final ada di `artifacts/video/Demo_Kelompok3_EventBEMHIM.mp4` (1080p, maksimal 5 menit, dirakit dari motion graphic `docs/demo/video/` dan rekaman demo nyata). Unggah ke **YouTube dengan visibilitas "Tidak publik" (unlisted)**, lalu salin tautannya ke `video_url`. Alternatif:
 
 - **Google Drive** dengan akses "Siapa saja yang memiliki link" (bisa dibuka tanpa akses repositori), atau
 - **aset GitHub Release** (bagian 5). Alamatnya bisa ditentukan sebelum Release dibuat: `https://github.com/daaandiii/eventbemhim/releases/download/v1.0-pengumpulan/demo-eventbemhim-720p.mp4`. Karena repositori privat, tautan ini hanya terbuka setelah dosen punya akses repositori.
@@ -123,9 +122,9 @@ Release dan aset (aset tidak masuk riwayat git; batas per berkas 2 GiB):
 
 ```bash
 gh release create v1.0-pengumpulan \
-  docs/laporan/final/Tugas_Kelompok3_<NamaKelompok>.pdf \
-  docs/slides/final/Tugas_Kelompok3_<NamaKelompok>.pptx \
-  artifacts/demo-eventbemhim-720p.mp4 \
+  docs/laporan/final/Tugas_Kelompok3.pdf \
+  docs/slides/final/Tugas_Kelompok3.pptx \
+  artifacts/video/Demo_Kelompok3_EventBEMHIM.mp4 \
   --title "v1.0 Pengumpulan Tugas AIS Kelompok 3" \
   --notes "Laporan (PDF), slide (PPTX), dan video demo. Cara menjalankan: README.md."
 gh release view v1.0-pengumpulan --web
@@ -147,8 +146,8 @@ Lampiran Gmail dibatasi **25 MB per email** (total semua lampiran); berkas lebih
 
 ```text
 Kepada  : [email dosen]
-Subjek  : Pengumpulan Tugas AIS Kelompok 3 - [NamaKelompok]
-Lampiran: Tugas_Kelompok3_[NamaKelompok].pdf, Tugas_Kelompok3_[NamaKelompok].pptx
+Subjek  : Pengumpulan Tugas AIS Kelompok 3 - Event BEM/HIM
+Lampiran: Tugas_Kelompok3.pdf, Tugas_Kelompok3.pptx
 
 Yth. Bapak Nana Supiana,
 
@@ -157,10 +156,11 @@ Sistem dengan studi kasus "Event BEM/HIM: Pendaftaran, Tiket, dan Absensi QR".
 
 - Laporan (PDF) dan slide (PPTX): terlampir.
 - Repositori kode: https://github.com/daaandiii/eventbemhim (tag v1.0-pengumpulan).
-- Video demo (maksimal 5 menit): [tautan Google Drive atau aset Release].
+- Aplikasi berjalan: https://bemhim.dandi.biz.id
+- Video demo (maksimal 5 menit): [tautan YouTube].
 - Akses repositori: [Bapak sudah kami undang sebagai kolaborator / tautan publik].
 
-Anggota kelompok:
+Anggota kelompok (salin nama dan NPM dari docs/laporan/identitas.local.json; NPM tidak ditulis di repo):
 1. [nama] - [NPM]
 2. [nama] - [NPM]
 3. [nama] - [NPM]
@@ -179,15 +179,16 @@ Simpan email terkirim sebagai bukti waktu pengumpulan.
 ## 7. Presentasi (Minggu ke-11 sampai 12)
 
 - Pembagian pembicara dan waktu per slide (USULAN): [../slides/timing.md](../slides/timing.md) dan paket per anggota di [../slides/paket-anggota/](../slides/paket-anggota/). Persiapan tanya jawab: [../slides/QA.md](../slides/QA.md).
-- Total 15 menit presentasi + 5 menit tanya jawab; video demo (4:30) diputar di slide demo sebagai berkas MP4 terpisah dari PPTX.
+- Total 15 menit presentasi + 5 menit tanya jawab; video demo (maksimal 5 menit) diputar di slide demo sebagai berkas MP4 terpisah dari PPTX.
 - Demo langsung memakai stack lokal di Mac atau stack demo (bagian 3), tidak memakai produksi. Cadangannya video MP4 yang sama dengan yang dikumpulkan.
 - Sebelum tampil: laptop terisi penuh, `docker compose ps` semua sehat, `make demo-reset` paling lama 8 jam sebelumnya, peramban mode tamu 1280 x 720, notifikasi dimatikan.
 - Semua anggota hadir dan tampil; gladi minimal sekali dengan pengatur waktu.
 
 ## 8. Daftar periksa akhir
 
-- [ ] Konsultasi dosen (T2) selesai atau keputusannya dicatat.
-- [ ] `identitas.local.json` lengkap: nama kelompok, tujuh nama + NPM, tanggal, tautan video.
+- [x] Konsultasi dosen selesai: semua penyesuaian disetujui.
+- [x] `identitas.local.json`: tujuh nama + NPM, Kelompok 3 tanpa nama, Oktober 2026.
+- [ ] Tautan video YouTube diisi ke `video_url`, laporan dan slide dibangun ulang.
 - [ ] `make ci`, `make e2e`, dan `make dod` lulus pada commit yang di-tag.
 - [ ] `check:all` dan `check:report -- --final` lulus; PDF maksimal 20 halaman isi, A4 (margin 4-3-3-3 cm), Times New Roman 12, spasi 1,5, nama berkas benar.
 - [ ] PDF maksimal 5 MB, PPTX maksimal 15 MB dan 15 slide; video maksimal 5 menit dan tautannya bisa dibuka dosen.
