@@ -83,10 +83,10 @@ func TestDLQPeekAndRequeue(t *testing.T) {
 		peek.Messages[0].Attempt != 3 || bytes.Contains(rec.Body.Bytes(), []byte("budi@")) {
 		t.Fatalf("peek = %s", rec.Body.String())
 	}
-	// Peek tidak mengubah isi DLQ.
-	q, err := ch.QueueDeclarePassive(mq.DLQName(mq.QueueTicketing), true, false, false, false, amqp.Table{"x-queue-type": "quorum"})
-	if err != nil || q.Messages != 2 {
-		t.Fatalf("DLQ setelah peek: %d err %v", q.Messages, err)
+	// Peek tidak mengubah isi DLQ. Nack(requeue) dari peek bersifat asinkron, jadi
+	// jumlah pesan ditunggu (polling) alih-alih dibaca sekali tepat setelah peek.
+	if n, err := waitDLQCount(conn, mq.DLQName(mq.QueueTicketing), 2, 5*time.Second); err != nil || n != 2 {
+		t.Fatalf("DLQ setelah peek: %d err %v", n, err)
 	}
 
 	rec = httptest.NewRecorder()
@@ -103,9 +103,35 @@ func TestDLQPeekAndRequeue(t *testing.T) {
 	if _, has := d.Headers[mq.HeaderLastError]; has {
 		t.Error("eb-last-error harus dihapus saat requeue manual")
 	}
-	ch2, _ := conn.Channel()
-	q, err = ch2.QueueDeclarePassive(mq.DLQName(mq.QueueTicketing), true, false, false, false, amqp.Table{"x-queue-type": "quorum"})
-	if err != nil || q.Messages != 1 {
-		t.Fatalf("DLQ setelah requeue: %d err %v", q.Messages, err)
+	if n, err := waitDLQCount(conn, mq.DLQName(mq.QueueTicketing), 1, 5*time.Second); err != nil || n != 1 {
+		t.Fatalf("DLQ setelah requeue: %d err %v", n, err)
+	}
+}
+
+// waitDLQCount menunggu sampai jumlah pesan siap di antrean sama dengan want atau batas waktu habis,
+// lalu mengembalikan jumlah terakhir yang terbaca. Tiap percobaan memakai channel baru karena
+// QueueDeclarePassive yang gagal menutup channel.
+func waitDLQCount(conn *amqp.Connection, queue string, want int, timeout time.Duration) (int, error) {
+	deadline := time.Now().Add(timeout)
+	last, lastErr := -1, error(nil)
+	for {
+		ch, err := conn.Channel()
+		if err != nil {
+			return last, err
+		}
+		q, err := ch.QueueDeclarePassive(queue, true, false, false, false, amqp.Table{"x-queue-type": "quorum"})
+		_ = ch.Close()
+		if err == nil {
+			last, lastErr = q.Messages, nil
+			if last == want {
+				return last, nil
+			}
+		} else {
+			lastErr = err
+		}
+		if time.Now().After(deadline) {
+			return last, lastErr
+		}
+		time.Sleep(100 * time.Millisecond)
 	}
 }
