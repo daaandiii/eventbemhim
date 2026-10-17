@@ -1,6 +1,6 @@
-# Persiapan Tanya Jawab Presentasi Kelompok 3 (draf D1)
+# Persiapan Tanya Jawab Presentasi Kelompok 3 (final G4)
 
-Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks. Angka hanya dari `{{m.*}}`, `{{c.*}}`, atau `[@id]`; isian tim ditulis `[[ISI: ...]]`. Jawab ringkas, lalu tunjuk slide atau gambar yang relevan.
+Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN pembagian presentasi, bukan klaim siapa menulis kode atau teks. Angka hanya dari `{{m.*}}`, `{{c.*}}`, atau `[@id]`; nilai terkini ada di slide 12 dan Tabel 4.3 laporan (dibangkitkan dari `docs/laporan/metrics.json`). Isian tim ditulis `[[ISI: ...]]`. Nomor tabel dan gambar mengikuti PDF final. Jawab ringkas, lalu tunjuk slide atau gambar yang relevan.
 
 | Pemilik | Topik |
 |---|---|
@@ -46,7 +46,7 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 
 **Q7. Mengapa hanya satu port yang dibuka?** (Haykal, didukung Sobirin)
 - *Gateway* nginx menjadi satu pintu masuk: *rate limit*, header keamanan, dan blokir *endpoint* internal dari publik.
-- PostgreSQL, RabbitMQ, dan basis data mitra hanya di jaringan internal; port publik {{c.gateway_port}} (Gambar 3.4).
+- PostgreSQL, RabbitMQ, dan basis data mitra hanya di jaringan internal; port publik {{c.gateway_port}} (diagram topologi G3.4 di slide 9; berkasnya tercantum di Lampiran).
 
 ## C. Teknologi dan pola integrasi
 
@@ -58,12 +58,12 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 
 **Q9. RabbitMQ juga terpusat. Apa bedanya dengan ESB yang ditolak?** (Eka)
 - *Broker* hanya merutekan pesan; tidak ada logika bisnis, transformasi, atau orkestrasi di dalamnya.
-- Dengan *transactional outbox* [@outbox] dan *quorum queue* [@rabbitmq-quorum], *broker* mati hanya menunda proses, tidak menghilangkan pesan.
+- Dengan *transactional outbox* dan *quorum queue* (Tabel 3.3 baris 4 dan 6), *broker* mati hanya menunda proses, tidak menghilangkan pesan.
 - ESB ditolak karena titik gagal tunggal, beban tata kelola, dan biaya [@p4].
 
 **Q10. P5 menyebut orkestrasi cocok bila *audit trail* penting. Mengapa memilih koreografi?** (Eka)
 - Hibrida: *event* internal dikoreografikan, sedangkan inti menjadi koordinator terhadap Tripay dan absensi lewat ACL.
-- Keterlacakan dipenuhi tanpa mesin orkestrasi: `correlation_id = registration_id`, `v_registration_lifecycle`, deteksi alur macet, dan rantai audit HMAC (Tabel 3.6).
+- Keterlacakan dipenuhi tanpa mesin orkestrasi: `correlation_id = registration_id`, `v_registration_lifecycle`, deteksi alur macet, dan rantai audit HMAC (baris Keterlacakan pada Tabel 3.5).
 - Temporal atau Camunda terlalu berat untuk satu *host* dan menambah titik gagal tunggal.
 
 **Q11. Bagaimana mencegah *callback* ganda atau pembayaran dobel?** (Eka)
@@ -84,7 +84,8 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 
 **Q14. Bagaimana panitia organisasi A dicegah membuka data organisasi B (API1 BOLA)?** (Sobirin)
 - Setiap kueri dibatasi organisasi (`events.org_id`), keanggotaan dicek per permintaan, dan admin hanya dari `ADMIN_EMAILS` terverifikasi.
-- Uji `TestSecurity_*` untuk API1 dan API5 [@owasp-api-2023]; hasil: {{m.security_tests_passed}}/{{m.security_tests_total}}.
+- Suite `TestSecurity_*` [@owasp-api-2023] menguji API1 (`TestSecurity_BOLA_IDORLintasUser`, `TestSecurity_PanelLintasOrg404`: lintas organisasi dijawab 404), API3 (`TestSecurity_MassAssignmentDitolak`), dan API5 (`TestSecurity_BFLAAdmin`); hasil {{m.security_tests_passed}} dari {{m.security_tests_total}} lulus.
+- Catatan jujur: CI GitHub baru menjalankan uji unit; uji integrasi termasuk `TestSecurity_*` dijalankan lewat `make test-integration` dan pemeriksaan DoD (rekomendasi 5.2).
 
 **Q15. Bagaimana *webhook* absensi diamankan?** (Sobirin)
 - Standard Webhooks [@standard-webhooks]: tanda tangan HMAC, `webhook-id` untuk deduplikasi, dan toleransi waktu {{c.webhook_tolerance_min}} menit.
@@ -106,7 +107,7 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 
 **Q19. Apa yang terjadi bila *worker* atau RabbitMQ mati saat acara?** (Tomi, didukung Eka)
 - *Event* tetap tersimpan di tabel *outbox* dan dikirim setelah layanan pulih.
-- Pesan yang gagal melewati batas {{c.rabbit_delivery_limit}} kali masuk DLQ dan dapat dikirim ulang dari panel [@rabbitmq-dlx].
+- Pesan yang gagal melewati batas {{c.rabbit_delivery_limit}} kali masuk DLQ dan dapat dikirim ulang dari panel Integrasi (intip isi termasking, lalu kirim ulang dengan konfirmasi).
 
 **Q20. Bila sistem absensi mati, bagaimana pemindaian di gerbang?** (Tomi)
 - Validasi gerbang *offline* penuh berada di luar cakupan prototipe; kesehatan absensi terlihat di panel Integrasi.
@@ -118,8 +119,9 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 - Google: "diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi".
 
 **Q22. Berapa hasil uji dan cakupannya?** (Tomi)
-- Uji Go lulus {{m.go_tests_passed}}, cakupan {{m.go_coverage_pct}}; uji keamanan {{m.security_tests_passed}}/{{m.security_tests_total}}; E2E lulus {{m.e2e_passed}}.
-- Semua angka dibangkitkan dari `metrics.json` pada FREEZE_SHA, bukan diketik manual.
+- Total {{m.tests_passed_all}} dari {{m.tests_total_all}} uji otomatis lulus: unit Go {{m.go_tests_passed}} (cakupan {{m.go_coverage_pct}}%), integrasi {{m.go_integration_tests_passed}} dari {{m.go_integration_tests_total}} (cakupan gabungan {{m.go_coverage_pct_with_integration}}%; {{m.go_integration_flaky}} uji *flaky*, `TestDLQPeekAndRequeue`, lulus saat diulang dan tercatat di `metrics.json`), Vitest {{m.web_tests_passed}}, Playwright {{m.playwright_passed}}; *end-to-end* API {{m.e2e_passed}} dari {{m.e2e_total}}; keamanan {{m.security_tests_passed}} dari {{m.security_tests_total}}.
+- Semua angka dibangkitkan dari `metrics.json` (artefak `go test -json`, coverprofile, Vitest, Playwright, log `vertical-slice.sh`), bukan diketik manual.
+- Bila ditanya cakupan unit yang rendah: logika lintas sistem (outbox, webhook, DLQ, sertifikat) diuji di uji integrasi dengan PostgreSQL dan RabbitMQ sungguhan, sehingga cakupan gabungan lebih tinggi.
 
 **Q23. Bagaimana keaslian sertifikat diverifikasi?** (Tomi)
 - Sertifikat memuat nomor seri dan QR menuju halaman publik `/verify`; berkas PDF disimpan beserta *hash*-nya.
@@ -130,5 +132,6 @@ Pemilik jawaban mengikuti pembagian slide di PLAN.md §10.6 dan berstatus USULAN
 - Strangler Fig [@p4]: mulai dari pendaftaran dan pembayaran pada satu *event* pilot, Parallel Run dengan Google Form, lalu absensi dan sertifikat, terakhir proses manual dimatikan.
 
 **Q25. Apa risiko terbesar dan mitigasinya?** (Ihza)
-- Penilaian kualitatif mengikuti NIST SP 800-30 [@nist-800-30r1]; contoh: kebocoran data pribadi, *callback* palsu, *broker* mati, ketergantungan vendor, adopsi panitia.
-- Setiap mitigasi diberi label Terimplementasi atau Rencana sesuai Tabel 4.3. [[ISI: selaraskan dengan isi final 4.3]]
+- Penilaian kualitatif mengikuti NIST SP 800-30 Rev. 1 [@nist-800-30r1]; tingkat risiko dihitung dari matriks kemungkinan dan dampak, bukan ditulis manual (Tabel 4.4).
+- Delapan risiko: enam bertingkat Sedang (R1 *callback* palsu, R3 pesan hilang, R4 tiket dititipkan, R6 API Tripay berubah, R7 jaringan lokasi putus, R8 akun panitia diambil alih) dan dua Rendah (R2 kebocoran data pribadi, R5 audit diubah orang dalam).
+- Setiap risiko punya mitigasi Terimplementasi yang dirujuk ke klaim teruji; R4, R7, dan R8 masih butuh mitigasi Rencana (cek identitas di gerbang, validasi gerbang luring, autentikasi multifaktor) sebelum uji coba nyata.

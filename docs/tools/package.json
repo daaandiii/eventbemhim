@@ -1,0 +1,29 @@
+{
+  "name": "eventbemhim-docs-tools",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Alat dokumen Eventbemhim: laporan (DOCX + PDF), slide (PPTX), dan gerbang mutu dokumen (PLAN.md §10.4-§10.8).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "metrics": "node metrics.mjs",
+    "build:laporan": "node build-laporan.mjs",
+    "build:slides": "node build-slides.mjs",
+    "build:paket": "node build-paket.mjs",
+    "check:report": "node check-report.mjs",
+    "check:format": "node check-format.mjs",
+    "check:claims": "node check-claims.mjs",
+    "check:refs": "node check-refs.mjs",
+    "check:all": "node check-report.mjs && node check-format.mjs && node check-claims.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "docx": "9.11.0",
+    "marked": "18.0.14",
+    "playwright-core": "1.64.1",
+    "pptxgenjs": "4.0.1",
+    "yaml": "2.9.1"
+  }
+}

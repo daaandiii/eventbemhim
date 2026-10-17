@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "deskripsi": "Nilai konfigurasi dan versi untuk {{c.*}} di laporan dan slide. Setiap kunci punya sumber; check-claims mencocokkan nilai dengan berkas sumber lewat pola 'cek' (grup 1 = nilai).",
+    "diperbarui": "2026-10-17"
+  },
+  "ver_go": { "nilai": "1.27.2", "sumber": "backend/go.mod (toolchain)", "cek": { "berkas": "backend/go.mod", "pola": "toolchain go([0-9.]+)" } },
+  "ver_react": { "nilai": "19.3.1", "sumber": "web/package.json", "cek": { "berkas": "web/package.json", "pola": "\"react\": \"([0-9.]+)\"" } },
+  "ver_vite": { "nilai": "8.3.4", "sumber": "web/package.json", "cek": { "berkas": "web/package.json", "pola": "\"vite\": \"([0-9.]+)\"" } },
+  "ver_postgres": { "nilai": "18.6", "sumber": "docker-compose.yml (image postgres)", "cek": { "berkas": "docker-compose.yml", "pola": "image: postgres:([0-9.]+)-" } },
+  "ver_rabbitmq": { "nilai": "4.3.6", "sumber": "docker-compose.yml (image rabbitmq)", "cek": { "berkas": "docker-compose.yml", "pola": "image: rabbitmq:([0-9.]+)-" } },
+  "ver_nginx": { "nilai": "1.30.6", "sumber": "gateway/Dockerfile (nginx-unprivileged)", "cek": { "berkas": "gateway/Dockerfile", "pola": "nginx-unprivileged:([0-9.]+)-" } },
+  "gateway_port": { "nilai": "3017", "sumber": "docker-compose.yml (satu-satunya port publish)", "cek": { "berkas": "docker-compose.yml", "pola": "GATEWAY_BIND:-127.0.0.1\\}:([0-9]+):8080" } },
+  "access_token_ttl_min": { "nilai": 15, "sumber": "backend/internal/authn/jwt.go (AccessTTL)", "cek": { "berkas": "backend/internal/authn/jwt.go", "pola": "const AccessTTL = ([0-9]+) \\* time.Minute" } },
+  "refresh_ttl_days": { "nilai": 14, "sumber": "backend/internal/auth/config.go (RefreshTTL)", "cek": { "berkas": "backend/internal/auth/config.go", "pola": "RefreshTTL\\s+= ([0-9]+) \\* 24 \\* time.Hour" } },
+  "webhook_tolerance_min": { "nilai": 5, "sumber": "backend/internal/webhooks/standard.go (DefaultTolerance)", "cek": { "berkas": "backend/internal/webhooks/standard.go", "pola": "const DefaultTolerance = ([0-9]+) \\* time.Minute" } },
+  "rabbit_delivery_limit": { "nilai": 5, "sumber": "backend/internal/mq/topology.go (x-delivery-limit)", "cek": { "berkas": "backend/internal/mq/topology.go", "pola": "\"x-delivery-limit\"\\] = int32\\(([0-9]+)\\)" } },
+  "short_code_len": { "nilai": 8, "sumber": "absensi/internal/codes/codes.go (ShortCodeLen)", "cek": { "berkas": "absensi/internal/codes/codes.go", "pola": "const ShortCodeLen = ([0-9]+)" } },
+  "unverified_retention_days": { "nilai": 7, "sumber": "backend/internal/auth/config.go (UnverifiedMaxAge)", "cek": { "berkas": "backend/internal/auth/config.go", "pola": "UnverifiedMaxAge = ([0-9]+) \\* 24 \\* time.Hour" } },
+  "pdp_breach_notice": { "nilai": "3 × 24 jam", "sumber": "UU 27/2022 Pasal 46 ayat (1) [@uu-pdp]" },
+  "x_report_note": { "nilai": "x-report: true", "sumber": "backend/api/openapi.yaml, absensi/api/openapi.yaml" }
+}

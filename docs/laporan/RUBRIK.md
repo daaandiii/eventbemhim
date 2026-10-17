@@ -1,6 +1,6 @@
 # Rubrik: Kriteria Dosen ke Bukti yang Bisa Dicek Mesin
 
-Sumber deskriptor: dokumen tugas dosen (Tugas_AIS_v2, bagian Kriteria Penilaian, Output Tugas, Format Laporan, Catatan Penting, blok Kelompok 3). Status M10a: semua bukti masih **rencana**; M10b mengisi kolom status dari metrics.json, klaim.yaml, dan hasil gerbang `check-*` pada FREEZE_SHA.
+Sumber deskriptor: dokumen tugas dosen (Tugas_AIS_v2, bagian Kriteria Penilaian, Output Tugas, Format Laporan, Catatan Penting, blok Kelompok 3). Status M10a: semua bukti masih **rencana**. Status final G4 (render 17 Okt 2026) ada di bagian D, diisi dari metrics.json, klaim.yaml, `artifacts/dod.json`, dan hasil gerbang `check-*`.
 
 Kolom "Celah" bernilai `celah: tim` atau `celah: user` bila pemenuhan bergantung pada manusia dan tidak bisa dibuktikan mesin.
 
@@ -75,3 +75,53 @@ Kolom "Celah" bernilai `celah: tim` atau `celah: user` bila pemenuhan bergantung
 | X6 | Gunakan referensi valid; plagiarisme bernilai 0 | `check-refs` (sumber terverifikasi, kutipan ≤1 kalimat bertanda kutip) | celah: tim (orisinalitas pembahasan) |
 | X7 | Kontribusi dinilai lewat peer evaluation | tidak ada bukti mesin | celah: tim |
 | X8 | Bahasa Indonesia yang baik dan benar | PEDOMAN_GAYA.md + grep pola terlarang | celah: tim |
+
+## D. Status final G4 (17 Okt 2026)
+
+Dasar: `metrics.json` (commit `151230c`, artefak `docs/laporan/build/artifacts-g4/`), `klaim.yaml` (19 klaim, `check:claims` LULUS), `artifacts/dod.json` 07:31 WIB (D1 sampai D7 PASS), `check:report` LULUS (19 halaman, PDF 2,71 MB), `check:format` LULUS, `check:refs` LULUS, PPTX 15 slide 2,59 MB. Nilai angka di bawah adalah salinan dari berkas tersebut pada saat render; sumber kebenaran tetap `metrics.json`. Status: Terpenuhi, Sebagian, atau Celah (menunggu manusia).
+
+| # | Status | Bukti saat ini |
+|---|---|---|
+| A1 | Terpenuhi | Tabel 2.1 empat domain; struktur judul lolos `check:report` |
+| A2 | Terpenuhi | `G2.1.drawio` + PNG; DoD D6 "diagram ter-render" |
+| A3 | Terpenuhi | Tabel 2.2 (kategori P1) dan Tabel 2.3 (RACI) |
+| A4 | Terpenuhi | `check:claims`: FR-01 sampai NFR-07 terpetakan ke klaim dengan uji lulus |
+| A5 | Celah: user | tersisa `[[ISI` wawancara panitia (2.1), tanggal (cover), URL video (Lampiran), NPM; `check:report -- --final` GAGAL sampai diisi |
+| B1 | Terpenuhi | Tabel 3.3: tiga pola kunci + lima pola pendukung |
+| B2 | Terpenuhi | Gambar 3.1-3.3 disisipkan; G3.4 di daftar berkas Lampiran dan slide 9 |
+| B3 | Terpenuhi | `docs/adr/0001` sampai `0004`; ADR-0002 dirujuk di 3.3 |
+| B4 | Terpenuhi; celah: user | Tabel 3.2 memuat Midtrans/Xendit sebagai alternatif dan alasan Tripay |
+| B5 | Sebagian | K-NFR01b `pending_manual`: `TestGoogleLinkingPolicy`, `TestGoogleAuthoritative` lulus (fake OIDC); login live menunggu Google Console |
+| B6 | Terpenuhi | Tabel 3.4 (L1-L4) dan Tabel 3.5 (orkestrasi vs koreografi) |
+| C1 | Terpenuhi | DoD D1: 8 service healthy, hanya 127.0.0.1:3017; D2 endpoint publik 200, internal 404 |
+| C2 | Terpenuhi | service `absensi` + `absensi-db` terpisah |
+| C3 | Terpenuhi; celah: user | K-FR02a berlabel wajib; `TestPaymentIntegration` lulus; D3b bukti transaksi Tripay *sandbox* |
+| C4 | Terpenuhi | `vertical-slice.sh` 20 dari 20 (bayar, tiket, pindai VALID dan DUPLIKAT, hadir, tutup, sertifikat, `/verify`, audit, *ledger*) |
+| C5 | Terpenuhi | `TestVerifyIntactChain`, `TestAuditChainConcurrentTwoPools` lulus; irisan vertikal "audit chain valid" |
+| C6 | Celah: tim | video belum direkam (K-DEMO `pending_manual`); skrip `record-demo.mjs` (SHOULD) belum dibuat, storyboard memakai rekam layar manual |
+| D1 | Terpenuhi | `TestSecurity_*` 10 dari 10 (BOLA, lintas org, BFLA, *mass assignment*, tanda tangan dan *replay* Tripay/Standard Webhooks, rantai audit); CI GitHub hanya menjalankan uji unit |
+| D2 | Terpenuhi | 93 operasi OpenAPI (80 inti, 13 absensi) semuanya punya `security` dan `x-authz` |
+| D3 | Terpenuhi | gitleaks 0 temuan (DoD D5) |
+| D4 | Terpenuhi; celah: tim | Tabel 3.7 pasal UU PDP ke fitur; dokumen `docs/pdp/` |
+| D5 | Terpenuhi | Tabel 3.6 enam fungsi NIST CSF 2.0 |
+| E1 | Terpenuhi; celah: tim | 15 slide, tanpa slide tersembunyi, durasi 830 detik, notes berisi pembicara usulan |
+| E2 | Terpenuhi | `docs/slides/QA.md` 25 pertanyaan berpemilik (final G4) |
+| E3 | Sebagian | pembicara per slide di `outline.json` dan paket per anggota di `docs/slides/paket-anggota/` (USULAN); `docs/TEAM.md` belum ada |
+| F1 | Terpenuhi | `check:report` LULUS: 19 halaman, urutan judul, cover, URL repo |
+| F2 | Terpenuhi | `check:format` LULUS (A4, margin 4/3/3/3 cm, TNR 12, spasi 1,5) |
+| F3 | Terpenuhi | `check:refs` LULUS: 12 entri IEEE, 7 URL 200 dengan kutipan ditemukan, 5 materi kuliah luring |
+| F4 | Terpenuhi | 7 berkas `.drawio` di `docs/diagrams/` |
+| F5 | Terpenuhi; celah: user | `Tugas_Kelompok3_Gate3Integrators.pdf` 2,71 MB dan `.pptx` 2,59 MB; versi placeholder di `final/identitas-contoh/` |
+| F6 | Celah: user | akses dosen ke repo |
+| F7 | Terpenuhi; celah: tim | tanpa "saya/kami/kita"; uji naskah menolak tanda pisah panjang dan titik tengah |
+| G1 | Terpenuhi | 399 dari 399 uji otomatis lulus (unit Go 226, integrasi 44 dengan 1 uji *flaky* lulus saat diulang, Vitest 109, Playwright 20); cakupan unit 27,4%, gabungan 54,3% |
+| G2 | Sebagian | kalimat "di luar kewajiban minimum" di 4.2 (SSE, kirim ulang DLQ, `/verify`, ekspor dan hapus data) berklaim `implemented`; bukan tabel tersendiri |
+| W1.1-W1.3 | Terpenuhi | api + worker + postgres; absensi + absensi-db; Playwright peserta dan panitia 20 dari 20 |
+| W1.4 | Terpenuhi; celah: user | URL repo di Lampiran |
+| W2.1-W2.3 | Terpenuhi | JWT + `x-authz`; outbox -> RabbitMQ -> tiket dan *webhook* absensi (`TestTicketToPassToEmailFlow`, `TestIntegrationWebhookDeliveryRetry`); audit lintas sistem |
+| W3.1-W3.2 | Terpenuhi | 19 halaman; 15 slide |
+| W3.3 | Celah: tim | video atau demo live |
+| K3.1-K3.5 | Terpenuhi | klaim K-FR01, K-FR02a, K-FR03, K-FR04, K-FR05, K-FR06, K-FR07 berstatus `implemented` dengan uji lulus |
+| X1, X4, X5 | Celah: user | NPM dan tanggal di `identitas.local.json`; kirim PDF + PPTX; konfirmasi 7 anggota ke dosen |
+| X2, X3, X6 | Terpenuhi | Daftar Isi level 1-2; urutan bab; `check:refs` |
+| X7, X8 | Celah: tim | *peer evaluation*; baca ulang bahasa |

@@ -1,0 +1,60 @@
+# risiko.yaml: penilaian risiko kualitatif NIST SP 800-30 Rev. 1 untuk subbab 4.3.
+# Skala kemungkinan (K) dan dampak (D): sangat_rendah | rendah | sedang | tinggi | sangat_tinggi.
+# Tingkat risiko TIDAK ditulis manual: build-laporan menghitungnya dari matriks Tabel I-2 SP 800-30 Rev. 1.
+# Label mitigasi: Terimplementasi (ada klaim + uji di klaim.yaml) atau Rencana.
+risiko:
+  - id: R1
+    ancaman: "*callback* pembayaran dipalsukan atau diulang"
+    kemungkinan: sedang
+    dampak: tinggi
+    mitigasi:
+      - { label: Terimplementasi, teks: "verifikasi HMAC, idempotensi (K-FR02b)" }
+      - { label: Rencana, teks: "rekonsiliasi harian Tripay produksi" }
+  - id: R2
+    ancaman: "data pribadi bocor lewat *360-degree view*, ekspor, atau *log*"
+    kemungkinan: rendah
+    dampak: tinggi
+    mitigasi:
+      - { label: Terimplementasi, teks: "otorisasi per organisasi, *masking* (K-NFR05)" }
+      - { label: Rencana, teks: "DPIA formal, pelatihan panitia" }
+  - id: R3
+    ancaman: "pesan hilang saat *broker* atau mitra mati"
+    kemungkinan: sedang
+    dampak: sedang
+    mitigasi:
+      - { label: Terimplementasi, teks: "*outbox*, *quorum queue*, DLQ kirim ulang (K-NFR03)" }
+  - id: R4
+    ancaman: tiket dipindai ganda atau dititipkan
+    kemungkinan: tinggi
+    dampak: sedang
+    mitigasi:
+      - { label: Terimplementasi, teks: "pass sekali pakai (K-FR04)" }
+      - { label: Rencana, teks: "cek identitas di gerbang" }
+  - id: R5
+    ancaman: "audit atau *ledger* diubah orang dalam"
+    kemungkinan: rendah
+    dampak: tinggi
+    mitigasi:
+      - { label: Terimplementasi, teks: "rantai HMAC dan verifikasi (K-NFR04)" }
+      - { label: Rencana, teks: "kunci MAC di brankas rahasia" }
+  - id: R6
+    ancaman: API Tripay berubah atau merchant produksi belum ada
+    kemungkinan: sedang
+    dampak: sedang
+    mitigasi:
+      - { label: Terimplementasi, teks: "`payment.Provider` dan ACL (K-FR02a)" }
+      - { label: Rencana, teks: "adaptor Midtrans atau Xendit" }
+  - id: R7
+    ancaman: jaringan lokasi putus saat pemindaian
+    kemungkinan: sedang
+    dampak: tinggi
+    mitigasi:
+      - { label: Terimplementasi, teks: "kode pendek manual, *retry webhook* (K-FR04)" }
+      - { label: Rencana, teks: "validasi gerbang luring" }
+  - id: R8
+    ancaman: "akun panitia diambil alih (sandi lemah, *phishing*)"
+    kemungkinan: sedang
+    dampak: tinggi
+    mitigasi:
+      - { label: Terimplementasi, teks: "pembatasan percobaan masuk, token singkat (K-NFR01a)" }
+      - { label: Rencana, teks: "autentikasi multifaktor" }

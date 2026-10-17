@@ -1,0 +1,189 @@
+# klaim.yaml: peta klaim laporan -> status -> bukti (PLAN.md §10.5).
+# Status: implemented | partial | simulated | pending_manual | not_implemented.
+# Bukti jenis "go-test" dicek check-claims terhadap metrics.json (nama uji harus ada dan lulus).
+# Bukti jenis "berkas" dicek keberadaannya; jenis "skrip" dicek keberadaannya dan, bila ada, metrik terkait.
+# Status final dikunci pada FREEZE_SHA (metrics.json.source_commit).
+klaim:
+  - id: K-FR01
+    klaim: Peserta terverifikasi mendaftar event dengan persetujuan; kapasitas tidak terlampaui saat bersamaan
+    kebutuhan: [FR-01]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestRegistrationFlowIntegration }
+      - { jenis: go-test, nama: TestCheck }
+      - { jenis: go-test, nama: TestFoldConsents }
+
+  - id: K-FR02a
+    klaim: Transaksi pembayaran dibuat di Tripay sandbox lewat REST
+    kebutuhan: [FR-02]
+    status: implemented
+    label: "transaksi sandbox nyata + callback ditandatangani tripaysim"
+    bukti:
+      - { jenis: go-test, nama: TestPaymentIntegration }
+      - { jenis: go-test, nama: TestClientAgainstFake }
+      - { jenis: skrip, berkas: scripts/e2e/vertical-slice.sh, metrik: e2e_passed }
+
+  - id: K-FR02b
+    klaim: Callback pembayaran pada demo lokal dikirim tripaysim dengan tanda tangan HMAC; callback ganda tidak menggandakan efek
+    kebutuhan: [FR-02, NFR-02]
+    status: simulated
+    label: "transaksi sandbox nyata + callback ditandatangani tripaysim"
+    ringkas: "*callback* demo lokal"
+    bukti:
+      - { jenis: go-test, nama: TestReplaySendsThreeSignedCallbacks }
+      - { jenis: go-test, nama: TestVerifyCallbackSignature }
+      - { jenis: go-test, nama: TestSignOfficialVector }
+
+  - id: K-FR03
+    klaim: Tiket berkode QR dan kode pendek terbit otomatis lewat outbox dan RabbitMQ setelah lunas
+    kebutuhan: [FR-03]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestTicketToPassToEmailFlow }
+      - { jenis: go-test, nama: TestNewCodesFormat }
+      - { jenis: go-test, nama: TestNewShortCode }
+
+  - id: K-FR04
+    klaim: Sistem mitra absensi memindai tiket; pindai ulang ditolak; kehadiran dikirim ke inti lewat webhook
+    kebutuhan: [FR-04]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestIntegrationScanFlowReplayAndUsedAt }
+      - { jenis: go-test, nama: TestIntegrationParallelScansOneValid }
+      - { jenis: go-test, nama: TestIntegrationWebhookDeliveryRetry }
+      - { jenis: go-test, nama: TestPanelAttendanceFlow }
+
+  - id: K-FR05
+    klaim: Sertifikat PDF terbit otomatis setelah event ditutup dan dapat diverifikasi publik
+    kebutuhan: [FR-05]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestAttendanceToCertificateFlow }
+      - { jenis: go-test, nama: TestAutoClose }
+      - { jenis: go-test, nama: TestRenderPDF }
+      - { jenis: go-test, nama: TestVerifyCode }
+
+  - id: K-FR06
+    klaim: 360-degree view peserta untuk panitia (status daftar, bayar, tiket, hadir, sertifikat, aktivitas) dengan pembaruan SSE
+    kebutuhan: [FR-06]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestDeriveTable }
+      - { jenis: go-test, nama: TestFeedRoutesSignalsToOwnerAndOrg }
+      - { jenis: go-test, nama: TestResolveSQLMatchesSchema }
+
+  - id: K-FR07
+    klaim: Audit trail lintas sistem (pelaku, waktu, aksi, sistem asal) dan ledger pendanaan (sponsor, pengeluaran, pembalikan)
+    kebutuhan: [FR-07]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestVerifyIntactChain }
+      - { jenis: go-test, nama: TestAuditChainConcurrentTwoPools }
+      - { jenis: go-test, nama: TestEntryValidate }
+      - { jenis: go-test, nama: TestSeedData }
+
+  - id: K-NFR01a
+    klaim: REST API berautentikasi JWT dengan otorisasi per objek, organisasi, dan fungsi
+    kebutuhan: [NFR-01]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestAuthzMatrixAdminAndOrg }
+      - { jenis: go-test, nama: TestRouterPolicies }
+      - { jenis: go-test, nama: TestJWTRejects }
+      - { jenis: go-test, nama: TestPasswordFlowAndRefreshRotation }
+      - { jenis: go-test, nama: TestOTPLimitsAndLoginThrottle }
+
+  - id: K-NFR01b
+    klaim: Masuk dengan akun Google (OIDC + PKCE)
+    kebutuhan: [NFR-01]
+    status: pending_manual
+    label: "diuji dengan fake OIDC; login live diverifikasi setelah Console dikonfigurasi"
+    ringkas: "login Google"
+    bukti:
+      - { jenis: go-test, nama: TestGoogleLinkingPolicy }
+      - { jenis: go-test, nama: TestGoogleAuthoritative }
+
+  - id: K-NFR01c
+    klaim: Suite uji keamanan TestSecurity_* (OWASP API1, API3, API5; tanda tangan dan replay callback/webhook; rantai audit) lulus pada uji integrasi dan pemeriksaan DoD
+    kebutuhan: [NFR-01]
+    status: implemented
+    ringkas: "suite `TestSecurity_*`"
+    catatan: CI GitHub hanya menjalankan uji unit (go test tanpa tag integration); uji TestSecurity_* bertag integration dijalankan lewat make test-integration dan scripts/verify-dod.sh (heavy.sh). Metrik security_tests_* dari artefak go test -json.
+    bukti:
+      - { jenis: go-test, nama: TestSecurity_BOLA_IDORLintasUser }
+      - { jenis: go-test, nama: TestSecurity_BFLAAdmin }
+      - { jenis: go-test, nama: TestSecurity_MassAssignmentDitolak }
+      - { jenis: go-test, nama: TestSecurity_PanelLintasOrg404 }
+      - { jenis: go-test, nama: TestSecurity_TripayCallbackSignatureDanReplay }
+      - { jenis: go-test, nama: TestSecurity_WebhookAbsensiSignatureTimestampReplay }
+      - { jenis: go-test, nama: TestSecurity_RantaiAuditRusakTerdeteksi }
+      - { jenis: skrip, berkas: scripts/verify-dod.sh, metrik: security_tests_passed }
+
+  - id: K-NFR02
+    klaim: Integritas pesan antarsistem (tanda tangan callback Tripay, Standard Webhooks dengan toleransi waktu dan idempotensi webhook-id)
+    kebutuhan: [NFR-02]
+    status: implemented
+    label: "transaksi sandbox nyata + callback ditandatangani tripaysim"
+    bukti:
+      - { jenis: go-test, nama: TestVerifyToleranceAndReplay }
+      - { jenis: go-test, nama: TestVerifyValidAndRotation }
+      - { jenis: go-test, nama: TestSignMatchesStandardWebhooks }
+
+  - id: K-NFR03
+    klaim: Pesan tidak hilang saat layanan atau broker mati (outbox, quorum queue, batas pengiriman, DLQ yang bisa dikirim ulang)
+    kebutuhan: [NFR-03]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestRunnerRetryAndDLQ }
+      - { jenis: go-test, nama: TestBuildTopology }
+      - { jenis: go-test, nama: TestDLQPeekAndRequeue }
+
+  - id: K-NFR04
+    klaim: Jejak audit tamper-evident (perubahan, penghapusan, dan pemotongan ekor rantai terdeteksi)
+    kebutuhan: [NFR-04]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestVerifyDetectsModification }
+      - { jenis: go-test, nama: TestVerifyDetectsDeletionAndGap }
+      - { jenis: go-test, nama: TestAuditTruncatedTailAndRollback }
+
+  - id: K-NFR05
+    klaim: Prinsip UU PDP (persetujuan tercatat, masking, ekspor dan hapus data, retensi akun belum terverifikasi)
+    kebutuhan: [NFR-05]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestFoldConsents }
+      - { jenis: go-test, nama: TestMasking }
+      - { jenis: go-test, nama: TestCleanupUnverified }
+      - { jenis: go-test, nama: TestPutPassErasedSendsNullCodes }
+
+  - id: K-NFR06
+    klaim: Seluruh layanan berjalan dengan docker compose dan hanya membuka satu port gateway
+    kebutuhan: [NFR-06]
+    status: implemented
+    bukti:
+      - { jenis: berkas, berkas: docker-compose.yml }
+      - { jenis: go-test, nama: TestServeEndToEnd }
+
+  - id: K-NFR07
+    klaim: Keteramatan (request_id di log, metrik antrean dan outbox, panel Integrasi)
+    kebutuhan: [NFR-07]
+    status: implemented
+    bukti:
+      - { jenis: go-test, nama: TestRequestIDMiddleware }
+      - { jenis: go-test, nama: TestFlowsAndHealthSQL }
+      - { jenis: go-test, nama: TestHealthRabbitViaManagement }
+
+  - id: K-DEMO
+    klaim: Video demo maksimal 270 detik
+    kebutuhan: []
+    status: pending_manual
+    bukti:
+      - { jenis: berkas, berkas: docs/demo/STORYBOARD.md }
+
+  - id: K-LAPANGAN
+    klaim: Sistem diujicobakan pada kegiatan nyata BEM UNIPI atau HIMA Teknologi Informasi
+    kebutuhan: []
+    status: not_implemented
+    catatan: Dinyatakan eksplisit di 1.1 dan Bab V (rekomendasi).
+    bukti: []
