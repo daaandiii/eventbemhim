@@ -1,6 +1,6 @@
 # MORNING REPORT — Eventbemhim
 
-> Laporan bergulir, diperbarui orkestrator di setiap milestone/gate. Pembaruan terakhir: **2026-10-17 07:50 WIB** (FINAL).
+> Laporan bergulir, diperbarui orkestrator di setiap milestone/gate. Pembaruan terakhir: **2026-10-17 08:03 WIB** (FINAL).
 
 ## Status
 
@@ -19,7 +19,7 @@
 | D1 compose sehat, satu port 127.0.0.1:3017 | PASS |
 | D2 endpoint publik 200, internal & /metrics 404 | PASS |
 | D3a E2E lokal + semua templat email | PASS (vertical-slice 20/20, email-flows 16/16, 9 templat email) |
-| D3b Tripay sandbox nyata + mailtest ≤2 email | PASS: 38 transaksi Tripay sandbox nyata; mailtest 1 email ke admin pukul 07:28 (cek kotak masuk Anda) |
+| D3b Tripay sandbox nyata + mailtest ≤2 email | PASS: transaksi Tripay sandbox nyata di tiap run e2e; mailtest 2 email ke admin (07:28 dan ±08:03; cek kotak masuk Anda) |
 | D4 `make test` & `make e2e` + CI | PASS (335 tes lulus, CI `main` hijau, Playwright 20/20) |
 | D5 keamanan | PASS (gitleaks 0, PII bersih, TestSecurity 10/10, 0 temuan high terbuka) |
 | D6 dokumen | PASS: laporan 19 hlm + slide 15 final dari metrik nyata (399/399 uji lulus); berkas di `docs/laporan/final/` (tidak di-commit) |
@@ -70,7 +70,7 @@ make dod                            # tabel Definition of Done
 
 Simulasi bayar lokal (callback bertanda tangan): `docker compose --profile tools run --rm -T tripaysim -reference <REFERENSI> -fetch -scenario paid` (butuh `TRIPAY_CALLBACK_VERIFY=off`, sudah diset di `.env` lokal).
 
-Data demo sudah di-reset bersih oleh orkestrator sekitar pukul 07:55 (`make demo-reset`), jadi sisa event uji `e2e-*` sudah hilang. Jadwal Event A dihitung relatif dari waktu reset dan berlangsung ±8 jam. Sebelum demo di kelas nanti, jalankan lagi `make demo-reset DEMO_MODE=true CONFIRM=1` agar jadwalnya segar. Perintah ini menghapus data demo, jadi hanya untuk mesin demo.
+Data demo di-reset bersih oleh orkestrator sesudah `make dod` final (±08:05, `make demo-reset` + self-check OK), jadi sisa event uji `e2e-*` sudah hilang. Catatan: reset menghapus `email_log`, sehingga `make dod` berikutnya menampilkan D3b BLOCKED-EXTERNAL (`mailtest:0`) sampai mailtest dijalankan lagi (`docker compose --profile tools run --rm mailtest` = 1 email uji ke admin). Selain itu, `make dod` menjalankan uji e2e yang membuat event `e2e-*` baru; jalankan `make demo-reset` sesudahnya bila ingin data bersih lagi. Email nyata semalam: 2 email mailtest ke admin (batas 2). Jadwal Event A dihitung relatif dari waktu reset dan berlangsung ±8 jam. Sebelum demo di kelas nanti, jalankan lagi `make demo-reset DEMO_MODE=true CONFIRM=1` agar jadwalnya segar. Perintah ini menghapus data demo, jadi hanya untuk mesin demo.
 
 ## Langkah manual
 
