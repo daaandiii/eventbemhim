@@ -10,12 +10,13 @@
 |---|---|---|---|
 | G1 | 04:55 | M0 hijau + push | TERCAPAI 04:48 (2af938d) |
 | G2 | 06:30 | Irisan vertikal API+CLI (daftar → bayar → tiket → scan → hadir → sertifikat → /verify, audit & ledger) | TERCAPAI 05:49 (vertical-slice 20/20, bd8f547); diverifikasi ulang 06:31: 20 PASS 0 FAIL |
-| G3 | 07:30 | FEATURE FREEZE | menunggu |
+| G3 | 07:30 | FEATURE FREEZE | TERCAPAI 07:30 (91e3993; make e2e 20+16+20, dod D1-D6 PASS) |
 | G4 | 08:30 | M10b dokumen final dari kondisi nyata | menunggu |
 | G5 | 08:50 | M11b + tag `demo-ready` | menunggu |
 
 ## Sedang berjalan
 
+- 07:30 — **G3 freeze** `91e3993`; mailtest 1 email terkirim (D3b); MORNING_REPORT lengkap (D7). Berikutnya: docs-final-g4 (G4 08:30), lalu M11b + tag demo-ready (G5 08:50).
 - 06:01 — Workflow **Gelombang 2** berjalan: task `ws0tj33oy`, run `wf_a7ad61b5-04e` (Tahap 1: w-panel, w-admin-core, api-gaps, seed-dod, docs-m10, pdp-ops; Tahap 2: sec-m9, e2e-playwright; integ-g3; docs-final-g4). Script: `~/.claude/projects/-Users-dandi-dev-eventbemhim/c950121b-f365-445f-bcea-04f787588723/workflows/scripts/gelombang2-eventbemhim-wf_a7ad61b5-04e.js`.
 - 05:57 — Commit `bd8f547`: backend lengkap + irisan vertikal G2 (20/20) + perbaikan SEC-SEED-ADMIN. **G2 tercapai 05:49.**
 - 05:33 — Commit `87efe69` ter-push: absensi lengkap (B1+B2), web fondasi (C1), diagram + draf Bab I-III + slide outline (D1), perbaikan SEC-ABS-DB & SEC-ABS-IP (live terverifikasi). Gelombang 1 masih menunggu A2-payment/A2-attendance/A2-async lalu A3 integrasi.
@@ -33,15 +34,15 @@
 
 - [x] M0a Gerbang pra-tidur — LULUS 04:24 (lihat DECISIONS.md)
 - [x] M0 Fondasi (04:48)
-- [ ] M1 Desain
+- [x] M1 Desain
 - [x] M2 Core (05:27)
 - [x] M3 Payment (05:49, sandbox nyata)
 - [x] M4 Async (05:49)
 - [x] M5 Mitra absensi (05:33)
 - [x] M6 Hadir → sertifikat (05:49)
-- [ ] M7 Frontend
-- [ ] M8 Pengujian
-- [ ] M9 Hardening
+- [x] M7 Frontend (07:19)
+- [x] M8 Pengujian (07:19)
+- [x] M9 Hardening (07:19)
 - [ ] M10a Draf dokumen / M10b Final
 - [ ] M11a Freeze / M11b Final
 
@@ -49,18 +50,18 @@
 
 | Item | Status |
 |---|---|
-| UI Integrasi/DLQ | belum |
-| Playwright penuh | belum |
-| CI hijau | belum |
-| Ganti metode bayar | belum |
-| Check-in manual | belum |
-| Refund UI lengkap | belum |
-| SSE | belum |
-| Reissue/pratinjau sertifikat | belum |
-| Unlink Google | belum |
-| Video demo | belum |
-| docs/pdp lengkap | belum |
-| Impor CSV Google Form | belum |
+| UI Integrasi/DLQ | DONE (admin /admin/integrasi) |
+| Playwright penuh | DONE (20/20 + a11y) |
+| CI hijau | DONE (CI main hijau) |
+| Ganti metode bayar | DONE (attempt baru menggantikan attempt aktif: superseded_at) |
+| Check-in manual | DONE (POST attendances/manual + UI kehadiran) |
+| Refund UI lengkap | DONE (panel refund: tandai dikembalikan + catatan) |
+| SSE | DONE (stream ticket + EventSource peserta & panel) |
+| Reissue/pratinjau sertifikat | DONE (POST certificate/preview, certificates/{id}/reissue) |
+| Unlink Google | DONE (POST /auth/google/unlink) |
+| Video demo | DEFERRED — storyboard+naskah siap; rekaman setelah dokumen final bila waktu cukup |
+| docs/pdp lengkap | DONE (ROPA, RETENSI, DPIA, PROSESOR, COMPLIANCE_MATRIX) |
+| Impor CSV Google Form | DEFERRED — prioritas rendah, tidak dibutuhkan alur demo |
 
 ## Log
 
