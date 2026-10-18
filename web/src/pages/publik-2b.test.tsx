@@ -143,8 +143,12 @@ describe("detail event publik fase 2b", () => {
     fireEvent.click(await screen.findByRole("button", { name: /^Bagikan event / }));
     await waitFor(() => expect(share).toHaveBeenCalledTimes(1));
     const arg = (share.mock.calls[0] as unknown as [ShareData])[0];
-    expect(arg.url).toBe(`${window.location.origin}/events/demo-seminar-integrasi-sistem`);
-    expect(arg.text).toMatch(/^Seminar Integrasi Sistem Kampus: .+ di Aula Kampus UNIPI$/);
+    // Tautan di baris sendiri dalam text, tanpa field url: sebagian target menempelkan url + text
+    // tanpa pemisah sehingga slug rusak (404).
+    expect(arg.url).toBeUndefined();
+    const [teks, tautan] = (arg.text ?? "").split("\n");
+    expect(teks).toMatch(/^Seminar Integrasi Sistem Kampus: .+ di Aula Kampus UNIPI$/);
+    expect(tautan).toBe(`${window.location.origin}/events/demo-seminar-integrasi-sistem`);
     expect(arg.text).not.toMatch(/—/);
   });
 

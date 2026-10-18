@@ -231,7 +231,9 @@ export function ShareButton({ event, className }: { event: EventDetail; classNam
     try {
       if (typeof navigator.share === "function") {
         try {
-          await navigator.share({ title: event.title, text: shareText(event), url });
+          // Tautan sengaja di dalam text (baris sendiri), bukan field url: sebagian target (WhatsApp,
+          // "Salin" di iOS/Android) menempelkan url + text tanpa pemisah sehingga slug jadi rusak.
+          await navigator.share({ title: event.title, text: `${shareText(event)}\n${url}` });
           return;
         } catch (err) {
           const name = (err as { name?: string } | null)?.name;
