@@ -29,7 +29,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     go build -trimpath -ldflags='-s -w' -o /out/seed ./cmd/seed && \
     go build -trimpath -ldflags='-s -w' -o /out/tripaysim ./cmd/tripaysim
 
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3 AS worker
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c3b2334a9eb05452266bd4697864a8c8ef0ef71e5e6480d7f92868329 AS worker
 LABEL org.opencontainers.image.vendor=eventbemhim \
       org.opencontainers.image.title="eventbemhim-worker" \
       org.opencontainers.image.source="https://github.com/daaandiii/eventbemhim"
@@ -39,7 +39,7 @@ EXPOSE 8081
 CMD ["/app/worker"]
 
 # Target "api" diletakkan terakhir supaya build tanpa --target menghasilkan api.
-FROM gcr.io/distroless/static-debian13:nonroot@sha256:e2e927ec666bae08560abb3c55d0659eceabb657f56b6782ab500a9fc7f555e3 AS api
+FROM gcr.io/distroless/static-debian13:nonroot@sha256:25ac8f0c3b2334a9eb05452266bd4697864a8c8ef0ef71e5e6480d7f92868329 AS api
 LABEL org.opencontainers.image.vendor=eventbemhim \
       org.opencontainers.image.title="eventbemhim-api" \
       org.opencontainers.image.source="https://github.com/daaandiii/eventbemhim"

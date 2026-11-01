@@ -1,5 +1,5 @@
 # Gateway Eventbemhim: nginx-unprivileged sebagai satu-satunya pintu masuk (port 8080 di kontainer).
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:782bb89768cc87b7f95c18b95baa1af250e5d451f26794f59363540161147c01
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03
 
 LABEL org.opencontainers.image.vendor=eventbemhim \
       org.opencontainers.image.title=eventbemhim-gateway
