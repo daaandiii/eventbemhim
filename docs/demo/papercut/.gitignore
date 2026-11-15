@@ -1,0 +1,6 @@
+# disalin ulang oleh sync_kit.sh dari library papercut; segmen 16:9 ini tidak memakainya
+public/bg/backdrops/
+public/bg/textures/*
+!public/bg/textures/graph-paper.jpg
+!public/bg/textures/SOURCES.md
+out/

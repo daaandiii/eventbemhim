@@ -1,0 +1,2696 @@
+{
+ "parts": {
+  "pembuka": {
+   "lines": [
+    {
+     "id": "p1",
+     "at": 0.6,
+     "dur": 6.883,
+     "text": "Daftar seminar kampus sering berarti formulir terpisah, bukti transfer lewat chat, absen di kertas, dan sertifikat yang dibuat satu per satu.",
+     "words": [
+      {
+       "w": "Daftar",
+       "s": 0,
+       "e": 0.423
+      },
+      {
+       "w": "seminar",
+       "s": 0.423,
+       "e": 0.703
+      },
+      {
+       "w": "kampus",
+       "s": 0.703,
+       "e": 1.123
+      },
+      {
+       "w": "sering",
+       "s": 1.123,
+       "e": 1.323
+      },
+      {
+       "w": "berarti",
+       "s": 1.323,
+       "e": 1.643
+      },
+      {
+       "w": "formulir",
+       "s": 1.643,
+       "e": 2.123
+      },
+      {
+       "w": "terpisah,",
+       "s": 2.123,
+       "e": 2.583
+      },
+      {
+       "w": "bukti",
+       "s": 2.703,
+       "e": 2.983
+      },
+      {
+       "w": "transfer",
+       "s": 2.983,
+       "e": 3.283
+      },
+      {
+       "w": "lewat",
+       "s": 3.283,
+       "e": 3.603
+      },
+      {
+       "w": "chat,",
+       "s": 3.603,
+       "e": 3.803
+      },
+      {
+       "w": "absen",
+       "s": 3.963,
+       "e": 4.223
+      },
+      {
+       "w": "di",
+       "s": 4.223,
+       "e": 4.323
+      },
+      {
+       "w": "kertas,",
+       "s": 4.323,
+       "e": 4.683
+      },
+      {
+       "w": "dan",
+       "s": 4.843,
+       "e": 4.983
+      },
+      {
+       "w": "sertifikat",
+       "s": 4.983,
+       "e": 5.623
+      },
+      {
+       "w": "yang",
+       "s": 5.623,
+       "e": 5.783
+      },
+      {
+       "w": "dibuat",
+       "s": 5.783,
+       "e": 6.123
+      },
+      {
+       "w": "satu",
+       "s": 6.123,
+       "e": 6.363
+      },
+      {
+       "w": "persatu.",
+       "s": 6.363,
+       "e": 6.783
+      }
+     ]
+    },
+    {
+     "id": "p2",
+     "at": 7.933,
+     "dur": 3.384,
+     "text": "Kelompok 3 menyatukan semuanya dalam satu alur: EventBEMHIM.",
+     "words": [
+      {
+       "w": "Kelompok",
+       "s": 0,
+       "e": 0.424
+      },
+      {
+       "w": "3",
+       "s": 0.424,
+       "e": 0.584
+      },
+      {
+       "w": "menyatukan",
+       "s": 0.584,
+       "e": 1.084
+      },
+      {
+       "w": "semuanya",
+       "s": 1.084,
+       "e": 1.504
+      },
+      {
+       "w": "dalam",
+       "s": 1.504,
+       "e": 1.704
+      },
+      {
+       "w": "satu",
+       "s": 1.704,
+       "e": 1.964
+      },
+      {
+       "w": "alur,",
+       "s": 1.964,
+       "e": 2.284
+      },
+      {
+       "w": "event",
+       "s": 2.504,
+       "e": 2.804
+      },
+      {
+       "w": "BEM",
+       "s": 2.804,
+       "e": 3.064
+      },
+      {
+       "w": "HIM.",
+       "s": 3.064,
+       "e": 3.224
+      }
+     ]
+    },
+    {
+     "id": "p3",
+     "at": 11.767,
+     "dur": 5.92,
+     "text": "Ada tiga sistem yang saling terhubung: layanan event utama, payment gateway Tripay, dan sistem absensi QR milik mitra.",
+     "words": [
+      {
+       "w": "Ada",
+       "s": 0,
+       "e": 0.18
+      },
+      {
+       "w": "tiga",
+       "s": 0.18,
+       "e": 0.44
+      },
+      {
+       "w": "sistem",
+       "s": 0.44,
+       "e": 0.74
+      },
+      {
+       "w": "yang",
+       "s": 0.74,
+       "e": 0.94
+      },
+      {
+       "w": "saling",
+       "s": 0.94,
+       "e": 1.22
+      },
+      {
+       "w": "terhubung,",
+       "s": 1.22,
+       "e": 1.64
+      },
+      {
+       "w": "layanan",
+       "s": 1.78,
+       "e": 2.14
+      },
+      {
+       "w": "event",
+       "s": 2.14,
+       "e": 2.38
+      },
+      {
+       "w": "utama,",
+       "s": 2.38,
+       "e": 2.8
+      },
+      {
+       "w": "pemen",
+       "s": 2.98,
+       "e": 3.18
+      },
+      {
+       "w": "gateway",
+       "s": 3.18,
+       "e": 3.46
+      },
+      {
+       "w": "3Pay,",
+       "s": 3.46,
+       "e": 3.94
+      },
+      {
+       "w": "dan",
+       "s": 4.02,
+       "e": 4.14
+      },
+      {
+       "w": "sistem",
+       "s": 4.14,
+       "e": 4.5
+      },
+      {
+       "w": "absensi",
+       "s": 4.5,
+       "e": 4.98
+      },
+      {
+       "w": "QR",
+       "s": 4.98,
+       "e": 5.18
+      },
+      {
+       "w": "milik",
+       "s": 5.18,
+       "e": 5.48
+      },
+      {
+       "w": "mitra.",
+       "s": 5.48,
+       "e": 5.76
+      }
+     ]
+    }
+   ],
+   "dur": 18.687
+  },
+  "arsitektur": {
+   "lines": [
+    {
+     "id": "a1",
+     "at": 0.5,
+     "dur": 6.827,
+     "text": "Peserta dan panitia memakai satu aplikasi web. Permintaan masuk lewat gateway ke layanan inti berbahasa Go, dengan basis data PostgreSQL.",
+     "words": [
+      {
+       "w": "Peserta",
+       "s": 0,
+       "e": 0.32
+      },
+      {
+       "w": "dan",
+       "s": 0.32,
+       "e": 0.48
+      },
+      {
+       "w": "panitia",
+       "s": 0.48,
+       "e": 0.88
+      },
+      {
+       "w": "memakai",
+       "s": 0.88,
+       "e": 1.28
+      },
+      {
+       "w": "satu",
+       "s": 1.28,
+       "e": 1.52
+      },
+      {
+       "w": "aplikasi",
+       "s": 1.52,
+       "e": 2.02
+      },
+      {
+       "w": "web.",
+       "s": 2.02,
+       "e": 2.2
+      },
+      {
+       "w": "Permintaan",
+       "s": 2.34,
+       "e": 2.8
+      },
+      {
+       "w": "masuk",
+       "s": 2.8,
+       "e": 3.02
+      },
+      {
+       "w": "lewat",
+       "s": 3.02,
+       "e": 3.34
+      },
+      {
+       "w": "gateway",
+       "s": 3.34,
+       "e": 3.7
+      },
+      {
+       "w": "kelayanan",
+       "s": 3.7,
+       "e": 4.24
+      },
+      {
+       "w": "inti",
+       "s": 4.24,
+       "e": 4.58
+      },
+      {
+       "w": "berbahasa",
+       "s": 4.58,
+       "e": 5.04
+      },
+      {
+       "w": "Go",
+       "s": 5.04,
+       "e": 5.24
+      },
+      {
+       "w": "dengan",
+       "s": 5.24,
+       "e": 5.58
+      },
+      {
+       "w": "basis",
+       "s": 5.58,
+       "e": 5.92
+      },
+      {
+       "w": "data",
+       "s": 5.92,
+       "e": 6.2
+      },
+      {
+       "w": "Postgres.",
+       "s": 6.2,
+       "e": 6.62
+      }
+     ]
+    },
+    {
+     "id": "a2",
+     "at": 7.777,
+     "dur": 7.516,
+     "text": "Perubahan penting ditulis ke outbox dalam transaksi yang sama, lalu dikirim lewat RabbitMQ ke worker. Pesan yang terus gagal masuk dead letter queue.",
+     "words": [
+      {
+       "w": "Perubahan",
+       "s": 0,
+       "e": 0.396
+      },
+      {
+       "w": "penting",
+       "s": 0.396,
+       "e": 0.716
+      },
+      {
+       "w": "ditulis",
+       "s": 0.716,
+       "e": 1.096
+      },
+      {
+       "w": "ke",
+       "s": 1.096,
+       "e": 1.196
+      },
+      {
+       "w": "outbox",
+       "s": 1.196,
+       "e": 1.556
+      },
+      {
+       "w": "dalam",
+       "s": 1.556,
+       "e": 1.796
+      },
+      {
+       "w": "transaksi",
+       "s": 1.796,
+       "e": 2.316
+      },
+      {
+       "w": "yang",
+       "s": 2.316,
+       "e": 2.476
+      },
+      {
+       "w": "sama",
+       "s": 2.476,
+       "e": 2.736
+      },
+      {
+       "w": "lalu",
+       "s": 2.736,
+       "e": 3.036
+      },
+      {
+       "w": "dikirim",
+       "s": 3.036,
+       "e": 3.356
+      },
+      {
+       "w": "lewat",
+       "s": 3.356,
+       "e": 3.616
+      },
+      {
+       "w": "Rebit",
+       "s": 3.616,
+       "e": 3.956
+      },
+      {
+       "w": "MQ",
+       "s": 3.956,
+       "e": 4.396
+      },
+      {
+       "w": "ke",
+       "s": 4.396,
+       "e": 4.696
+      },
+      {
+       "w": "worker,",
+       "s": 4.696,
+       "e": 4.996
+      },
+      {
+       "w": "pesan",
+       "s": 5.216,
+       "e": 5.516
+      },
+      {
+       "w": "yang",
+       "s": 5.516,
+       "e": 5.616
+      },
+      {
+       "w": "terus",
+       "s": 5.616,
+       "e": 5.816
+      },
+      {
+       "w": "gagal",
+       "s": 5.816,
+       "e": 6.196
+      },
+      {
+       "w": "masuk",
+       "s": 6.196,
+       "e": 6.476
+      },
+      {
+       "w": "dead",
+       "s": 6.476,
+       "e": 6.716
+      },
+      {
+       "w": "letter",
+       "s": 6.716,
+       "e": 7.016
+      },
+      {
+       "w": "queue.",
+       "s": 7.016,
+       "e": 7.296
+      }
+     ]
+    },
+    {
+     "id": "a3",
+     "at": 15.743,
+     "dur": 8.0,
+     "text": "Tripay mengirim callback bertanda tangan HMAC. Sistem absensi berjalan terpisah dengan basis data sendiri, dan melapor lewat webhook bertanda tangan.",
+     "words": [
+      {
+       "w": "Tripay",
+       "s": 0,
+       "e": 0.34
+      },
+      {
+       "w": "mengirim",
+       "s": 0.34,
+       "e": 0.7
+      },
+      {
+       "w": "callback",
+       "s": 0.7,
+       "e": 1.1
+      },
+      {
+       "w": "bertanda",
+       "s": 1.1,
+       "e": 1.56
+      },
+      {
+       "w": "tangan",
+       "s": 1.56,
+       "e": 1.92
+      },
+      {
+       "w": "HMAC,",
+       "s": 1.92,
+       "e": 2.68
+      },
+      {
+       "w": "sistem",
+       "s": 2.86,
+       "e": 3.14
+      },
+      {
+       "w": "absensi",
+       "s": 3.14,
+       "e": 3.58
+      },
+      {
+       "w": "berjalan",
+       "s": 3.58,
+       "e": 3.98
+      },
+      {
+       "w": "terpisah",
+       "s": 3.98,
+       "e": 4.52
+      },
+      {
+       "w": "dengan",
+       "s": 4.52,
+       "e": 4.76
+      },
+      {
+       "w": "basis",
+       "s": 4.76,
+       "e": 5.14
+      },
+      {
+       "w": "data",
+       "s": 5.14,
+       "e": 5.42
+      },
+      {
+       "w": "sendiri,",
+       "s": 5.42,
+       "e": 5.8
+      },
+      {
+       "w": "dan",
+       "s": 5.96,
+       "e": 6.12
+      },
+      {
+       "w": "melapor",
+       "s": 6.12,
+       "e": 6.5
+      },
+      {
+       "w": "lewat",
+       "s": 6.5,
+       "e": 6.76
+      },
+      {
+       "w": "webhook",
+       "s": 6.76,
+       "e": 7.14
+      },
+      {
+       "w": "bertanda",
+       "s": 7.14,
+       "e": 7.6
+      },
+      {
+       "w": "tangan.",
+       "s": 7.6,
+       "e": 7.94
+      }
+     ]
+    }
+   ],
+   "dur": 25.143
+  },
+  "bab1": {
+   "lines": [
+    {
+     "id": "b1",
+     "at": 0.3,
+     "dur": 1.6,
+     "text": "Satu. Daftar dan bayar.",
+     "words": [
+      {
+       "w": "1.",
+       "s": 0,
+       "e": 0.22
+      },
+      {
+       "w": "Daftar",
+       "s": 0.54,
+       "e": 0.92
+      },
+      {
+       "w": "dan",
+       "s": 0.92,
+       "e": 1.08
+      },
+      {
+       "w": "bayar",
+       "s": 1.08,
+       "e": 1.46
+      }
+     ]
+    }
+   ],
+   "dur": 3.0
+  },
+  "s1": {
+   "lines": [
+    {
+     "id": "s1a",
+     "at": 0.6,
+     "dur": 2.08,
+     "text": "Peserta yang sudah masuk membuka daftar event.",
+     "words": [
+      {
+       "w": "peserta",
+       "s": 0,
+       "e": 0.3
+      },
+      {
+       "w": "yang",
+       "s": 0.3,
+       "e": 0.42
+      },
+      {
+       "w": "sudah",
+       "s": 0.42,
+       "e": 0.6
+      },
+      {
+       "w": "masuk",
+       "s": 0.6,
+       "e": 0.92
+      },
+      {
+       "w": "membuka",
+       "s": 0.92,
+       "e": 1.36
+      },
+      {
+       "w": "daftar",
+       "s": 1.36,
+       "e": 1.66
+      },
+      {
+       "w": "event.",
+       "s": 1.66,
+       "e": 1.92
+      }
+     ]
+    },
+    {
+     "id": "s1b",
+     "at": 5.2,
+     "dur": 2.54,
+     "text": "Kita pilih seminar berbayar dua puluh lima ribu rupiah.",
+     "words": [
+      {
+       "w": "Kita",
+       "s": 0,
+       "e": 0.18
+      },
+      {
+       "w": "pilih",
+       "s": 0.18,
+       "e": 0.48
+      },
+      {
+       "w": "seminar",
+       "s": 0.48,
+       "e": 0.72
+      },
+      {
+       "w": "berbayar",
+       "s": 0.72,
+       "e": 1.24
+      },
+      {
+       "w": "25",
+       "s": 1.24,
+       "e": 1.6
+      },
+      {
+       "w": ".000",
+       "s": 1.6,
+       "e": 2.04
+      },
+      {
+       "w": "rupiah.",
+       "s": 2.04,
+       "e": 2.38
+      }
+     ]
+    },
+    {
+     "id": "s1c",
+     "at": 9.3,
+     "dur": 6.866,
+     "text": "Sebelum mendaftar, peserta mencentang persetujuan data pribadi. Kotaknya terpisah dan tidak tercentang otomatis, sesuai UU PDP.",
+     "words": [
+      {
+       "w": "Sebelum",
+       "s": 0,
+       "e": 0.346
+      },
+      {
+       "w": "mendaftar,",
+       "s": 0.346,
+       "e": 0.766
+      },
+      {
+       "w": "peserta",
+       "s": 0.846,
+       "e": 1.146
+      },
+      {
+       "w": "mencentang",
+       "s": 1.146,
+       "e": 1.606
+      },
+      {
+       "w": "persetujuan",
+       "s": 1.606,
+       "e": 2.206
+      },
+      {
+       "w": "data",
+       "s": 2.206,
+       "e": 2.386
+      },
+      {
+       "w": "pribadi.",
+       "s": 2.386,
+       "e": 2.866
+      },
+      {
+       "w": "Kotaknya",
+       "s": 3.046,
+       "e": 3.506
+      },
+      {
+       "w": "terpisah",
+       "s": 3.506,
+       "e": 3.986
+      },
+      {
+       "w": "dan",
+       "s": 3.986,
+       "e": 4.166
+      },
+      {
+       "w": "tidak",
+       "s": 4.166,
+       "e": 4.426
+      },
+      {
+       "w": "tercentang",
+       "s": 4.426,
+       "e": 4.906
+      },
+      {
+       "w": "otomatis,",
+       "s": 4.906,
+       "e": 5.526
+      },
+      {
+       "w": "sesuai",
+       "s": 5.646,
+       "e": 6.046
+      },
+      {
+       "w": "UUPDP.",
+       "s": 6.046,
+       "e": 6.626
+      }
+     ]
+    },
+    {
+     "id": "s1d",
+     "at": 18.1,
+     "dur": 1.76,
+     "text": "Pembayaran memakai QRIS lewat Tripay.",
+     "words": [
+      {
+       "w": "Pembayaran",
+       "s": 0,
+       "e": 0.4
+      },
+      {
+       "w": "memakai",
+       "s": 0.4,
+       "e": 0.8
+      },
+      {
+       "w": "kris",
+       "s": 0.8,
+       "e": 0.98
+      },
+      {
+       "w": "lewat",
+       "s": 0.98,
+       "e": 1.26
+      },
+      {
+       "w": "3Pay.",
+       "s": 1.26,
+       "e": 1.68
+      }
+     ]
+    },
+    {
+     "id": "s1e",
+     "at": 21.8,
+     "dur": 3.04,
+     "text": "Peserta menyetujui syarat dan ketentuan, lalu transaksi dibuat.",
+     "words": [
+      {
+       "w": "peserta",
+       "s": 0,
+       "e": 0.34
+      },
+      {
+       "w": "menyetujui",
+       "s": 0.34,
+       "e": 0.86
+      },
+      {
+       "w": "syarat",
+       "s": 0.86,
+       "e": 1.16
+      },
+      {
+       "w": "dan",
+       "s": 1.16,
+       "e": 1.34
+      },
+      {
+       "w": "ketentuan",
+       "s": 1.34,
+       "e": 1.84
+      },
+      {
+       "w": "lalu",
+       "s": 1.84,
+       "e": 2.14
+      },
+      {
+       "w": "transaksi",
+       "s": 2.14,
+       "e": 2.58
+      },
+      {
+       "w": "dibuat.",
+       "s": 2.58,
+       "e": 2.92
+      }
+     ]
+    },
+    {
+     "id": "s1f",
+     "at": 29.3,
+     "dur": 2.899,
+     "text": "Tripay mode sandbox menampilkan instruksi bayar QRIS.",
+     "words": [
+      {
+       "w": "3Pay",
+       "s": 0,
+       "e": 0.419
+      },
+      {
+       "w": "Moded",
+       "s": 0.419,
+       "e": 0.699
+      },
+      {
+       "w": "Sandbox",
+       "s": 0.699,
+       "e": 1.099
+      },
+      {
+       "w": "menampilkan",
+       "s": 1.099,
+       "e": 1.699
+      },
+      {
+       "w": "instruksi",
+       "s": 1.699,
+       "e": 2.179
+      },
+      {
+       "w": "bayar",
+       "s": 2.179,
+       "e": 2.539
+      },
+      {
+       "w": "kris.",
+       "s": 2.539,
+       "e": 2.799
+      }
+     ]
+    },
+    {
+     "id": "s1g",
+     "at": 35.5,
+     "dur": 6.722,
+     "text": "Di demo lokal, callback lunas dikirim alat tripaysim dengan tanda tangan HMAC asli, lalu diverifikasi layanan inti.",
+     "words": [
+      {
+       "w": "Di",
+       "s": 0,
+       "e": 0.202
+      },
+      {
+       "w": "demo",
+       "s": 0.202,
+       "e": 0.482
+      },
+      {
+       "w": "lokal,",
+       "s": 0.482,
+       "e": 0.842
+      },
+      {
+       "w": "callback",
+       "s": 1.002,
+       "e": 1.322
+      },
+      {
+       "w": "lunas",
+       "s": 1.322,
+       "e": 1.662
+      },
+      {
+       "w": "dikirim",
+       "s": 1.662,
+       "e": 2.062
+      },
+      {
+       "w": "alat",
+       "s": 2.062,
+       "e": 2.362
+      },
+      {
+       "w": "3Pay",
+       "s": 2.362,
+       "e": 2.802
+      },
+      {
+       "w": "SIM",
+       "s": 2.802,
+       "e": 2.882
+      },
+      {
+       "w": "dengan",
+       "s": 2.882,
+       "e": 3.142
+      },
+      {
+       "w": "tanda",
+       "s": 3.142,
+       "e": 3.482
+      },
+      {
+       "w": "tangan",
+       "s": 3.482,
+       "e": 3.762
+      },
+      {
+       "w": "HMAC",
+       "s": 3.762,
+       "e": 4.382
+      },
+      {
+       "w": "asli,",
+       "s": 4.382,
+       "e": 4.782
+      },
+      {
+       "w": "lalu",
+       "s": 4.922,
+       "e": 5.182
+      },
+      {
+       "w": "diverifikasi",
+       "s": 5.182,
+       "e": 5.862
+      },
+      {
+       "w": "layanan",
+       "s": 5.862,
+       "e": 6.222
+      },
+      {
+       "w": "inti.",
+       "s": 6.222,
+       "e": 6.602
+      }
+     ]
+    },
+    {
+     "id": "s1h",
+     "at": 43.0,
+     "dur": 3.027,
+     "text": "Status langsung berubah menjadi lunas, tanpa muat ulang.",
+     "words": [
+      {
+       "w": "Status",
+       "s": 0,
+       "e": 0.347
+      },
+      {
+       "w": "langsung",
+       "s": 0.347,
+       "e": 0.887
+      },
+      {
+       "w": "berubah",
+       "s": 0.887,
+       "e": 1.267
+      },
+      {
+       "w": "menjadi",
+       "s": 1.267,
+       "e": 1.527
+      },
+      {
+       "w": "lunas",
+       "s": 1.527,
+       "e": 1.967
+      },
+      {
+       "w": "tanpa",
+       "s": 1.967,
+       "e": 2.347
+      },
+      {
+       "w": "muat",
+       "s": 2.347,
+       "e": 2.567
+      },
+      {
+       "w": "ulang.",
+       "s": 2.567,
+       "e": 2.847
+      }
+     ]
+    }
+   ],
+   "dur": 47.116
+  },
+  "bab2": {
+   "lines": [
+    {
+     "id": "b2",
+     "at": 0.3,
+     "dur": 1.12,
+     "text": "Dua. Tiket terbit.",
+     "words": [
+      {
+       "w": "2.",
+       "s": 0,
+       "e": 0.22
+      },
+      {
+       "w": "Tiket",
+       "s": 0.54,
+       "e": 0.82
+      },
+      {
+       "w": "terbit.",
+       "s": 0.82,
+       "e": 1.1
+      }
+     ]
+    }
+   ],
+   "dur": 3.0
+  },
+  "s2": {
+   "lines": [
+    {
+     "id": "s2a",
+     "at": 0.5,
+     "dur": 5.76,
+     "text": "Begitu lunas, event tiket ditulis ke outbox dalam transaksi yang sama, lalu dikirim lewat RabbitMQ.",
+     "words": [
+      {
+       "w": "Begitu",
+       "s": 0,
+       "e": 0.3
+      },
+      {
+       "w": "lunas,",
+       "s": 0.3,
+       "e": 0.64
+      },
+      {
+       "w": "event",
+       "s": 0.72,
+       "e": 0.98
+      },
+      {
+       "w": "tiket",
+       "s": 0.98,
+       "e": 1.3
+      },
+      {
+       "w": "ditulis",
+       "s": 1.3,
+       "e": 1.7
+      },
+      {
+       "w": "ke",
+       "s": 1.7,
+       "e": 1.82
+      },
+      {
+       "w": "outbox",
+       "s": 1.82,
+       "e": 2.24
+      },
+      {
+       "w": "dalam",
+       "s": 2.24,
+       "e": 2.56
+      },
+      {
+       "w": "transaksi",
+       "s": 2.56,
+       "e": 3.12
+      },
+      {
+       "w": "yang",
+       "s": 3.12,
+       "e": 3.26
+      },
+      {
+       "w": "sama",
+       "s": 3.26,
+       "e": 3.54
+      },
+      {
+       "w": "lalu",
+       "s": 3.54,
+       "e": 4.0
+      },
+      {
+       "w": "dikirim",
+       "s": 4.0,
+       "e": 4.36
+      },
+      {
+       "w": "lewat",
+       "s": 4.36,
+       "e": 4.68
+      },
+      {
+       "w": "Rebit",
+       "s": 4.68,
+       "e": 5.08
+      },
+      {
+       "w": "MQ.",
+       "s": 5.08,
+       "e": 5.52
+      }
+     ]
+    },
+    {
+     "id": "s2b",
+     "at": 7.8,
+     "dur": 2.4,
+     "text": "Worker menerbitkan tiket berkode QR.",
+     "words": [
+      {
+       "w": "Worker",
+       "s": 0,
+       "e": 0.48
+      },
+      {
+       "w": "menerbitkan",
+       "s": 0.48,
+       "e": 1.14
+      },
+      {
+       "w": "tiket",
+       "s": 1.14,
+       "e": 1.42
+      },
+      {
+       "w": "berkode",
+       "s": 1.42,
+       "e": 1.82
+      },
+      {
+       "w": "QR.",
+       "s": 1.82,
+       "e": 1.98
+      }
+     ]
+    },
+    {
+     "id": "s2c",
+     "at": 12.4,
+     "dur": 3.36,
+     "text": "Kode pendek di bawahnya dipakai untuk absen manual bila kamera bermasalah.",
+     "words": [
+      {
+       "w": "Kode",
+       "s": 0,
+       "e": 0.18
+      },
+      {
+       "w": "pendek",
+       "s": 0.18,
+       "e": 0.48
+      },
+      {
+       "w": "di",
+       "s": 0.48,
+       "e": 0.6
+      },
+      {
+       "w": "bawahnya",
+       "s": 0.6,
+       "e": 0.9
+      },
+      {
+       "w": "dipakai",
+       "s": 0.9,
+       "e": 1.28
+      },
+      {
+       "w": "untuk",
+       "s": 1.28,
+       "e": 1.46
+      },
+      {
+       "w": "absen",
+       "s": 1.46,
+       "e": 1.8
+      },
+      {
+       "w": "manual",
+       "s": 1.8,
+       "e": 2.1
+      },
+      {
+       "w": "bila",
+       "s": 2.1,
+       "e": 2.36
+      },
+      {
+       "w": "kamera",
+       "s": 2.36,
+       "e": 2.68
+      },
+      {
+       "w": "bermasalah.",
+       "s": 2.68,
+       "e": 3.2
+      }
+     ]
+    },
+    {
+     "id": "s2d",
+     "at": 20.8,
+     "dur": 4.32,
+     "text": "Riwayat aktivitas mencatat persetujuan, tagihan, pembayaran, dan penerbitan tiket.",
+     "words": [
+      {
+       "w": "Riwayat",
+       "s": 0,
+       "e": 0.34
+      },
+      {
+       "w": "aktivitas",
+       "s": 0.34,
+       "e": 0.82
+      },
+      {
+       "w": "mencatat",
+       "s": 0.82,
+       "e": 1.28
+      },
+      {
+       "w": "persetujuan,",
+       "s": 1.28,
+       "e": 1.92
+      },
+      {
+       "w": "tagihan,",
+       "s": 2.1,
+       "e": 2.5
+      },
+      {
+       "w": "pembayaran,",
+       "s": 2.64,
+       "e": 3.04
+      },
+      {
+       "w": "dan",
+       "s": 3.14,
+       "e": 3.24
+      },
+      {
+       "w": "penerbitan",
+       "s": 3.24,
+       "e": 3.82
+      },
+      {
+       "w": "tiket.",
+       "s": 3.82,
+       "e": 4.22
+      }
+     ]
+    }
+   ],
+   "dur": 27.194
+  },
+  "bab3": {
+   "lines": [
+    {
+     "id": "b3",
+     "at": 0.3,
+     "dur": 1.94,
+     "text": "Tiga. Pindai QR di gerbang.",
+     "words": [
+      {
+       "w": "3.",
+       "s": 0,
+       "e": 0.2
+      },
+      {
+       "w": "Pindai",
+       "s": 0.42,
+       "e": 0.7
+      },
+      {
+       "w": "QR",
+       "s": 0.7,
+       "e": 1.02
+      },
+      {
+       "w": "di",
+       "s": 1.02,
+       "e": 1.44
+      },
+      {
+       "w": "gerbang",
+       "s": 1.44,
+       "e": 1.78
+      }
+     ]
+    }
+   ],
+   "dur": 3.0
+  },
+  "s3": {
+   "lines": [
+    {
+     "id": "s3a",
+     "at": 0.5,
+     "dur": 3.36,
+     "text": "Di gerbang, petugas memakai pemindai milik sistem absensi mitra.",
+     "words": [
+      {
+       "w": "Di",
+       "s": 0,
+       "e": 0.1
+      },
+      {
+       "w": "gerbang,",
+       "s": 0.1,
+       "e": 0.44
+      },
+      {
+       "w": "petugas",
+       "s": 0.56,
+       "e": 0.94
+      },
+      {
+       "w": "memakai",
+       "s": 0.94,
+       "e": 1.34
+      },
+      {
+       "w": "pemindai",
+       "s": 1.34,
+       "e": 1.8
+      },
+      {
+       "w": "milik",
+       "s": 1.8,
+       "e": 2.12
+      },
+      {
+       "w": "sistem",
+       "s": 2.12,
+       "e": 2.42
+      },
+      {
+       "w": "absensi",
+       "s": 2.42,
+       "e": 2.98
+      },
+      {
+       "w": "mitra.",
+       "s": 2.98,
+       "e": 3.28
+      }
+     ]
+    },
+    {
+     "id": "s3b",
+     "at": 5.4,
+     "dur": 3.175,
+     "text": "Kameranya disimulasikan dengan video berisi QR tiket asli.",
+     "words": [
+      {
+       "w": "Kameranya",
+       "s": 0,
+       "e": 0.4
+      },
+      {
+       "w": "disimulasikan",
+       "s": 0.4,
+       "e": 1.06
+      },
+      {
+       "w": "dengan",
+       "s": 1.06,
+       "e": 1.28
+      },
+      {
+       "w": "video",
+       "s": 1.28,
+       "e": 1.6
+      },
+      {
+       "w": "berisi",
+       "s": 1.6,
+       "e": 1.96
+      },
+      {
+       "w": "QR",
+       "s": 1.96,
+       "e": 2.34
+      },
+      {
+       "w": "tiket",
+       "s": 2.34,
+       "e": 2.66
+      },
+      {
+       "w": "asli.",
+       "s": 2.66,
+       "e": 3.0
+      }
+     ]
+    },
+    {
+     "id": "s3c",
+     "at": 9.9,
+     "dur": 4.323,
+     "text": "Hasil pindai pertama: valid. Kehadiran dikirim ke layanan inti lewat webhook bertanda tangan.",
+     "words": [
+      {
+       "w": "Hasil",
+       "s": 0,
+       "e": 0.343
+      },
+      {
+       "w": "pindai",
+       "s": 0.343,
+       "e": 0.583
+      },
+      {
+       "w": "pertama",
+       "s": 0.583,
+       "e": 0.943
+      },
+      {
+       "w": "valid.",
+       "s": 0.943,
+       "e": 1.303
+      },
+      {
+       "w": "Kehadiran",
+       "s": 1.503,
+       "e": 1.883
+      },
+      {
+       "w": "dikirim",
+       "s": 1.883,
+       "e": 2.243
+      },
+      {
+       "w": "ke",
+       "s": 2.243,
+       "e": 2.363
+      },
+      {
+       "w": "layanan",
+       "s": 2.363,
+       "e": 2.663
+      },
+      {
+       "w": "inti",
+       "s": 2.663,
+       "e": 2.943
+      },
+      {
+       "w": "lewat",
+       "s": 2.943,
+       "e": 3.203
+      },
+      {
+       "w": "webhook",
+       "s": 3.203,
+       "e": 3.523
+      },
+      {
+       "w": "bertanda",
+       "s": 3.523,
+       "e": 3.883
+      },
+      {
+       "w": "tangan.",
+       "s": 3.883,
+       "e": 4.223
+      }
+     ]
+    },
+    {
+     "id": "s3d",
+     "at": 15.5,
+     "dur": 2.24,
+     "text": "Penghitung hadir di panel panitia langsung bertambah.",
+     "words": [
+      {
+       "w": "Penghitung",
+       "s": 0,
+       "e": 0.3
+      },
+      {
+       "w": "hadir",
+       "s": 0.3,
+       "e": 0.6
+      },
+      {
+       "w": "di",
+       "s": 0.6,
+       "e": 0.74
+      },
+      {
+       "w": "panel",
+       "s": 0.74,
+       "e": 0.92
+      },
+      {
+       "w": "panitia",
+       "s": 0.92,
+       "e": 1.34
+      },
+      {
+       "w": "langsung",
+       "s": 1.34,
+       "e": 1.62
+      },
+      {
+       "w": "bertambah.",
+       "s": 1.62,
+       "e": 2.06
+      }
+     ]
+    },
+    {
+     "id": "s3e",
+     "at": 24.9,
+     "dur": 4.109,
+     "text": "Saat tiket yang sama dipindai lagi, hasilnya sudah dipakai. Tiket tidak bisa dititipkan.",
+     "words": [
+      {
+       "w": "Saat",
+       "s": 0,
+       "e": 0.24
+      },
+      {
+       "w": "tiket",
+       "s": 0.24,
+       "e": 0.46
+      },
+      {
+       "w": "yang",
+       "s": 0.46,
+       "e": 0.58
+      },
+      {
+       "w": "sama",
+       "s": 0.58,
+       "e": 0.82
+      },
+      {
+       "w": "dipindai",
+       "s": 0.82,
+       "e": 1.22
+      },
+      {
+       "w": "lagi",
+       "s": 1.22,
+       "e": 1.46
+      },
+      {
+       "w": "hasilnya",
+       "s": 1.46,
+       "e": 1.94
+      },
+      {
+       "w": "sudah",
+       "s": 1.94,
+       "e": 2.14
+      },
+      {
+       "w": "dipakai.",
+       "s": 2.14,
+       "e": 2.58
+      },
+      {
+       "w": "Tiket",
+       "s": 2.7,
+       "e": 2.98
+      },
+      {
+       "w": "tidak",
+       "s": 2.98,
+       "e": 3.14
+      },
+      {
+       "w": "bisa",
+       "s": 3.14,
+       "e": 3.38
+      },
+      {
+       "w": "dititipkan.",
+       "s": 3.38,
+       "e": 3.92
+      }
+     ]
+    }
+   ],
+   "dur": 30.353
+  },
+  "bab4": {
+   "lines": [
+    {
+     "id": "b4",
+     "at": 0.3,
+     "dur": 2.083,
+     "text": "Empat. Hadir dan sertifikat.",
+     "words": [
+      {
+       "w": "4.",
+       "s": 0,
+       "e": 0.4
+      },
+      {
+       "w": "Hadir",
+       "s": 0.62,
+       "e": 0.98
+      },
+      {
+       "w": "dan",
+       "s": 0.98,
+       "e": 1.22
+      },
+      {
+       "w": "sertifikat",
+       "s": 1.22,
+       "e": 1.96
+      }
+     ]
+    }
+   ],
+   "dur": 3.083
+  },
+  "s4": {
+   "lines": [
+    {
+     "id": "s4a",
+     "at": 0.5,
+     "dur": 2.86,
+     "text": "Setelah acara selesai, panitia menutup event dari panel.",
+     "words": [
+      {
+       "w": "Setelah",
+       "s": 0,
+       "e": 0.26
+      },
+      {
+       "w": "acara",
+       "s": 0.26,
+       "e": 0.5
+      },
+      {
+       "w": "selesai,",
+       "s": 0.5,
+       "e": 0.92
+      },
+      {
+       "w": "panitia",
+       "s": 1.0,
+       "e": 1.36
+      },
+      {
+       "w": "menutup",
+       "s": 1.36,
+       "e": 1.78
+      },
+      {
+       "w": "event",
+       "s": 1.78,
+       "e": 2.12
+      },
+      {
+       "w": "dari",
+       "s": 2.12,
+       "e": 2.34
+      },
+      {
+       "w": "panel.",
+       "s": 2.34,
+       "e": 2.6
+      }
+     ]
+    },
+    {
+     "id": "s4b",
+     "at": 5.2,
+     "dur": 3.52,
+     "text": "Ada konfirmasi dulu, karena peserta yang hadir akan menerima sertifikat.",
+     "words": [
+      {
+       "w": "Ada",
+       "s": 0,
+       "e": 0.16
+      },
+      {
+       "w": "konfirmasi",
+       "s": 0.16,
+       "e": 0.66
+      },
+      {
+       "w": "dulu",
+       "s": 0.66,
+       "e": 0.86
+      },
+      {
+       "w": "karena",
+       "s": 0.86,
+       "e": 1.2
+      },
+      {
+       "w": "peserta",
+       "s": 1.2,
+       "e": 1.72
+      },
+      {
+       "w": "yang",
+       "s": 1.72,
+       "e": 1.86
+      },
+      {
+       "w": "hadir",
+       "s": 1.86,
+       "e": 2.16
+      },
+      {
+       "w": "akan",
+       "s": 2.16,
+       "e": 2.38
+      },
+      {
+       "w": "menerima",
+       "s": 2.38,
+       "e": 2.8
+      },
+      {
+       "w": "sertifikat.",
+       "s": 2.8,
+       "e": 3.4
+      }
+     ]
+    },
+    {
+     "id": "s4c",
+     "at": 11.2,
+     "dur": 1.872,
+     "text": "Perangkat gerbang dicabut otomatis.",
+     "words": [
+      {
+       "w": "Perangkat",
+       "s": 0,
+       "e": 0.28
+      },
+      {
+       "w": "gerbang",
+       "s": 0.28,
+       "e": 0.62
+      },
+      {
+       "w": "dicabut",
+       "s": 0.62,
+       "e": 1.12
+      },
+      {
+       "w": "otomatis.",
+       "s": 1.12,
+       "e": 1.7
+      }
+     ]
+    },
+    {
+     "id": "s4d",
+     "at": 14.8,
+     "dur": 4.304,
+     "text": "Sertifikat PDF terbit untuk setiap peserta yang hadir, tanpa dibuat satu per satu.",
+     "words": [
+      {
+       "w": "Sertifikat",
+       "s": 0,
+       "e": 0.683
+      },
+      {
+       "w": "PDF",
+       "s": 0.683,
+       "e": 0.943
+      },
+      {
+       "w": "terbit",
+       "s": 0.943,
+       "e": 1.363
+      },
+      {
+       "w": "untuk",
+       "s": 1.363,
+       "e": 1.623
+      },
+      {
+       "w": "setiap",
+       "s": 1.623,
+       "e": 1.983
+      },
+      {
+       "w": "peserta",
+       "s": 1.983,
+       "e": 2.323
+      },
+      {
+       "w": "yang",
+       "s": 2.323,
+       "e": 2.463
+      },
+      {
+       "w": "hadir",
+       "s": 2.463,
+       "e": 2.823
+      },
+      {
+       "w": "tanpa",
+       "s": 2.823,
+       "e": 3.223
+      },
+      {
+       "w": "dibuat",
+       "s": 3.223,
+       "e": 3.503
+      },
+      {
+       "w": "satu",
+       "s": 3.503,
+       "e": 3.763
+      },
+      {
+       "w": "per",
+       "s": 3.763,
+       "e": 3.963
+      },
+      {
+       "w": "satu.",
+       "s": 3.963,
+       "e": 4.183
+      }
+     ]
+    },
+    {
+     "id": "s4e",
+     "at": 20.8,
+     "dur": 2.72,
+     "text": "Peserta mengunduh sertifikatnya dari akun masing-masing.",
+     "words": [
+      {
+       "w": "peserta",
+       "s": 0,
+       "e": 0.34
+      },
+      {
+       "w": "mengunduh",
+       "s": 0.34,
+       "e": 0.74
+      },
+      {
+       "w": "sertifikatnya",
+       "s": 0.74,
+       "e": 1.44
+      },
+      {
+       "w": "dari",
+       "s": 1.44,
+       "e": 1.68
+      },
+      {
+       "w": "akun",
+       "s": 1.68,
+       "e": 1.98
+      },
+      {
+       "w": "masing",
+       "s": 1.98,
+       "e": 2.24
+      },
+      {
+       "w": "-masing.",
+       "s": 2.24,
+       "e": 2.5
+      }
+     ]
+    },
+    {
+     "id": "s4f",
+     "at": 29.8,
+     "dur": 3.148,
+     "text": "Kodenya bisa diverifikasi siapa pun di halaman verifikasi publik.",
+     "words": [
+      {
+       "w": "Kodenya",
+       "s": 0,
+       "e": 0.32
+      },
+      {
+       "w": "bisa",
+       "s": 0.32,
+       "e": 0.54
+      },
+      {
+       "w": "diverifikasi",
+       "s": 0.54,
+       "e": 1.22
+      },
+      {
+       "w": "siapapun",
+       "s": 1.22,
+       "e": 1.74
+      },
+      {
+       "w": "di",
+       "s": 1.74,
+       "e": 1.86
+      },
+      {
+       "w": "halaman",
+       "s": 1.86,
+       "e": 2.16
+      },
+      {
+       "w": "verifikasi",
+       "s": 2.16,
+       "e": 2.68
+      },
+      {
+       "w": "publik.",
+       "s": 2.68,
+       "e": 3.06
+      }
+     ]
+    }
+   ],
+   "dur": 36.371
+  },
+  "bab5": {
+   "lines": [
+    {
+     "id": "b5",
+     "at": 0.3,
+     "dur": 2.88,
+     "text": "Lima. View 360 dan audit trail.",
+     "words": [
+      {
+       "w": "5.",
+       "s": 0,
+       "e": 0.22
+      },
+      {
+       "w": "Tampilan",
+       "s": 0.46,
+       "e": 0.8
+      },
+      {
+       "w": "360",
+       "s": 0.8,
+       "e": 1.4
+      },
+      {
+       "w": "dan",
+       "s": 1.4,
+       "e": 2.0
+      },
+      {
+       "w": "Audit",
+       "s": 2.0,
+       "e": 2.46
+      },
+      {
+       "w": "Trail.",
+       "s": 2.46,
+       "e": 2.68
+      }
+     ]
+    }
+   ],
+   "dur": 3.88
+  },
+  "s5": {
+   "lines": [
+    {
+     "id": "s5a",
+     "at": 0.5,
+     "dur": 2.716,
+     "text": "Sekarang dari sisi panitia: daftar peserta event.",
+     "words": [
+      {
+       "w": "Sekarang",
+       "s": 0,
+       "e": 0.376
+      },
+      {
+       "w": "dari",
+       "s": 0.376,
+       "e": 0.536
+      },
+      {
+       "w": "sisi",
+       "s": 0.536,
+       "e": 0.816
+      },
+      {
+       "w": "panitia,",
+       "s": 0.816,
+       "e": 1.336
+      },
+      {
+       "w": "daftar",
+       "s": 1.536,
+       "e": 1.916
+      },
+      {
+       "w": "peserta",
+       "s": 1.916,
+       "e": 2.316
+      },
+      {
+       "w": "event.",
+       "s": 2.316,
+       "e": 2.576
+      }
+     ]
+    },
+    {
+     "id": "s5b",
+     "at": 4.9,
+     "dur": 3.456,
+     "text": "Tampilan 360 merangkum perjalanan satu peserta di satu halaman.",
+     "words": [
+      {
+       "w": "Tampilan",
+       "s": 0,
+       "e": 0.496
+      },
+      {
+       "w": "360",
+       "s": 0.496,
+       "e": 0.916
+      },
+      {
+       "w": "merangkum",
+       "s": 0.916,
+       "e": 1.476
+      },
+      {
+       "w": "perjalanan",
+       "s": 1.476,
+       "e": 1.976
+      },
+      {
+       "w": "satu",
+       "s": 1.976,
+       "e": 2.216
+      },
+      {
+       "w": "peserta",
+       "s": 2.216,
+       "e": 2.576
+      },
+      {
+       "w": "di",
+       "s": 2.576,
+       "e": 2.696
+      },
+      {
+       "w": "satu",
+       "s": 2.696,
+       "e": 2.936
+      },
+      {
+       "w": "halaman.",
+       "s": 2.936,
+       "e": 3.316
+      }
+     ]
+    },
+    {
+     "id": "s5c",
+     "at": 9.3,
+     "dur": 6.24,
+     "text": "Setiap aktivitas diberi tanda sistem asalnya dan request ID, jadi satu permintaan bisa ditelusuri sampai sistem mitra.",
+     "words": [
+      {
+       "w": "Setiap",
+       "s": 0,
+       "e": 0.28
+      },
+      {
+       "w": "aktivitas",
+       "s": 0.28,
+       "e": 0.8
+      },
+      {
+       "w": "diberi",
+       "s": 0.8,
+       "e": 1.26
+      },
+      {
+       "w": "tanda",
+       "s": 1.26,
+       "e": 1.44
+      },
+      {
+       "w": "sistem",
+       "s": 1.44,
+       "e": 1.78
+      },
+      {
+       "w": "asalnya",
+       "s": 1.78,
+       "e": 2.24
+      },
+      {
+       "w": "dan",
+       "s": 2.24,
+       "e": 2.52
+      },
+      {
+       "w": "request",
+       "s": 2.52,
+       "e": 2.92
+      },
+      {
+       "w": "ID,",
+       "s": 2.92,
+       "e": 3.3
+      },
+      {
+       "w": "jadi",
+       "s": 3.56,
+       "e": 3.74
+      },
+      {
+       "w": "satu",
+       "s": 3.74,
+       "e": 3.96
+      },
+      {
+       "w": "permintaan",
+       "s": 3.96,
+       "e": 4.5
+      },
+      {
+       "w": "bisa",
+       "s": 4.5,
+       "e": 4.74
+      },
+      {
+       "w": "ditelusuri",
+       "s": 4.74,
+       "e": 5.28
+      },
+      {
+       "w": "sampai",
+       "s": 5.28,
+       "e": 5.52
+      },
+      {
+       "w": "sistem",
+       "s": 5.52,
+       "e": 5.86
+      },
+      {
+       "w": "mitra.",
+       "s": 5.86,
+       "e": 6.18
+      }
+     ]
+    },
+    {
+     "id": "s5d",
+     "at": 17.4,
+     "dur": 3.52,
+     "text": "Ledger keuangan mencatat pemasukan tiket, sponsor, pengeluaran, dan pembalikan.",
+     "words": [
+      {
+       "w": "Leger",
+       "s": 0,
+       "e": 0.24
+      },
+      {
+       "w": "Keuangan",
+       "s": 0.24,
+       "e": 0.58
+      },
+      {
+       "w": "mencatat",
+       "s": 0.58,
+       "e": 1.0
+      },
+      {
+       "w": "pemasukan",
+       "s": 1.0,
+       "e": 1.4
+      },
+      {
+       "w": "tiket,",
+       "s": 1.4,
+       "e": 1.78
+      },
+      {
+       "w": "sponsor",
+       "s": 1.92,
+       "e": 2.16
+      },
+      {
+       "w": "pengeluaran",
+       "s": 2.16,
+       "e": 2.68
+      },
+      {
+       "w": "dan",
+       "s": 2.68,
+       "e": 2.84
+      },
+      {
+       "w": "pembalikan.",
+       "s": 2.84,
+       "e": 3.36
+      }
+     ]
+    },
+    {
+     "id": "s5e",
+     "at": 25.5,
+     "dur": 3.425,
+     "text": "Semua aksi lintas sistem masuk jejak audit berantai HMAC.",
+     "words": [
+      {
+       "w": "Semua",
+       "s": 0,
+       "e": 0.305
+      },
+      {
+       "w": "aksi",
+       "s": 0.305,
+       "e": 0.525
+      },
+      {
+       "w": "lintas",
+       "s": 0.525,
+       "e": 0.845
+      },
+      {
+       "w": "sistem",
+       "s": 0.845,
+       "e": 1.105
+      },
+      {
+       "w": "masuk",
+       "s": 1.105,
+       "e": 1.405
+      },
+      {
+       "w": "jejak",
+       "s": 1.405,
+       "e": 1.745
+      },
+      {
+       "w": "audit",
+       "s": 1.745,
+       "e": 2.005
+      },
+      {
+       "w": "berantai",
+       "s": 2.005,
+       "e": 2.585
+      },
+      {
+       "w": "HMAC.",
+       "s": 2.585,
+       "e": 3.165
+      }
+     ]
+    },
+    {
+     "id": "s5f",
+     "at": 29.3,
+     "dur": 3.2,
+     "text": "Verifikasi rantai menunjukkan tidak ada entri yang diubah diam-diam.",
+     "words": [
+      {
+       "w": "Verifikasi",
+       "s": 0,
+       "e": 0.52
+      },
+      {
+       "w": "rantai",
+       "s": 0.52,
+       "e": 0.84
+      },
+      {
+       "w": "menunjukkan",
+       "s": 0.84,
+       "e": 1.32
+      },
+      {
+       "w": "tidak",
+       "s": 1.32,
+       "e": 1.54
+      },
+      {
+       "w": "ada",
+       "s": 1.54,
+       "e": 1.74
+      },
+      {
+       "w": "entry",
+       "s": 1.74,
+       "e": 2.04
+      },
+      {
+       "w": "yang",
+       "s": 2.04,
+       "e": 2.2
+      },
+      {
+       "w": "diubah",
+       "s": 2.2,
+       "e": 2.56
+      },
+      {
+       "w": "diam",
+       "s": 2.56,
+       "e": 2.7
+      },
+      {
+       "w": "-diam.",
+       "s": 2.7,
+       "e": 3.02
+      }
+     ]
+    },
+    {
+     "id": "s5g",
+     "at": 35.3,
+     "dur": 2.88,
+     "text": "Panel Integrasi memantau kesehatan semua sistem yang terhubung.",
+     "words": [
+      {
+       "w": "Panel",
+       "s": 0,
+       "e": 0.18
+      },
+      {
+       "w": "integrasi",
+       "s": 0.18,
+       "e": 0.76
+      },
+      {
+       "w": "memantau",
+       "s": 0.76,
+       "e": 1.24
+      },
+      {
+       "w": "kesehatan",
+       "s": 1.24,
+       "e": 1.68
+      },
+      {
+       "w": "semua",
+       "s": 1.68,
+       "e": 1.9
+      },
+      {
+       "w": "sistem",
+       "s": 1.9,
+       "e": 2.18
+      },
+      {
+       "w": "yang",
+       "s": 2.18,
+       "e": 2.34
+      },
+      {
+       "w": "terhubung.",
+       "s": 2.34,
+       "e": 2.76
+      }
+     ]
+    },
+    {
+     "id": "s5h",
+     "at": 39.5,
+     "dur": 4.494,
+     "text": "Pesan yang terus gagal masuk dead letter queue. Admin bisa memeriksanya, lalu mengirim ulang.",
+     "words": [
+      {
+       "w": "pesan",
+       "s": 0,
+       "e": 0.274
+      },
+      {
+       "w": "yang",
+       "s": 0.274,
+       "e": 0.334
+      },
+      {
+       "w": "terus",
+       "s": 0.334,
+       "e": 0.494
+      },
+      {
+       "w": "gagal",
+       "s": 0.494,
+       "e": 0.834
+      },
+      {
+       "w": "masuk",
+       "s": 0.834,
+       "e": 1.114
+      },
+      {
+       "w": "dead",
+       "s": 1.114,
+       "e": 1.334
+      },
+      {
+       "w": "letter",
+       "s": 1.334,
+       "e": 1.614
+      },
+      {
+       "w": "queue",
+       "s": 1.614,
+       "e": 1.894
+      },
+      {
+       "w": "admin",
+       "s": 1.894,
+       "e": 2.494
+      },
+      {
+       "w": "bisa",
+       "s": 2.494,
+       "e": 2.874
+      },
+      {
+       "w": "memeriksanya",
+       "s": 2.874,
+       "e": 3.474
+      },
+      {
+       "w": "lalu",
+       "s": 3.474,
+       "e": 3.774
+      },
+      {
+       "w": "mengirim",
+       "s": 3.774,
+       "e": 4.074
+      },
+      {
+       "w": "ulang",
+       "s": 4.074,
+       "e": 4.354
+      }
+     ]
+    }
+   ],
+   "dur": 51.114
+  },
+  "penutup": {
+   "lines": [
+    {
+     "id": "c1",
+     "at": 0.5,
+     "dur": 6.086,
+     "text": "Kode lengkap ada di repositori GitHub kelompok kami. Sistem ini masih prototipe dan belum dipakai pada kegiatan nyata.",
+     "words": [
+      {
+       "w": "Kode",
+       "s": 0,
+       "e": 0.306
+      },
+      {
+       "w": "lengkap",
+       "s": 0.306,
+       "e": 0.666
+      },
+      {
+       "w": "ada",
+       "s": 0.666,
+       "e": 0.886
+      },
+      {
+       "w": "di",
+       "s": 0.886,
+       "e": 1.046
+      },
+      {
+       "w": "repository",
+       "s": 1.046,
+       "e": 1.466
+      },
+      {
+       "w": "GitHub",
+       "s": 1.466,
+       "e": 2.026
+      },
+      {
+       "w": "kelompok",
+       "s": 2.026,
+       "e": 2.546
+      },
+      {
+       "w": "kami.",
+       "s": 2.546,
+       "e": 2.746
+      },
+      {
+       "w": "Sistem",
+       "s": 2.906,
+       "e": 3.206
+      },
+      {
+       "w": "ini",
+       "s": 3.206,
+       "e": 3.366
+      },
+      {
+       "w": "masih",
+       "s": 3.366,
+       "e": 3.606
+      },
+      {
+       "w": "prototipe",
+       "s": 3.606,
+       "e": 4.186
+      },
+      {
+       "w": "dan",
+       "s": 4.186,
+       "e": 4.346
+      },
+      {
+       "w": "belum",
+       "s": 4.346,
+       "e": 4.566
+      },
+      {
+       "w": "dipakai",
+       "s": 4.566,
+       "e": 4.966
+      },
+      {
+       "w": "pada",
+       "s": 4.966,
+       "e": 5.206
+      },
+      {
+       "w": "kegiatan",
+       "s": 5.206,
+       "e": 5.726
+      },
+      {
+       "w": "nyata.",
+       "s": 5.726,
+       "e": 6.006
+      }
+     ]
+    },
+    {
+     "id": "c2",
+     "at": 7.036,
+     "dur": 1.6,
+     "text": "Terima kasih, dari Kelompok 3.",
+     "words": [
+      {
+       "w": "Terima",
+       "s": 0,
+       "e": 0.22
+      },
+      {
+       "w": "kasih",
+       "s": 0.22,
+       "e": 0.44
+      },
+      {
+       "w": "dari",
+       "s": 0.44,
+       "e": 0.7
+      },
+      {
+       "w": "kelompok",
+       "s": 0.7,
+       "e": 1.1
+      },
+      {
+       "w": "3.",
+       "s": 1.1,
+       "e": 1.32
+      }
+     ]
+    }
+   ],
+   "dur": 10.836
+  }
+ }
+}

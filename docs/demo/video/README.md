@@ -61,3 +61,7 @@ Alur yang direkam (semua lewat UI, kecuali yang ditandai):
 Catatan kejujuran yang tampil sebagai caption: callback disimulasikan dengan tripaysim (HMAC asli, mode sandbox) dan kamera HP disimulasikan dengan berkas video berisi QR tiket asli. Bagian yang menunggu (worker, jendela pindai ulang) dipotong; tidak ada layar yang dibuat-buat.
 
 Catatan teknis: screencast CDP mengabaikan emulasi `deviceScaleFactor`, jadi Chrome dijalankan dengan `--force-device-scale-factor` (viewport 1440x810 CSS menghasilkan bingkai 1920x1080). Sandi akun demo hanya dibaca dari `.env` di dalam proses; email admin tidak pernah diketik di layar.
+
+## Versi 2: papercut + narasi
+
+`node docs/demo/video/assemble.mjs --pc` merakit `Demo_Kelompok3_EventBEMHIM_v2.mp4`: segmen motion diganti segmen papercut (`docs/demo/papercut`, lihat README di sana) dan narasi suara ditaruh per baris pada detik caption rekamannya; musik diredam di bawah suara (sidechain). Rekaman layar s1 sampai s5 sama dengan versi pertama.

@@ -1,6 +1,10 @@
 // Rakit video demo final: segmen motion graphic + rekaman layar nyata + caption lower-third + musik.
 //
-//   node docs/demo/video/assemble.mjs [--run artifacts/video/rec/run] [--draft] [--sheet-only]
+//   node docs/demo/video/assemble.mjs [--run artifacts/video/rec/run] [--draft] [--sheet-only] [--pc]
+//
+// --pc: segmen papercut (docs/demo/papercut, render ke artifacts/video/pc/<seg>.mp4) menggantikan segmen
+// motion, ditambah narasi dari artifacts/video/pc/vo/place.json (tools/plan_vo.py); musik diredam di bawah
+// suara (sidechain). Keluaran: Demo_Kelompok3_EventBEMHIM_v2.mp4.
 //
 // Masukan:
 //   artifacts/video/{pembuka,arsitektur,bab1..bab5,penutup}.mp4   (render.mjs)
@@ -27,7 +31,8 @@ const VID = path.join(REPO, 'artifacts/video');
 const BUILD = path.join(RUN, 'build');
 const DRAFT = args.includes('--draft');
 const SHEET_ONLY = args.includes('--sheet-only');
-const FINAL = path.join(VID, 'Demo_Kelompok3_EventBEMHIM.mp4');
+const PC = args.includes('--pc');
+const FINAL = path.join(VID, PC ? 'Demo_Kelompok3_EventBEMHIM_v2.mp4' : 'Demo_Kelompok3_EventBEMHIM.mp4');
 fs.mkdirSync(BUILD, { recursive: true });
 fs.mkdirSync(path.join(VID, 'sheet'), { recursive: true });
 
@@ -281,7 +286,17 @@ async function buildSection(sec) {
 
 // ---------------------------------------------------------------- main
 const order = [];
-const motion = (seg) => ({ file: path.join(VID, `${seg}.mp4`), dur: probeDur(path.join(VID, `${seg}.mp4`)), name: seg });
+const motion = (seg) => {
+  if (!PC) return { file: path.join(VID, `${seg}.mp4`), dur: probeDur(path.join(VID, `${seg}.mp4`)), name: seg };
+  // segmen papercut membawa SFX-nya sendiri; musik latar ditambahkan di sini agar sama dengan bagian rekaman
+  const file = path.join(VID, 'pc', `${seg}.mp4`);
+  const dur = snap(probeDur(file));
+  const bed = sectionAudio(`pc_${seg}`, dur, []);
+  const audio = path.join(BUILD, `pc_${seg}_mix.wav`);
+  ff(['-i', bed, '-i', file, '-filter_complex', `[1:a]aresample=48000,aformat=channel_layouts=stereo,apad[s];[0:a][s]amix=inputs=2:normalize=0:duration=first`,
+    '-t', String(dur), '-c:a', 'pcm_s16le', '-ar', '48000', audio]);
+  return { file, audio, dur, name: seg };
+};
 if (!SHEET_ONLY) {
   console.log('membangun bagian rekaman...');
   const built = {};
@@ -293,11 +308,34 @@ if (!SHEET_ONLY) {
 
   // audio penuh -> loudnorm -14 LUFS dua tahap
   const aIn = []; const aF = [];
-  order.forEach((p, i) => { aIn.push('-i', p.file); aF.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${r3(p.dur)},asetpts=PTS-STARTPTS[a${i}]`); });
+  order.forEach((p, i) => { aIn.push('-i', p.audio ?? p.file); aF.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,apad,atrim=0:${r3(p.dur)},asetpts=PTS-STARTPTS[a${i}]`); });
   const fullWav = path.join(BUILD, 'full_audio.wav');
   ff([...aIn, '-filter_complex', `${aF.join(';')};${order.map((_, i) => `[a${i}]`).join('')}concat=n=${order.length}:v=0:a=1[a]`, '-map', '[a]', '-c:a', 'pcm_s16le', fullWav]);
+  let mixWav = fullWav;
+  if (PC) {
+    // narasi: tiap baris di (awal bagian + at); musik/SFX diredam di bawah suara lewat sidechain
+    const starts = {}; let acc = 0;
+    for (const p of order) { starts[p.name] = acc; acc += p.dur; }
+    const place = JSON.parse(fs.readFileSync(path.join(VID, 'pc/vo/place.json'), 'utf8'));
+    const vIn = []; const vF = [];
+    place.forEach((l, i) => {
+      if (!(l.part in starts)) throw new Error(`narasi ${l.id}: bagian ${l.part} tidak ada di urutan`);
+      vIn.push('-i', l.file);
+      const ms = Math.round((starts[l.part] + l.at) * 1000);
+      vF.push(`[${i}:a]aresample=48000,aformat=channel_layouts=stereo,adelay=${ms}|${ms}[v${i}]`);
+    });
+    const voRaw = path.join(BUILD, 'vo_raw.wav');
+    ff([...vIn, '-filter_complex', `${vF.join(';')};${place.map((_, i) => `[v${i}]`).join('')}amix=inputs=${place.length}:normalize=0:duration=longest,apad,atrim=0:${r3(acc)}[a]`,
+      '-map', '[a]', '-c:a', 'pcm_s16le', voRaw]);
+    const voWav = path.join(BUILD, 'vo.wav');
+    normalize(voRaw, voWav, -16);
+    mixWav = path.join(BUILD, 'full_audio_vo.wav');
+    ff(['-i', fullWav, '-i', voWav, '-filter_complex',
+      '[0:a]volume=0.6[bed];[1:a]asplit=2[vk][vm];[bed][vk]sidechaincompress=threshold=0.02:ratio=6:attack=30:release=400:makeup=1[duck];[duck][vm]amix=inputs=2:normalize=0:duration=first[a]',
+      '-map', '[a]', '-c:a', 'pcm_s16le', mixWav]);
+  }
   // TP -1,5 dB pada PCM agar setelah encode AAC puncak sejati tetap di bawah -1 dBTP
-  const meas = normalize(fullWav, path.join(BUILD, 'full_audio_norm.wav'), -14, -1.5);
+  const meas = normalize(mixWav, path.join(BUILD, 'full_audio_norm.wav'), -14, -1.5);
   console.log(`audio: masukan ${meas.input_i} LUFS -> -14 LUFS`);
 
   // video penuh (semua 1920x1080 30fps) lalu encode 2-pass ~8 Mbps
