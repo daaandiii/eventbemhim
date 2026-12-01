@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- build: Vite + React (glibc, bukan alpine) ----
-FROM node:24.22.1-bookworm-slim AS build
+FROM node:24.22.2-bookworm-slim AS build
 WORKDIR /src
 ENV CI=true \
     NPM_CONFIG_FUND=false \
@@ -22,7 +22,7 @@ ENV VITE_PDP_CONTROLLER_NAME=${VITE_PDP_CONTROLLER_NAME} \
 RUN npm run build
 
 # ---- runtime: nginx tanpa root, listen 8080, siap read_only (tmp di /tmp) ----
-FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:782bb89768cc87b7f95c18b95baa1af250e5d451f26794f59363540161147c01 AS runtime
+FROM nginxinc/nginx-unprivileged:1.30.6-alpine3.24@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runtime
 LABEL org.opencontainers.image.vendor=eventbemhim \
       org.opencontainers.image.title=eventbemhim-web \
       org.opencontainers.image.description="Frontend SPA EventBEMHIM (Vite + React) di nginx-unprivileged"
